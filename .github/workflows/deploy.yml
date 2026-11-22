@@ -1,0 +1,82 @@
+# Tests puis déploiement FTP à chaque push sur main.
+#
+# Secrets à créer dans GitHub → Settings → Secrets and variables → Actions :
+#   FTP_SERVER      ex. ftp.mon-hebergeur.com
+#   FTP_USERNAME
+#   FTP_PASSWORD
+#   FTP_DIR         dossier FTP qui CONTIENT le dossier web, avec / final (ex. "/" ou "/home/moncompte/")
+# Variable (onglet « Variables ») facultative :
+#   FTP_WEB_SUBDIR  nom du dossier web sur l'hébergeur (défaut : www). Mettre "." si l'hébergeur
+#                   ne donne accès qu'à la racine web : src/ et migrations/ y seront alors protégés par .htaccess.
+#   FTP_PROTOCOL    ftp (défaut), ftps ou ftps-legacy
+#
+# Sur le serveur, config.php et data/ ne sont jamais envoyés ni effacés par ce workflow.
+name: Tests & déploiement FTP
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, mbstring
+          coverage: none
+      - name: Lint PHP
+        run: find src public tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Tests des règles
+        run: php tests/run.php
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    if: ${{ github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Préparer l'arborescence à publier
+        env:
+          WEB: ${{ vars.FTP_WEB_SUBDIR || 'www' }}
+        run: |
+          set -e
+          mkdir -p stage
+          cp -R src migrations stage/
+          if [ "$WEB" = "." ]; then
+            cp -R public/. stage/
+          else
+            mkdir -p "stage/$WEB"
+            cp -R public/. "stage/$WEB/"
+          fi
+          cp config.example.php stage/
+          echo "${GITHUB_SHA}" > stage/VERSION
+          # PWA : un nouveau déploiement = un nouveau cache côté téléphones
+          SW="stage/$WEB/sw.js"; [ "$WEB" = "." ] && SW="stage/sw.js"
+          sed -i "s/__BUILD__/${GITHUB_SHA::12}/" "$SW"
+          find stage -maxdepth 3 -type d | sort
+
+      - name: Envoi FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftp' }}
+          local-dir: ./stage/
+          server-dir: ${{ secrets.FTP_DIR }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/config.php
+            **/data/**
+            **/seed/**
+            **/tests/**

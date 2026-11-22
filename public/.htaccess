@@ -1,0 +1,33 @@
+# Racine web du QG Alliance
+Options -Indexes
+DirectoryIndex index.html index.php
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "same-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  # HTTPS obligatoire (cookies Secure) : décommentez une fois le certificat en place
+  # Header always set Strict-Transport-Security "max-age=31536000"
+  # PWA : le service worker doit toujours être revérifié, sinon les mises à jour n'arrivent pas
+  <FilesMatch "^sw\.js$">
+    Header set Cache-Control "no-cache, max-age=0"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Redirection vers HTTPS
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # Si src/, migrations/, data/ ou config.php se retrouvent dans la racine web : interdits
+  RewriteRule ^(src|migrations|data|seed|tests)(/|$) - [F,L]
+  RewriteRule ^config(\.example)?\.php$ - [F,L]
+</IfModule>
+
+<FilesMatch "\.(sqlite|sqlite3|db|sql|md|json)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+</FilesMatch>

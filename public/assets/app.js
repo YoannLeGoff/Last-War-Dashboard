@@ -1,0 +1,1710 @@
+"use strict";
+/* QG Alliance — front. Logique d'affichage reprise du prototype (reference-index.html) ; données via /api. */
+const LANG_CODES = LANGS.map(l=>l[0]);
+let LANG = "fr";
+try{ const sv=localStorage.getItem("lw_lang"); if(sv&&LANG_CODES.includes(sv)) LANG=sv; else { const nl=(navigator.language||"fr").slice(0,2); if(LANG_CODES.includes(nl)) LANG=nl; } }catch(e){}
+const EMOJI_HEAD = /^(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}][\uFE0F\u200D]?)+\s*/u;
+function t(k, v={}, lang){ const d=I18N[lang||LANG]||I18N.fr; let s=String(d[k]!=null?d[k]:(I18N.fr[k]!=null?I18N.fr[k]:k));
+  if(lang===undefined) s=s.replace(EMOJI_HEAD,"");   // charte : pas d'emoji dans l'interface (icônes SVG)
+  return s.replace(/\{(\w+)\}/g,(m,x)=>v[x]!=null?v[x]:""); }
+const locOf = lang => (LANGS.find(l=>l[0]===(lang||LANG))||LANGS[0])[2];
+const cap1 = s => s ? s.charAt(0).toLocaleUpperCase(locOf())+s.slice(1) : s;
+function dayName(date, lang, style="long"){ try{ return cap1(new Intl.DateTimeFormat(locOf(lang),{weekday:style,timeZone:"UTC"}).format(date)); }catch(e){ return ""; } }
+// nom de bâtiment / phase par défaut (stocké en français) traduit à l'affichage
+function tb(name, lang){
+  lang=lang||LANG; if(!name || lang==="fr") return name;
+  if(BLD_T[name]&&BLD_T[name][lang]) return BLD_T[name][lang];
+  const m=name.match(/^(.*?)( [IVX]+)$/); if(m&&BLD_T[m[1]]&&BLD_T[m[1]][lang]) return BLD_T[m[1]][lang]+m[2];
+  return name;
+}
+
+/* ================= utilitaires ================= */
+const DK = ["d1","d2","d3","d4","d5","d6","d7"];       // VS : d1 = lundi …
+const VS_DAYS = 5;                                      // VS compté du lundi au vendredi
+// Semaine de l'alliance : du dimanche au samedi. Clé = semaine ISO du lundi qui suit le dimanche.
+const TK = ["d0","d1","d2","d3","d4","d5","d6"];       // trains : d0 = dimanche … d6 = samedi
+const DEFAULT_SETTINGS = {
+  name:"Mon alliance", tag:"", vsMin:7200000, dsMain:20, dsSubs:10,
+  vipMode:"next7", avoidRepeat:true, startWeek:"", dsCloseDay:3, dsCloseTime:"20:00", rampageAnchor:"", eligPct:80, donMin:50000, vsReq:90, donReq:90, vsFloor:70, donFloor:50,
+  buildings:[{n:"Hôpital de campagne I",c:2},{n:"Hôpital de campagne II",c:2},{n:"Hôpital de campagne III",c:2},{n:"Hôpital de campagne IV",c:2},{n:"Raffinerie de pétrole I",c:2},{n:"Raffinerie de pétrole II",c:2},{n:"Centre d'information",c:2},{n:"Hub scientifique",c:2},{n:"Arsenal",c:2},{n:"Usine de mercenaires",c:2},{n:"Silo nucléaire (fin de partie)",c:0},{n:"Champs de puits de pétrole",c:0}],
+  phases:["Phase 1 — Ouverture (0–10 min)", "Phase 2 — Silo nucléaire (10 min)", "Phase 3 — Puits de pétrole (20 min)"]
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uidGen = () => "m" + Math.random().toString(36).slice(2,9);
+function fmt(n){
+  n = Number(n)||0; if(!n) return "—";
+  const a=Math.abs(n);
+  // toujours 2 décimales pour un affichage aligné (9.10M, 81.18M, 16.00K)
+  if(a>=1e9) return (n/1e9).toFixed(2)+"G";
+  if(a>=1e6) return (n/1e6).toFixed(2)+"M";
+  if(a>=1e3) return (n/1e3).toFixed(2)+"K";
+  return String(Math.round(n));
+}
+function parseNum(s){
+  if(s==null) return 0;
+  s = String(s).trim().replace(/\s/g,"").replace(/,/g,".");
+  if(!s) return 0;
+  const m = s.match(/^(-?[\d.]+)([kKmMgGbB]?)$/);
+  if(!m){ const d = s.replace(/[^\d]/g,""); return d?Number(d):0; }
+  let v = parseFloat(m[1]);
+  if((m[1].match(/\./g)||[]).length>1) v = Number(m[1].replace(/\./g,""));
+  const mul = {k:1e3,K:1e3,m:1e6,M:1e6,g:1e9,G:1e9,b:1e9,B:1e9}[m[2]]||1;
+  return Math.round(v*mul);
+}
+// scores et puissances : un nombre seul < 1000 est lu en millions (« 7.2 » = 7,2M)
+function parseBig(s){ const x=String(s||"").trim().replace(",","."); if(/^\d+(\.\d+)?$/.test(x) && parseFloat(x)<1000) return Math.round(parseFloat(x)*1e6); return parseNum(s); }
+function isoWeek(d){
+  const x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  const day=x.getUTCDay()||7; x.setUTCDate(x.getUTCDate()+4-day);
+  const y=x.getUTCFullYear(); const w=Math.ceil(((x-Date.UTC(y,0,1))/864e5+1)/7);
+  return y+"-W"+String(w).padStart(2,"0");
+}
+function mondayOf(wk){
+  const [y,w]=wk.split("-W").map(Number);
+  const j4=new Date(Date.UTC(y,0,4)); const dow=j4.getUTCDay()||7;
+  const mon=new Date(j4); mon.setUTCDate(j4.getUTCDate()-dow+1+(w-1)*7);
+  return mon;
+}
+function weekShift(wk,n){ const m=mondayOf(wk); m.setUTCDate(m.getUTCDate()+7*n+3); return isoWeek(new Date(m.getUTCFullYear(),m.getUTCMonth(),m.getUTCDate())); }
+function weekKey(d){ const x=new Date(d); if(x.getDay()===0) x.setDate(x.getDate()+1); return isoWeek(x); }
+function tDate(wk,i){ const m=mondayOf(wk); m.setUTCDate(m.getUTCDate()+i-1); return m; } // 0 = dimanche … 6 = samedi
+function dayDate(wk,i){ const m=mondayOf(wk); m.setUTCDate(m.getUTCDate()+i); return m; }   // 0 = lundi
+const ddmm = d => String(d.getUTCDate()).padStart(2,"0")+"/"+String(d.getUTCMonth()+1).padStart(2,"0");
+const dayLbl = (d,lang) => dayName(d,lang)+" "+ddmm(d);
+function weekLabel(wk,lang){ const a=tDate(wk,0), b=tDate(wk,6); return t("week_label",{a:dayName(a,lang,"short")+" "+ddmm(a), b:dayName(b,lang,"short")+" "+ddmm(b)},lang); }
+const THIS_WEEK = weekKey(new Date());
+function todayIdx(wk){ if(wk!==THIS_WEEK) return -1; return new Date().getDay(); }
+function dsDate(iso,lang){ if(!iso) return ""; const [y,m,d]=iso.split("-"); return dayLbl(new Date(Date.UTC(+y,+m-1,+d)),lang); }
+
+/* ================= état ================= */
+const S = {
+  ready:false, err:null, stale:false,
+  settings:{...DEFAULT_SETTINGS}, members:{}, weeks:{}, ds:{},
+  isAdmin:false, isOwner:false, canSelf:false, groups:{}, notes:{}, logoV:0,
+  // espace affiché : "public" (alliance, lecture) ou "r45" (saisie, réservé aux R4/R5) ; on n'édite que dans l'espace R4/R5
+  // « voir comme » : l'espace R4+ s'affiche (si le compte visualisé est R4/R5) mais en lecture seule
+  space:"public", get edit(){ return this.isAdmin && this.space==="r45" && !this.imp; },
+  me:null, accounts:{users:[],invites:{}}, csrf:"", auth:null,
+  ui:{ tab:"accueil", r45:"trains", week:THIS_WEEK, dsId:null, bulkDay:"d1", msgLang:null }
+};
+try{ const lw=localStorage.getItem("lw_ui"); if(lw){ const o=JSON.parse(lw); if(o.msgLang&&LANG_CODES.includes(o.msgLang)) S.ui.msgLang=o.msgLang; } }catch(e){}
+// Identité : le pseudo rattaché au compte connecté
+const meId = () => { const id=(S.me&&S.me.member_id)||""; return S.members[id]?id:""; };
+function saveLocal(){ try{ localStorage.setItem("lw_ui",JSON.stringify({msgLang:S.ui.msgLang||""})); localStorage.setItem("lw_lang",LANG); }catch(e){} }
+const msgLang = () => S.ui.msgLang || LANG;
+
+/* ================= API ================= */
+class ApiErr extends Error{ constructor(key,status,data){ super(key); this.key=key; this.status=status; this.data=data||{}; } }
+async function http(route, body){
+  const opt={method:body?"POST":"GET",credentials:"same-origin",headers:{"Accept":"application/json"}};
+  if(body){ opt.headers["Content-Type"]="application/json"; opt.headers["X-CSRF-Token"]=S.csrf; opt.body=JSON.stringify(body); }
+  let r, j;
+  try{ r=await fetch("api/?r="+route, opt); }catch(e){ throw new ApiErr("err_network",0); }
+  try{ j=await r.json(); }catch(e){ j={error:"w_err"}; }
+  if(j && j.csrf) S.csrf=j.csrf;
+  if(!r.ok) throw new ApiErr(j.error||"w_err", r.status, j);
+  return j;
+}
+function errText(e){ const k=(e&&e.key)||"w_err"; if(k==="err_don_week"&&e.data&&e.data.week) return t(k,{w:rangeLbl(e.data.week)}); const s=t(k); return s===k?t("w_err"):s; }
+// Charge tout l'état de l'alliance
+async function load(){
+  const j=await http("state");
+  S.settings={...DEFAULT_SETTINGS,...j.settings}; S.members=j.members||{}; S.weeks=j.weeks||{}; S.ds=j.ds||{};
+  S.me=j.me; S.accounts=j.accounts||{users:[],invites:{}}; S.groups=j.groups||{}; S.notes=j.notes||{};
+  S.imp=j.impersonating||null; S.tz=j.tz||"";      // « voir comme » (propriétaire, lecture seule)
+  S.excluded=!!j.excluded;          // ancien membre (EX) : message seulement
+  S.logoV=(j.settings&&j.settings.logo&&j.settings.logo.v)||0;
+  clampWeek();
+  S.isOwner=S.me.role==="owner"; S.isAdmin=S.isOwner||S.me.role==="officer"; S.canSelf=!!meId();
+  S.ready=true; S.err=null;
+}
+// Écriture : une opération à la fois, puis rechargement de l'état. Renvoie la réponse ou null en cas d'erreur.
+let chain=Promise.resolve();
+function api(op, payload={}, quiet=false){
+  const run=async()=>{
+    try{ const r=await http("op",{op,...payload}); await load(); render(); return r; }
+    catch(e){
+      if(e.status===401){ S.auth={mode:"login"}; render(); }
+      if(!quiet) toast(errText(e));
+      try{ await load(); render(); }catch(_){}
+      return null;
+    }
+  };
+  chain=chain.then(run,run);
+  return chain;
+}
+
+/* ================= UI helpers ================= */
+function toast(msg){ document.querySelectorAll(".toast").forEach(x=>x.remove()); const el=document.createElement("div"); el.className="toast"; el.textContent=msg; document.body.appendChild(el); setTimeout(()=>el.remove(),2600); }
+function confirmBox(msg){
+  return new Promise(res=>{
+    const bg=document.createElement("div"); bg.className="modal-bg";
+    bg.innerHTML=`<div class="modal"><p style="margin-top:0">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-x="0">${t("cancel")}</button><button class="btn pri" data-x="1">${t("confirm")}</button></div></div>`;
+    bg.addEventListener("click",e=>{ const b=e.target.closest("[data-x]"); if(b||e.target===bg){ bg.remove(); res(b?b.dataset.x==="1":false); } });
+    document.body.appendChild(bg);
+  });
+}
+async function copyText(txt){
+  try{ await navigator.clipboard.writeText(txt); toast(t("copied")); }
+  catch(e){ toast(t("copy_blocked")); }
+}
+const dis = () => S.edit ? "" : "disabled";
+const isAct = m => !!m && m.active!==false && m.rank!=="EX";   // un EX n'est jamais actif
+const membersList = (activeOnly) => Object.entries(S.members).map(([id,m])=>({id,...m})).filter(m=>!activeOnly||isAct(m)).sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{sensitivity:"base"}));
+const mname = (id,lang) => (S.members[id]&&S.members[id].name) || (id?t("deleted",{},lang):"");
+function memberOptions(sel, allowEmpty=true, banned=null){
+  let h = allowEmpty?`<option value="">—</option>`:"";
+  for(const m of membersList(true)){ const b=banned&&banned.has(m.id); h+=`<option value="${esc(m.id)}" ${m.id===sel?"selected":""} ${b&&m.id!==sel?"disabled":""}>${b?"⛔ ":""}${esc(m.name)}${b?t("banned_opt"):""}</option>`; }
+  if(sel && !isAct(S.members[sel])) h+=`<option value="${esc(sel)}" selected>${esc(mname(sel))}</option>`;
+  return h;
+}
+function langSelect(id, cur){ return `<select id="${id}" data-act="${id}">${LANGS.map(([c,n])=>`<option value="${c}" ${c===cur?"selected":""}>${n}</option>`).join("")}</select>`; }
+const allianceName = () => (S.settings.name && S.settings.name!=="Mon alliance") ? S.settings.name : t("default_name");
+
+/* ================= calculs ================= */
+// % arrondi à l'entier inférieur, tolérant aux erreurs d'arrondi flottant (identique à Rules.php)
+const pctFloor = x => Math.floor(x+1e-9);
+const vsDay = (wk,mid,i) => Number(((S.weeks[wk]||{}).vs||{})[mid]?.[DK[i]])||0;
+// score saisi (0 compris) ou case vide ?
+const vsHas = (wk,mid,i) => { const v=((S.weeks[wk]||{}).vs||{})[mid]?.[DK[i]]; return v!==undefined && v!==null && v!==""; };
+function vsTotals(wk){
+  const vs=(S.weeks[wk]&&S.weeks[wk].vs)||{}; const out={};
+  for(const [mid,row] of Object.entries(vs)){ if(!row) continue; let s=0; for(let i=0;i<VS_DAYS;i++) s+=Number(row[DK[i]])||0; out[mid]=s; }
+  return out;
+}
+// % VS : moyenne des 5 jours, chaque jour plafonné à 100 % de l'objectif journalier
+function vsPct(wk,mid){
+  const min=Number(S.settings.vsMin)||0; if(!min) return 0;
+  let s=0; for(let i=0;i<VS_DAYS;i++) s+=Math.min(vsDay(wk,mid,i),min)/min;
+  return pctFloor(s/VS_DAYS*100);
+}
+function ranking(wk){
+  const tot=vsTotals(wk);
+  return Object.entries(tot).filter(([id,v])=>v>0 && S.members[id]).sort((a,b)=>b[1]-a[1]).map(([id,v],i)=>({id,total:v,rank:i+1}));
+}
+function donTotals(wk){ const d=(S.weeks[wk]&&S.weeks[wk].don)||{}; const o={}; for(const [k,v] of Object.entries(d)) if(v) o[k]=Number(v)||0; return o; }
+// Sous le % requis en VS OU en dons pendant la semaine S-1 => interdit de conducteur/VIP en S.
+// ===== Règle « sous les objectifs » : score global avec compensation =====
+// Chaque critère actif donne un % d'atteinte plafonné à 100. Score = somme. Requis = somme des % visés.
+// Sous l'objectif si score < requis OU si un critère passe sous son plancher.
+// Un critère n'est actif que si des données sont saisies pour la semaine (et si son objectif est défini).
+function rules(){ const st=S.settings; const n=(v,d)=>{ const x=Number(v); return isFinite(x)&&v!==""&&v!=null?x:d; };
+  return {min:n(st.vsMin,0), dT:n(st.donMin,0), vsReq:n(st.vsReq,90), donReq:n(st.donReq,90), vsFloor:n(st.vsFloor,70), donFloor:n(st.donFloor,50)}; }
+function assess(wk, partial){
+  const R=rules(), act=membersList(true), don=((S.weeks[wk]||{}).don)||{};
+  const entered=[]; for(let i=0;i<VS_DAYS;i++) if(act.some(m=>vsHas(wk,m.id,i))) entered.push(i);
+  const days = partial ? entered : (entered.length? Array.from({length:VS_DAYS},(_,i)=>i) : []);
+  const vsOn=!!(days.length && R.min), donOn=!!(R.dT && Object.values(don).some(v=>Number(v)>0));
+  const req=(vsOn?R.vsReq:0)+(donOn?R.donReq:0);
+  const out={R,days,vsOn,donOn,req,active:vsOn||donOn,rows:[],set:new Set(),banned:null,info:{}};
+  if(out.active) for(const m of act){
+    let vp=null, dp=null, score=0, noVs=false; const floor=[];
+    // % VS = moyenne des SEULES cases remplies (un 0 saisi compte, une case vide non) — même règle que Rules::assess
+    if(vsOn){ const mine=days.filter(i=>vsHas(wk,m.id,i));
+      if(!mine.length){ if(partial){ out.info[m.id]={vp:null,dp:null,score:0,below:false,floor:[],noData:true}; continue; } noVs=true; vp=0; floor.push("vs"); }
+      else { let sc=0; for(const i of mine) sc+=Math.min(vsDay(wk,m.id,i),R.min)/R.min; vp=pctFloor(sc/mine.length*100); score+=Math.min(vp,100); if(vp<R.vsFloor) floor.push("vs"); } }
+    if(donOn){ dp=pctFloor((Number(don[m.id])||0)/R.dT*100); score+=Math.min(dp,100); if(dp<R.donFloor) floor.push("don"); }
+    const below = score<req || floor.length>0;
+    out.info[m.id]={vp,dp,score,below,floor,noVs};
+    if(below){
+      const why=[]; if(vsOn) why.push(noVs?t("no_vs_result"):`VS ${vp} %`+(floor.includes("vs")?" ⚠":"")); if(donOn) why.push(`${t("lbl_don")} ${dp} %`+(floor.includes("don")?" ⚠":""));
+      out.rows.push({id:m.id,vp,dp,score,floor,why,whyTxt:why.join(" · ")+` — ${score}/${req}`});
+      out.set.add(m.id);
+    }
+  }
+  out.rows.sort((x,y)=>x.score-y.score); out.banned=out.set;
+  return out;
+}
+function ruleText(L){ const R=rules(); const p=[];
+  if(R.min) p.push(t("rule_vs",{req:R.vsReq,min:fmt(R.min)},L)); if(R.dT) p.push(t("rule_don",{req:R.donReq,dt:fmt(R.dT)},L));
+  return t("rule_line",{parts:p.join(" + "),total:(R.min?R.vsReq:0)+(R.dT?R.donReq:0),fv:R.vsFloor,fd:R.donFloor},L); }
+// version courte (sous « Mes objectifs de la semaine ») : sans la compensation ni les planchers
+function ruleTextShort(L){ const R=rules(); const p=[];
+  if(R.min) p.push(t("rule_vs",{req:R.vsReq,min:fmt(R.min)},L)); if(R.dT) p.push(t("rule_don",{req:R.donReq,dt:fmt(R.dT)},L));
+  return t("rule_line_short",{parts:p.join(" + "),total:(R.min?R.vsReq:0)+(R.dT?R.donReq:0)},L); }
+// exclus de conducteur/VIP pour la semaine wk = évaluation complète de la semaine wk-1
+function eligibility(wk){ return assess(weekShift(wk,-1), false); }
+function underBox(r){ return `<div class="ubox ${r.id===meId()?"isme":""}"><div class="uname">${esc(mname(r.id))}</div><div class="uwhy">${esc(r.whyTxt)}</div></div>`; }
+function conductorCount(mid, upto, n=8){
+  let c=0,v=0; let wk=upto;
+  for(let i=0;i<n;i++){ wk=weekShift(wk,-1); const tr=S.weeks[wk]&&S.weeks[wk].train; if(tr) for(const d of TK){ if(tr[d]&&tr[d].conductor===mid)c++; if(tr[d]&&tr[d].vip===mid)v++; } }
+  return {c,v};
+}
+
+/* ================= rendu ================= */
+// Espace alliance : Accueil (ce qui me concerne), Alliance (vue générale), Desert Storm, Résultats
+const TABS=[["accueil","nav_home","home"],["vs","nav_vs","vs"],["train","nav_train","train"],["desert-storm","nav_ds","ds"]];
+// Espace R4/R5 : toute la saisie et la gestion
+const R45=[["identite","r45_identity"],["trains","r45_trains"],["resultats","r45_results"],["membres","r45_members"],["annonces","r45_ann"],["ds","r45_ds"],["regles","r45_rules"]];
+const R45_WEEK=["trains","resultats","annonces","ds"];   // rubriques qui suivent la semaine affichée
+// Identité : couleur d'accent et logo choisis par les R4/R5
+// Logos de la charte (design/logo) : galons seuls sous 48 px, emblème complet au-delà
+const LOGO_SVG = `<svg class="logo" viewBox="0 0 200 224" aria-hidden="true"><path d="M100 8 L186 38 V114 C186 164 150 198 100 216 C50 198 14 164 14 114 V38 Z" fill="#1B2129" stroke="#F2A33A" stroke-width="12" stroke-linejoin="round"/><path d="M58 92 L100 70 L142 92" fill="none" stroke="#F2A33A" stroke-width="18"/><path d="M58 132 L100 110 L142 132" fill="none" stroke="#F2A33A" stroke-width="18"/><path d="M58 172 L100 150 L142 172" fill="none" stroke="#F2A33A" stroke-width="18"/></svg>`;
+const EMBLEM_SVG = `<svg viewBox="0 0 200 224" role="img" aria-label="MRC3"><path d="M100 8 L186 38 V114 C186 164 150 198 100 216 C50 198 14 164 14 114 V38 Z" fill="#1B2129" stroke="#F2A33A" stroke-width="7" stroke-linejoin="round"/><path d="M100 24 L172 49 V112 C172 154 142 183 100 199 C58 183 28 154 28 112 V49 Z" fill="none" stroke="#2A323D" stroke-width="2"/><text x="100" y="92" text-anchor="middle" font-family="'Saira Condensed','Arial Narrow',sans-serif" font-weight="700" font-size="50" fill="#E8ECF1" letter-spacing="1">MRC<tspan fill="#F2A33A">3</tspan></text><path d="M62 128 L100 109 L138 128" fill="none" stroke="#F2A33A" stroke-width="11"/><path d="M62 152 L100 133 L138 152" fill="none" stroke="#F2A33A" stroke-width="11"/><path d="M62 176 L100 157 L138 176" fill="none" stroke="#F2A33A" stroke-width="11"/></svg>`;
+// Icônes trait 2 px, currentColor (charte : pas d'emoji)
+const ICO = {
+  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  vs:'<path d="M5 20V10M12 20V4M19 20v-7"/>',
+  train:'<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4M16 21l-2-4"/>',
+  ds:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  back:'<path d="M15 6l-6 6 6 6"/>', next:'<path d="M9 6l6 6-6 6"/>',
+  check:'<path d="M5 12l5 5 9-10"/>', alert:'<path d="M12 6v8M12 18v.5"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  seat:'<path d="M7 4v9h10M7 13l-1 7M17 13v7M7 9h8"/>', install:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'
+};
+const ico = (k, cls="ic", w=2) => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||""}</svg>`;
+function shade(hex, k){ const n=parseInt(hex.slice(1),16); const c=[n>>16,(n>>8)&255,n&255].map(v=>Math.round(k>0?v+(255-v)*k:v*(1+k))); return "#"+c.map(v=>v.toString(16).padStart(2,"0")).join(""); }
+function applyBrand(){
+  const root=document.documentElement.style, col=S.settings.color;
+  if(/^#[0-9a-f]{6}$/i.test(col||"")){ root.setProperty("--mrc-accent",col); root.setProperty("--mrc-accent-hover",shade(col,.3)); }
+  else { root.removeProperty("--mrc-accent"); root.removeProperty("--mrc-accent-hover"); }
+  const box=document.getElementById("brandLogo"); if(!box) return;
+  const want = S.logoV ? `<img class="logo" src="api/?r=logo&v=${S.logoV}" alt="">` : LOGO_SVG;
+  if(box.dataset.v!==String(S.logoV)){ box.innerHTML=want; box.dataset.v=String(S.logoV); }
+}
+/* ---------- connexion / invitation ---------- */
+// Sans connexion : uniquement le logo et le formulaire (la langue sert à lire l'écran)
+function authLogo(){ return `<div class="authlogo">${S.logoV?`<img src="api/?r=logo&v=${S.logoV}" alt="">`:EMBLEM_SVG}</div>`; }
+function authLang(){ return `<div class="authlang"><label for="langSelAuth">${t("lang_label")}</label>${langSelect("langSelAuth",LANG)}</div>`; }
+function vAuth(){ return authLogo()+vAuthForm()+authLang(); }
+function vAuthForm(){
+  const A=S.auth||{mode:"login"};
+  const err=A.err?`<div class="err">${esc(A.err)}</div>`:`<div class="err"></div>`;
+  if(A.mode==="invite"){
+    if(A.loading) return `<div class="auth"><div class="card"><div class="empty">${t("loading")}</div></div></div>`;
+    if(A.bad) return `<div class="auth"><div class="card"><h2>✉️ ${t("inv_title")}</h2><p class="small">${t("err_invite")}</p><button class="btn" data-act="toLogin">${t("login_title")}</button></div></div>`;
+    const info=A.info||{};
+    return `<div class="auth"><form class="card" id="invForm" autocomplete="on"><h2>🔑 ${info.reset?t("inv_title_reset"):t("inv_title")}</h2>
+      ${info.member?`<label>${t("inv_member")}</label><div class="chip ok" style="font-size:15px">${esc(info.member)}</div>`:""}
+      <label for="invLogin">${t("login_user")}</label><input id="invLogin" name="username" autocomplete="username" value="${esc(info.reset?info.login:(A.login??info.member??""))}" ${info.reset?"readonly":""} maxlength="40" required>
+      ${info.reset?"":`<div class="small muted">${t("inv_login_help")}</div>`}
+      <label for="invPass">${t("login_pass")}</label><input id="invPass" type="password" name="new-password" autocomplete="new-password" minlength="8" required>
+      <label for="invPass2">${t("inv_pass2")}</label><input id="invPass2" type="password" autocomplete="new-password" minlength="8" required>
+      <div class="small muted" style="margin-top:6px">${t("inv_help")}</div>
+      ${err}<button class="btn pri" type="submit">${t("inv_btn")}</button></form></div>`;
+  }
+  return `<div class="auth"><form class="card" id="loginForm" autocomplete="on"><h2>${t("login_title")}</h2>
+    <label for="lgUser">${t("login_user")}</label><input id="lgUser" name="username" autocomplete="username" value="${esc(A.login||"")}" required>
+    <label for="lgPass">${t("login_pass")}</label><input id="lgPass" type="password" name="password" autocomplete="current-password" required>
+    ${err}<button class="btn pri" type="submit">${t("login_btn")}</button>
+    <p class="small muted" style="margin-bottom:0">${t("login_help")}</p></form></div>`;
+}
+function renderChrome(){
+  document.documentElement.lang=LANG; document.documentElement.dir = LANG==="ar"?"rtl":"ltr";
+  const logged=!!(S.me&&!S.auth&&S.ready);
+  const r45=logged && S.space==="r45";
+  document.querySelector("header").classList.toggle("anon", !logged);
+  document.querySelector("header").classList.toggle("r45mode", r45);
+  document.body.classList.toggle("r45", r45);
+  document.body.classList.toggle("has-tabbar", logged && !S.excluded);
+  document.body.classList.toggle("imp", logged && !!S.imp);
+  document.getElementById("impBar").innerHTML = logged && S.imp
+    ? `<div class="impbar" role="status"><span>${t("imp_banner",{name:`<b>${esc(S.imp.name)}</b>`})}</span><button class="btn sm pri" data-act="impStop">${t("imp_stop")}</button></div>` : "";
+  document.title = logged ? allianceName()+" — Last War" : "QG Alliance";
+  // marque : le tag (MRC3), sinon le nom
+  document.getElementById("allianceName").textContent = S.settings.tag || allianceName();
+  document.getElementById("subtitle").textContent = S.settings.subtitle || t("subtitle");
+  applyBrand();
+  const rb=document.getElementById("roleBadge");
+  rb.textContent = !logged?"":S.isOwner?t("role_owner"):S.isAdmin?t("role_officer"):t("role_member");
+  // langue : bouton 44×56 avec le code, <select> natif invisible par-dessus
+  const lc=document.getElementById("langCode"); if(lc) lc.textContent=LANG.toUpperCase();
+  const ls=document.getElementById("langSel"); if(ls){ ls.value=LANG; ls.setAttribute("aria-label",t("lang_label")); }
+  // accès à l'espace R4+ (R4/R5 et propriétaire)
+  document.getElementById("r45Box").innerHTML = !logged||!S.isAdmin ? ""
+    : r45 ? `<a class="iconbtn" href="#${S.ui.tab}" aria-label="${esc(t("r45_back"))}">${ico("back")}</a>`
+    : `<a class="iconbtn r45" href="#r45-${S.ui.r45}" aria-label="${esc(t("r45_title"))}">${ico("shield")}<span>R4+</span></a>`;
+  document.getElementById("installBox").innerHTML="";
+  // compte : bouton + menu (pseudo, rôle, installation, déconnexion)
+  const mc=document.getElementById("meChip");
+  if(mc){ const me=meId(), who=me?mname(me):(S.me&&S.me.login)||"";
+    mc.innerHTML = !logged ? "" : `<button class="iconbtn" data-act="menu" aria-haspopup="true" aria-expanded="${S.ui.menu?"true":"false"}" aria-label="${esc(who)}">${ico("user")}</button>`
+      + (S.ui.menu ? `<div class="menu" role="menu"><div class="who"><b>${esc(who)}</b><span class="muted small">${esc(rb.textContent)}</span></div>
+        ${PWA.evt?`<button role="menuitem" data-act="pwaInstall">${ico("install")} ${t("pwa_install")}</button>`:""}
+        ${S.isAdmin?`<a role="menuitem" href="#${r45?S.ui.tab:"r45-"+S.ui.r45}" data-act="menuClose">${ico(r45?"home":"shield")} ${t(r45?"r45_back":"r45_title")}</a>`:""}
+        <button role="menuitem" class="danger" data-act="logout">${ico("logout")} ${t("logout")}</button></div>` : ""); }
+  // semaine : seulement là où elle sert
+  document.getElementById("weekbar").innerHTML = !logged || S.excluded ? ""
+    : r45 && !R45_WEEK.includes(S.ui.r45) ? ""
+    : weekBar();
+  // espace R4+ : rubriques en haut
+  document.getElementById("tabs").innerHTML = !r45 ? ""
+    : `<span class="r45lbl">${t("r45_title")}</span>`+R45.map(([k,l])=>`<a class="tab ${S.ui.r45===k?"on":""}" href="#r45-${k}" ${S.ui.r45===k?'aria-current="page"':""}>${t(l)}</a>`).join("");
+  // navigation principale : 4 onglets en bas
+  document.getElementById("tabbar").innerHTML = !logged || S.excluded ? ""
+    : `<div class="tabs">${TABS.map(([k,l,ic])=>`<a href="#${k}" ${!r45&&S.ui.tab===k?'aria-current="page"':""}>${ico(ic)}<span>${t(l)}</span></a>`).join("")}</div>`;
+  document.getElementById("tabbar").setAttribute("aria-label",t("nav_main"));
+}
+function render(){
+  const a=document.activeElement; const fid=a&&a.id; const sel=(a&&a.selectionStart!=null)?[a.selectionStart,a.selectionEnd]:null;
+  // saisie en cours dans un champ texte : on garde ce qui est tapé pendant un rechargement
+  const typed=(a&&a.tagName==="INPUT"&&a.type!=="checkbox"&&fid)||(a&&a.tagName==="TEXTAREA"&&fid)?a.value:null;
+  if(S.space==="r45" && !S.isAdmin) S.space="public";   // réservé aux R4/R5 et au propriétaire (le serveur vérifie aussi)
+  renderChrome();
+  const app=document.getElementById("app");
+  let h="";
+  if(S.err) h+=`<div class="banner">${esc(t(S.err))}</div>`;
+  if(PWA.update) h+=`<div class="banner info row">🔄 ${t("pwa_update")} <button class="btn sm pri" data-act="pwaReload">${t("pwa_reload")}</button></div>`;
+  if(PWA.iosHint() && S.ready && !S.auth && S.space==="public") h+=`<div class="banner info row">📲 ${t("pwa_ios")}<span class="spacer"></span><button class="btn sm" data-act="pwaIosHide">✕</button></div>`;
+  if(S.auth){ app.innerHTML=h+vAuth(); restoreFocus(fid,sel,typed); return; }
+  if(!S.ready){ app.innerHTML=h+(S.err?"":`<div class="empty">${t("loading_data")}</div>`); return; }
+  if(S.excluded){ app.innerHTML=h+`${authLogo()}<section class="card exmsg"><p>${t("ex_blocked")}</p></section>`; restoreFocus(fid,sel,typed); return; }
+  if(S.space==="r45"){
+    const c=S.ui.r45;
+    h += c==="identite"?vIdentity(): c==="trains"?vTrains()+vForecast(): c==="resultats"?vResults(): c==="membres"?vMembers(): c==="annonces"?vAnnAdmin(): c==="ds"?vDS(): vRules();
+  } else {
+    const tab=S.ui.tab;
+    h += tab==="train"?vAlliance(): tab==="vs"?vVS(): tab==="desert-storm"?vDS(): vHome();
+  }
+  app.innerHTML=h;
+  restoreFocus(fid,sel,typed);
+}
+function restoreFocus(fid,sel,typed){
+  if(fid && fid!=="langSel"){ const el=document.getElementById(fid); if(el){ if(typed!=null && el.value!==typed && !el.readOnly) el.value=typed; el.focus(); if(sel&&el.setSelectionRange) try{el.setSelectionRange(sel[0],sel[1]);}catch(e){} } }
+}
+function weekNav(key){ return ""; }
+function weekStatus(wk){ return wk===THIS_WEEK?"cur":(wk<THIS_WEEK?"past":"next"); }
+// Première semaine affichée (réglage R4+) : on ne remonte pas avant
+const startWk = () => /^\d{4}-W\d{2}$/.test(S.settings.startWeek||"") ? S.settings.startWeek : "";
+const clampWeek = () => { const s0=startWk(); if(s0 && S.ui.week<s0) S.ui.week=s0; };
+function weekBar(){
+  const wk=S.ui.week, st=weekStatus(wk), rtl=LANG==="ar", atStart=!!startWk() && wk<=startWk();
+  const n=Number(wk.split("-W")[1]);
+  return `<button class="wbtn" data-act="wk" data-k="week" data-n="-1" aria-label="${esc(t("wb_prev"))}" ${atStart?"disabled":""}>${ico(rtl?"next":"back")}</button>
+    <div class="wmid"><div class="wlbl">${esc(rangeLbl(wk))}</div><div class="wsub"><span class="wst ${st}">${t("wb_"+st)}</span> · ${t("wb_week",{n})}</div></div>
+    <button class="wbtn" data-act="wk" data-k="week" data-n="1" aria-label="${esc(t("wb_nextbtn"))}">${ico(rtl?"back":"next")}</button>
+    ${st!=="cur"?`<button class="btn sm" data-act="wk0" data-k="week">${t("this_week")}</button>`:""}`;
+}
+function weekNavOld(key){
+  const wk=S.ui[key]; const rtl=LANG==="ar";
+  return `<div class="row"><button class="btn sm" data-act="wk" data-k="${key}" data-n="-1">${rtl?"▶":"◀"}</button><span class="wk">${weekLabel(wk)}</span><button class="btn sm" data-act="wk" data-k="${key}" data-n="1">${rtl?"◀":"▶"}</button>${wk!==THIS_WEEK?`<button class="btn sm" data-act="wk0" data-k="${key}">${t("this_week")}</button>`:""}</div>`;
+}
+function noMembersHint(){
+  return Object.keys(S.members).length?"":`<div class="banner info">${S.edit?t("no_members_admin"):t("no_members_ro")}</div>`;
+}
+function msgCard(titleKey, id, text, rows){
+  return `<div class="card"><h2>${t(titleKey)}<span class="spacer"></span><span class="small muted" style="font-family:Inter,sans-serif;text-transform:none">${t("msg_lang")}</span>${langSelect("msgLangSel",msgLang())}<button class="btn sm" data-act="copy" data-src="${id}">${t("copy")}</button></h2><textarea id="${id}" rows="${rows}" readonly dir="${msgLang()==="ar"?"rtl":"ltr"}">${esc(text)}</textarea></div>`;
+}
+
+/* ---------- SEMAINE (feuille de route) ---------- */
+function rangeLbl(wk,L){ const a=tDate(wk,0), b=tDate(wk,6); return dayName(a,L,"short")+" "+ddmm(a)+" – "+dayName(b,L,"short")+" "+ddmm(b); }
+const okChip = (ok,txt) => `<span class="chip ${ok?"ok":""}" style="${ok?"":"color:var(--sand2);border-color:var(--sand)"}">${ok?"✔ ":"⏳ "}${txt}</span>`;
+// dans l'espace alliance, un R4/R5 ne voit que les annonces qui le visent, comme un membre
+function annList(wk){ const a=(S.weeks[wk]&&S.weeks[wk].ann)||{}; return Object.entries(a).filter(([id,x])=>x&&x.text&&(S.edit||x.forMe!==false)).map(([id,x])=>({id,...x})).sort((p,q)=>(q.imp?1:0)-(p.imp?1:0)||(p.day??9)-(q.day??9)||(p.at||0)-(q.at||0)); }
+// Destinataires d'une annonce, vus par un R4/R5
+function audDesc(x){
+  const T=x.targets||[], few=a=>a.length>4?a.slice(0,4).join(", ")+" +"+(a.length-4):a.join(", ");
+  if(x.aud==="rank") return T.join(", ");
+  if(x.aud==="team") return T.map(v=>{ const [ev,tm]=[v.slice(0,-2),v.slice(-1)]; const e=S.ds[ev]; return t("team",{t:tm})+(e?" · "+dsDate(e.date):""); }).join(", ");
+  if(x.aud==="group") return T.map(g=>(S.groups[g]||{}).name||"?").join(", ");
+  if(x.aud==="members") return few(T.map(m=>mname(m)||"?"));
+  return t("aud_all");
+}
+// Pourquoi je reçois cette annonce (le serveur n'envoie aux membres que celles qui les visent)
+function audChip(x){
+  if(!x.aud || x.aud==="all") return "";
+  if(S.edit) return `<span class="chip aud">${esc(t("aud_for",{list:audDesc(x)}))}</span>`;
+  const tag = x.aud==="members" ? t("aud_personal") : x.aud==="team" ? (x.tag||"").split(", ").map(tm=>t("team",{t:tm})).join(", ") : (x.tag||"");
+  return `<span class="chip aud">${esc(tag)}</span>`;
+}
+function annItem(x,wk){
+  return `<div class="ann ${x.imp?"imp":""} ${x.aud&&x.aud!=="all"?"targeted":""}"><div class="row" style="gap:6px">${x.imp?`<span class="chip bad">${ico("alert","",3)}${t("ann_imp")}</span>`:""}<span class="chip">${x.day!=null&&x.day!==""?esc(dayLbl(tDate(wk,Number(x.day)))):t("ann_all_week")}</span>${audChip(x)}<span class="spacer"></span>${S.edit?`<button class="btn sm" data-act="annImp" data-id="${esc(x.id)}" title="${esc(t("ann_imp"))}">❗</button><button class="btn sm danger" data-act="annDel" data-id="${esc(x.id)}" title="${esc(t("delete"))}">✕</button>`:""}</div><div class="anntext">${esc(x.text)}</div></div>`;
+}
+/* ---------- publication du planning des trains ---------- */
+const trainPub = wk => (S.weeks[wk]||{}).trainPub||null;
+// un membre ne voit les conducteurs/VIP qu'une fois publiés (le serveur ne les lui envoie pas avant)
+const trainVisible = wk => S.edit || !!trainPub(wk);
+const hasPlan = wk => { const tr=(S.weeks[wk]||{}).train||{}; return TK.some(k=>tr[k]&&(tr[k].conductor||tr[k].vip)); };
+function pubWhen(ms){ try{ return new Intl.DateTimeFormat(locOf(),{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(ms)); }catch(e){ return ""; } }
+function pubBar(wk){
+  if(!S.edit) return "";
+  const p=trainPub(wk);
+  if(p) return `<div class="row pubbar"><span class="chip ok">${ico("check","",3)}${t("pub_on",{d:esc(pubWhen(p.at))})}${p.by?t("pub_by",{u:esc(p.by)}):""}</span>
+    <button class="btn" data-act="trainPub" data-w="${wk}" data-on="0">${t("pub_undo")}</button></div>`;
+  return `<div class="row pubbar"><span class="chip warn">${ico("clock")}${t("pub_off")}</span>
+    <button class="btn pri" data-act="trainPub" data-w="${wk}" data-on="1" ${hasPlan(wk)?"":"disabled"}>${t("pub_btn")}</button></div>`;
+}
+const pubHidden = () => `<p class="muted small pubhidden">${ico("clock")}<span>${t("pub_hidden")}</span>${S.isAdmin&&!S.edit?` <a href="#r45-trains">${t("r45_manage")} →</a>`:""}</p>`;
+
+/* ---------- ACCUEIL : ce qui me concerne ---------- */
+// Mes jours de train (planning publié uniquement)
+function myDuty(wk){
+  const me=meId(), tr=((S.weeks[wk]||{}).train)||{}, out=[];
+  if(!me || !trainVisible(wk) || S.isAdmin&&!trainPub(wk)) return out;   // un R4/R5 ne voit ici que le planning publié, comme les membres
+  TK.forEach((k,i)=>{ const d=tr[k]||{}; if(d.conductor===me) out.push({i,role:"cond",note:d.note}); if(d.vip===me) out.push({i,role:"vip",note:d.note}); });
+  return out;
+}
+function dutyLine(wk,x){
+  const dt=tDate(wk,x.i), today=wk===THIS_WEEK&&x.i===todayIdx(wk);
+  return `<div class="duty ${today?"today":""}"><span class="dico">${ico(x.role==="cond"?"train":"seat")}</span><div>${t(x.role==="cond"?"duty_cond":"duty_vip",{day:`<b>${esc(dayLbl(dt))}</b>`})}${x.note?` <span class="muted">(${esc(x.note)})</span>`:""}${today?` <span class="chip ok">${t("duty_today")}</span>`:""}</div></div>`;
+}
+// Prochain Desert Storm qui me concerne : celui de la semaine affichée, sinon le prochain à venir
+// Vote Desert Storm : clos à ev.closeAt (mercredi 20:00 par défaut), calculé par le serveur
+const dsClosed = ev => !!(ev&&ev.closeAt) && Date.now() >= Date.parse(ev.closeAt);
+function dsCloseLbl(ev){ try{ return new Intl.DateTimeFormat(locOf(),{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(ev.closeAt)); }catch(e){ return ""; } }
+function myDsEvent(wk){
+  const iso=d=>d.toISOString().slice(0,10), w0=iso(tDate(wk,0)), w6=iso(tDate(wk,6)), today=new Date().toISOString().slice(0,10);
+  const all=dsList().slice().reverse();   // du plus ancien au plus récent
+  return all.find(e=>e.date>=w0&&e.date<=w6&&(wk!==THIS_WEEK||e.date>=today)) || all.find(e=>e.date>=w0&&e.date<=w6) || (wk===THIS_WEEK?all.find(e=>e.date>=today):null) || null;
+}
+// Les dons d'une semaine sont collectés le dimanche suivant (1er jour de la semaine d'après),
+// mais ils comptent dans les objectifs de la semaine qui vient de finir : ils restent rangés sous cette semaine.
+const donDay = wk => tDate(weekShift(wk,1),0);
+const donDayLbl = wk => dayName(donDay(wk),LANG,"short")+" "+ddmm(donDay(wk));
+const isoDay = d => d.toISOString().slice(0,10);
+// format court des cases d'objectif : 59.2M, 850K
+function fmtS(n){ n=Number(n)||0; const u=n>=1e9?[1e9,"G"]:n>=1e6?[1e6,"M"]:n>=1e3?[1e3,"K"]:[1,""]; const v=n/u[0]; return (v>=100||u[1]===""?Math.round(v):Math.round(v*10)/10)+u[1]; }
+const ddmmIso = iso => iso ? iso.slice(8,10)+"/"+iso.slice(5,7) : "";
+// période de mesure des dons d'une semaine : du lundi au dimanche de collecte (jamais dans le futur)
+function donRange(wk){ const a=isoDay(tDate(wk,1)), b=isoDay(donDay(wk)), today=isoDay(new Date(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()))); return {min:a, max:b<today?b:today, ok:a<=today}; }
+function donDateFor(wk){ const r=donRange(wk); const cur=S.ui.donDate&&S.ui.donDate[wk]; return cur&&cur>=r.min&&cur<=r.max ? cur : r.max; }
+// 6e case d'objectif : les dons de la semaine (dernière mesure et sa date)
+function donBox(wk,mid){
+  const R=rules(), v=Number(((S.weeks[wk]||{}).don||{})[mid])||0, at=((S.weeks[wk]||{}).donAt||{})[mid]||"", ok=R.dT&&v>=R.dT;
+  return `<div class="vsd don ${v?(ok?"ok":"low"):""}"><div class="muted">${t("lbl_don")}</div><b>${v?fmtS(v):"—"}</b><div class="muted mini">${v&&at?esc(ddmmIso(at)):esc(t("don_pending",{d:ddmm(donDay(wk))}))}</div></div>`;
+}
+const pct0 = (a,b) => b ? Math.max(0,pctFloor(a/b*100)) : 0;
+function vHome(){
+  const wk=S.ui.week, me=meId(), nx=weekShift(wk,1), ti=todayIdx(wk);
+  const R=rules(), min=Number(S.settings.vsMin)||0;
+  // en-tête d'écran : jour · semaine, puis « Salut, pseudo »
+  const kicker = wk===THIS_WEEK ? `${dayName(new Date(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())))} · ${t("wb_cur")}` : `${rangeLbl(wk)} · ${t("wb_"+weekStatus(wk))}`;
+  let h=noMembersHint()+`<div class="screen-head"><div class="kicker">${esc(kicker)}</div><h1>${esc(t("hello",{name:me?mname(me):(S.me.login||"")}))}</h1></div>`;
+  if(!me) h+=`<div class="banner info">${t("home_nolink")}</div>`;
+
+  // 1. Si je suis conducteur ou VIP : on me le dit en premier
+  if(me){
+    const d1=myDuty(wk), d2=myDuty(nx);
+    if(d1.length||d2.length){
+      h+=`<section class="card dutycard"><h2>${t("duty_title")}</h2>${d1.map(x=>dutyLine(wk,x)).join("")}`;
+      if(d2.length) h+=`<h3>${t("duty_next")} · ${esc(rangeLbl(nx))}</h3>${d2.map(x=>dutyLine(nx,x)).join("")}`;
+      h+=`</section>`;
+    }
+  }
+  // 2. Annonces publiées qui me concernent
+  const anns=annList(wk);
+  if(anns.length) h+=`<section class="card"><h2>${t("ann_week_title")}</h2>${anns.map(x=>annItem(x,wk)).join("")}</section>`;
+  if(!me) return h;
+
+  // 3. Mon VS du jour (lun.–ven.) — sinon mon VS de la semaine
+  const A=assess(wk,true), inf=A.info[me]||{};
+  const vi = wk===THIS_WEEK && ti>=1 && ti<=VS_DAYS ? ti-1 : -1;
+  const noRes = !A.active;   // aucun VS ni don saisi cette semaine : on masque les cartes de résultats
+  if(!noRes){
+    // synthèse de la semaine (VS + dons combinés) et statut : atteint / en bonne voie / non atteint
+    const sc=pct0(inf.score,A.req), myDon0=Number(((S.weeks[wk]||{}).don||{})[me])||0;
+    const final = wk<THIS_WEEK || (A.days.length===VS_DAYS && (!R.dT || myDon0>0));
+    const syn = inf.below ? `<span class="chip bad">${ico("alert","",3)}${t("st_not_reached")}</span>`
+      : final ? `<span class="chip ok">${ico("check","",3)}${t("st_done")}</span>`
+      : `<span class="chip info">${ico("clock")}${t("st_on_track")}</span>`;
+    // chiffre principal : la synthèse de la semaine (VS + dons combinés)
+    h+=`<section class="card"><h2>${t("vs_week_me")}<span class="spacer"></span>${syn}</h2>
+      <div class="figure-row"><span class="figure ${inf.below?"low":""}">${sc} %</span><span class="of">${t("score_line",{s:inf.score,r:A.req})}</span></div>
+      <div class="progress ${inf.below?"":"ok"}"><span style="width:${Math.min(100,sc)}%"></span></div>
+      <div class="hint">${esc(ruleTextShort())}</div>`;
+  }
+  if(!noRes) h+=`<div class="vsdays">${Array.from({length:VS_DAYS},(_,i)=>{ const has=vsHas(wk,me,i), v=vsDay(wk,me,i), ok=has&&(!min||v>=min);
+    return `<div class="vsd ${has?(ok?"ok":"low"):""} ${i===vi?"today":""}"><div class="muted">${esc(dayName(dayDate(wk,i),LANG,"short"))}</div><b>${has?fmtS(v):"—"}</b></div>`; }).join("")}${R.dT?donBox(wk,me):""}</div>
+    <div class="hint">${t("vs_rule_hint")}${R.dT?" · "+t("don_rule_hint",{d:fmt(R.dT)}):""}</div></section>`;
+
+  // 4. Train de la semaine : conducteur et siège VIP du jour (planning publié)
+  const tr=((S.weeks[wk]||{}).train)||{}, di = ti>=0 ? ti : 0, d=tr[TK[di]]||{};
+  h+=`<section class="card"><h2>${t("train_week")}</h2>`;
+  if(!trainVisible(wk) || (S.isAdmin && !trainPub(wk))) h+=pubHidden().replace(/<a [^>]*>.*?<\/a>/,"");
+  else h+=`<div class="muted small">${esc(ti>=0?t("train_today"):dayLbl(tDate(wk,di)))}</div>
+    <div class="kv ${d.conductor===me?"me":""}"><span class="k">${t("conductor")}</span><span class="v">${d.conductor?esc(mname(d.conductor)):"—"}</span></div>
+    <div class="kv ${d.vip===me?"me":""}"><span class="k">${t("vip_seat")}</span><span class="v">${d.vip?esc(mname(d.vip)):"—"}</span></div>`;
+  // éligibilité de cette semaine (résultats de la semaine précédente)
+  // seulement si la personne est exclue cette semaine (objectifs de la semaine précédente non atteints)
+  { const el0=eligibility(wk); if(el0.active && el0.banned.has(me)) h+=`<div class="elig"><div class="eline bad">${ico("alert","",3)}<span>${t("elig_this_no")}</span></div></div>`; }
+  h+=`<a class="cardlink" href="#train">${t("train_see")} ${ico("next")}</a></section>`;
+
+  // 6. Boîte Desert Storm : la décision (équipe + rôle + horaire), sinon mon vote, sinon un message
+  const ev=myDsEvent(wk);
+  if(ev && isAct(S.members[me])){
+    const su=effSignups(ev)[me], as=(ev.assign||{})[me], closed=dsClosed(ev);
+    let body="", cta="";
+    if(as&&as.team){
+      body=`<div class="kv"><span class="k">${t("ds_decision")}</span><span class="v"><span class="chip ${as.team}">${t("team",{t:as.team})}</span></span></div>
+        <div class="kv"><span class="k">${t("ds_role_lbl")}</span><span class="v">${t(as.role==="sub"?"ds_role_sub":"ds_role_main")}</span></div>
+        <div class="kv"><span class="k">${t("ds_slot_lbl")}</span><span class="v">${ev["time"+as.team]?esc(ev["time"+as.team]):"—"}</span></div>
+        ${as.zone?`<div class="kv"><span class="k">${t("ds_post_lbl")}</span><span class="v">${esc(tb(as.zone))}</span></div>`:""}`;
+    } else if(su && su.pref){
+      body=`<div class="kv"><span class="k">${t("ds_vote_mine")}</span><span class="v">${su.pref==="X"?t("pref_X"):`${esc(prefLabel(su.pref).length<=1?t("team",{t:su.pref}):prefLabel(su.pref))} · ${t(su.role==="sub"?"ds_role_sub":"ds_role_main")}`}</span></div>
+        <div class="row" style="margin-top:8px">${stChip(su.status)}<span class="hint">${closed?t("ds_wait_comp"):t("ds_vote_until",{d:esc(dsCloseLbl(ev))})}</span></div>`;
+      if(!closed) cta=`<a class="cardlink" href="#desert-storm">${t("ds_vote_change")} ${ico("next")}</a>`;
+    } else if(closed){
+      body=`<div class="eline bad">${ico("alert","",3)}<span>${t("ds_vote_none_closed")}</span></div>`;
+    } else {
+      body=`<div class="eline">${ico("clock")}<span>${t("ds_vote_none_open",{d:esc(dsCloseLbl(ev))})}</span></div>`;
+      cta=`<a class="btn pri btn-main incard" href="#desert-storm">${t("ds_vote_cta")} ${ico("next","ic",2.5)}</a>`;
+    }
+    h+=`<section class="card"><h2>Desert Storm<span class="spacer"></span><span class="chip">${esc(dsDate(ev.date))}</span></h2>${body}${cta}</section>`;
+  }
+  // 7. Rampage Boss (un dimanche sur deux), en bas de l'accueil
+  h+=rampageCard(wk);
+  return h;
+}
+
+/* ---------- RAMPAGE BOSS (un dimanche sur deux) ---------- */
+// d'après le guide lastwarvault.com : 3 boss (00:00, 06:00, 12:00 heure serveur), 3 attaques chacun, faibles à un type de héros
+const RB=[{k:"tank",h:"Kimberly · Stetmann · Mason"},{k:"air",h:"DVA · Morrison · Schuyler"},{k:"missile",h:"Tesla · Fiona · Swift"}];
+function isRampageWeek(wk){
+  const a=S.settings.rampageAnchor; if(!/^\d{4}-\d{2}-\d{2}$/.test(a||"")) return false;
+  const anchorMon=Date.parse(a+"T00:00:00Z")+86400000;          // le dimanche ouvre la semaine qui commence le lundi suivant
+  const days=Math.round((mondayOf(wk).getTime()-anchorMon)/86400000);
+  return ((days%14)+14)%14===0;
+}
+function fmtDmg(n){ n=Number(n)||0; const u=n>=1e12?[1e12,"T"]:n>=1e9?[1e9,"B"]:n>=1e6?[1e6,"M"]:n>=1e3?[1e3,"K"]:[1,""]; const v=n/u[0]; return (u[1]?(Math.round(v*100)/100):Math.round(v))+u[1]; }
+const rbTotal = x => Object.values(x||{}).reduce((a,att)=>a+Object.values(att||{}).reduce((p,v)=>p+(Number(v)||0),0),0);
+function rampageCard(wk){
+  const me=meId(); if(!me || !isRampageWeek(wk)) return "";
+  const sun=tDate(wk,0); if(isoDay(sun)>isoDay(new Date())) return "";        // pas encore eu lieu
+  const all=(S.weeks[wk]||{}).rampage||{}, mine=all[me]||{};
+  const total=rbTotal(mine), nAtt=Object.values(mine).filter(x=>rbTotal({x})>0).length;   // nombre de boss renseignés
+  const ranking=Object.entries(all).map(([mid,x])=>({mid,t:rbTotal(x)})).filter(r=>r.t>0&&S.members[r.mid]).sort((a,b)=>b.t-a.t);
+  const myRank=ranking.findIndex(r=>r.mid===me)+1;
+  let h=`<section class="card rampage"><h2>Rampage Boss<span class="spacer"></span><span class="chip">${esc(dayLbl(sun))}</span></h2>
+    <p class="hint" style="margin-top:0">${t("rb_intro")}</p>`;
+  // un score par boss : le total de dégâts affiché par le jeu pour ce boss
+  RB.forEach((b,bi)=>{ const v=(mine[String(bi+1)]||{})["1"];
+    h+=`<div class="rbrow"><div class="rbname"><b>${t("rb_"+b.k)}</b><span class="hint">${esc(b.h)}</span></div>
+      <input id="rb_${bi+1}_1" class="rbone" data-act="rampage" data-b="${bi+1}" data-a="1" value="${v!=null?fmtDmg(v):""}" placeholder="${t("rb_dmg")}" inputmode="decimal" aria-label="${esc(t("rb_"+b.k)+" — "+t("rb_dmg"))}" ${S.imp?"disabled":""}></div>`; });
+  h+=`<div class="figure-row" style="margin-top:12px"><span class="figure">${total?fmtDmg(total):"—"}</span><span class="of">${t("rb_total",{n:nAtt})}${myRank?` · ${t("rb_rank",{r:myRank,n:ranking.length})}`:""}</span></div>`;
+  const allyT=Number((S.weeks[wk]||{}).rampageAlliance)||0;
+  if(allyT) h+=`<div class="kv"><span class="k">${t("rb_ally_total")}</span><span class="v">${fmtDmg(allyT)}</span></div>
+    ${total?`<div class="kv"><span class="k">${t("rb_my_share")}</span><span class="v">${(Math.round(total/allyT*1000)/10).toLocaleString(locOf())} %</span></div>`:""}`;
+  if(ranking.length) h+=`<details class="rbsub"><summary><span class="sumtitle">${t("rb_ranking")}</span><span class="spacer"></span><span class="muted small">${t("rb_participants",{n:ranking.length})}</span></summary>
+    ${ranking.map((r,i)=>`<div class="rankrow ${r.mid===me?"me":""}"><span class="rk">${i+1}</span><span class="nm">${esc(mname(r.mid))}</span><span class="sc">${fmtDmg(r.t)}</span></div>`).join("")}</details>`;
+  h+=`<details class="rbsub"><summary><span class="sumtitle">${t("rb_why")}</span></summary><ul class="dsrules">${["rbt_1","rbt_2","rbt_3","rbt_4","rbt_5","rbt_6","rbt_7"].map(k=>`<li>${t(k)}</li>`).join("")}</ul>
+    <p class="hint" style="margin-bottom:0">${t("rb_source")}</p></details>`;
+  return h+`</section>`;
+}
+
+/* ---------- ALLIANCE : vue générale ---------- */
+function vAlliance(){
+  const wk=S.ui.week, me=meId(), nx=weekShift(wk,1);
+  let h=noMembersHint()+`<div class="screen-head"><div class="kicker">${esc(rangeLbl(wk))}</div><h1>${t("train_title")}</h1></div>`;
+  // Planning conducteur / VIP (publié par les R4/R5)
+  const tr=((S.weeks[wk]||{}).train)||{}, ti=todayIdx(wk);
+  h+=`<section class="card"><h2>${t("plan_title")}</h2>`;
+  if(!trainVisible(wk) || (S.isAdmin && !trainPub(wk))) h+=pubHidden();
+  else{
+    h+=`<div class="planrow head"><span>${t("imp_day")}</span><span>${t("conductor")}</span><span>${t("vip_seat")}</span></div>`;
+    h+=TK.map((k,i)=>{ const d=tr[k]||{}, dt=tDate(wk,i);
+      return `<div class="planrow ${i===ti?"today":""}"><span class="d">${esc(dayName(dt,LANG,"short"))}<small>${ddmm(dt)}</small></span>
+        <span class="p ${d.conductor&&d.conductor===me?"me":""}">${d.conductor?esc(mname(d.conductor)):"—"}</span>
+        <span class="p ${d.vip&&d.vip===me?"me":""}">${d.vip?esc(mname(d.vip)):"—"}</span>${d.note?`<span class="note">${esc(d.note)}</span>`:""}</div>`; }).join("");
+  }
+  h+=`</section>`;
+  // Commandants sous les objectifs (cette semaine, sur ce qui est saisi) : ils risquent l'exclusion la semaine suivante
+  const pb=projBanned(wk), basis=[];
+  if(pb.vsOn) basis.push(t("ov_basis_vs",{days:pb.days.map(i=>dayName(dayDate(wk,i),LANG,"short")).join(", ")}));
+  if(pb.donOn) basis.push(t("ov_basis_don"));
+  if(pb.active){
+  h+=`<section class="card"><h2>${t("ov_under")}<span class="spacer"></span><span class="chip ${pb.rows.length?"bad":"ok"}">${pb.rows.length}</span></h2>`;
+  {
+    h+= pb.rows.length?`<div class="under">${pb.rows.map(underBox).join("")}</div>`:`<p class="muted small" style="margin:0">${t("rm_risk_none")}</p>`;
+    h+=`<div class="hint" style="margin-top:10px">${esc(ruleText())}<br>${t("ov_basis")} ${basis.join(" · ")}${pb.donOn?"":` · ${t("ov_don_pending",{d:donDayLbl(wk)})}`}</div>`;
+  }
+  h+=`</section>`;
+  }
+  // Exclus de cette semaine (résultats de la semaine précédente)
+  const el=eligibility(wk);
+  if(el.active && el.rows.length) h+=`<section class="card"><h2>${t("ex_title")}<span class="spacer"></span><span class="chip bad">${el.rows.length}</span></h2><div class="under">${el.rows.map(underBox).join("")}</div><div class="hint" style="margin-top:10px">${t("ex_basis",{w:esc(rangeLbl(weekShift(wk,-1)))})}</div></section>`;
+  return h;
+}
+
+/* ---------- PRÉVISIONS S+1 ---------- */
+function projBanned(wk){ return assess(wk,true); }
+function vForecast(){
+  const wk=S.ui.week, nx=weekShift(wk,1);
+  const act=membersList(true), nAct=act.length;
+  const pb=projBanned(wk), complete=pb.days.length===VS_DAYS;
+  const plan=planTrain(nx, complete?undefined:pb.set);
+  const rows = complete ? plan.el.rows : pb.rows;
+  const nTr=(S.weeks[nx]||{}).train||{}; const validated=TK.some(k=>nTr[k]&&(nTr[k].conductor||nTr[k].vip));
+  let h=noMembersHint();
+  h+=`<div class="card"><h2>${t("fc_title",{next:esc(rangeLbl(nx))})}</h2>
+    <p class="small" style="margin-top:0">${t("fc_help",{cur:`<b>${esc(rangeLbl(wk))}</b>`})}</p>
+    <div class="row">${Array.from({length:VS_DAYS},(_,i)=>{ const c=act.filter(m=>vsHas(wk,m.id,i)).length; return `<span class="chip ${nAct&&c>=nAct?"ok":c?"":"bad"}">VS ${dayName(dayDate(wk,i),LANG,"short")} ${c}/${nAct}</span>`; }).join("")}
+    <span class="chip ${complete?"ok":""}" style="${complete?"":"color:var(--sand2);border-color:var(--sand)"}">${complete?t("fc_final"):t("fc_partial",{n:pb.days.length,t:VS_DAYS})}</span></div></div>`;
+  // planning projeté / validé : réservé aux R4/R5 tant qu'il n'est pas publié
+  if(!trainVisible(nx)){
+    h+=`<div class="card"><h2>🚂 ${t("fc_projected")}</h2>${pubHidden()}</div>`;
+  } else {
+  h+=`<div class="card"><h2>🚂 ${validated?t("fc_validated"):t("fc_projected")}<span class="spacer"></span>
+    ${S.edit?`<button class="btn ${validated?"":"pri"}" data-act="genNext">${validated?t("fc_regen"):t("fc_validate")}</button>`:""}
+    ${validated?`<button class="btn" data-act="goWeek" data-tab="trains" data-n="1">${t("fc_see")}</button>`:""}</h2>`;
+  if(validated) h+=pubBar(nx);
+  if(!complete && !validated) h+=`<p class="muted small" style="margin-top:0">${t("fc_warn")}</p>`;
+  h+=`<div class="days">`;
+  for(let i=0;i<7;i++){
+    const dt=tDate(nx,i), d=validated?(nTr[TK[i]]||{}):{conductor:plan.cond[i],vip:plan.vip[i]};
+    h+=`<div class="day"><div class="dname">${dayName(dt)} <span class="muted small">${ddmm(dt)}</span></div>
+      <div class="small" style="margin-top:6px">🚂 ${t("conductor")} : <b>${d.conductor?esc(mname(d.conductor)):"—"}</b></div>
+      <div class="small">💺 VIP : <b>${d.vip?esc(mname(d.vip)):"—"}</b></div></div>`;
+  }
+  h+=`</div></div>`;
+  }
+  // exclusions
+  h+=`<div class="card"><h2>⛔ ${t("ov_under")} <span class="chip">${rows.length}</span></h2><p class="muted small" style="margin-top:0">${esc(ruleText())}</p>${rows.length?`<div class="under">${rows.map(underBox).join("")}</div>`:`<div class="muted small">${t("rm_risk_none")}</div>`}</div>`;
+  // message
+  if(validated && S.edit) h+=msgCard("msg_title","trainMsg",trainMessage(nx,msgLang()),11);
+  return h;
+}
+
+/* ---------- TRAINS ---------- */
+function vTrains(){
+  const wk=S.ui.week, prev=weekShift(wk,-1);
+  const tr=(S.weeks[wk]&&S.weeks[wk].train)||{};
+  const ti=todayIdx(wk);
+  const el=eligibility(wk);
+  let h=noMembersHint();
+  h+=`<div class="card"><h2>${t("tr_title")}<span class="spacer"></span>${weekNav("week")}</h2>`;
+  if(S.edit){
+    const rk=ranking(prev);
+    // une seule action principale : « Générer » tant qu'il n'y a pas de planning, ensuite « Publier »
+    h+=`<div class="row" style="margin-bottom:10px"><button class="btn ${hasPlan(wk)?"":"pri"}" data-act="genTrain">${t("tr_gen")}</button>
+      <span class="muted small">${rk.length?t("tr_ranked",{n:rk.length}):t("tr_noresults")} · ${t("tr_rule_cond")}${S.settings.avoidRepeat?t("tr_rule_norepeat"):""} · ${S.settings.vipMode==="next7"?t("tr_rule_vip_next"):t("tr_rule_vip_rot")}</span></div>`;
+  }
+  h+=pubBar(wk);
+  if(!trainVisible(wk)) h+=pubHidden();
+  else {
+  h+=`<div class="days">`;
+  for(let i=0;i<7;i++){
+    const d=tr[TK[i]]||{}; const dt=tDate(wk,i);
+    h+=`<div class="day ${i===ti?"today":""}"><div class="dname">${dayName(dt)} <span class="muted small">${ddmm(dt)}</span>${i===ti?` <span class="chip ok">${t("today")}</span>`:""}</div>
+      <label>${t("conductor")} ${el.banned.has(d.conductor)?`<span class="chip bad">${t("not_reached")}</span>`:""}</label><select id="tc_${i}" data-act="train" data-d="${TK[i]}" data-f="conductor" ${dis()}>${memberOptions(d.conductor,true,el.banned)}</select>
+      <label>${t("vip_seat")} ${el.banned.has(d.vip)?`<span class="chip bad">${t("not_reached")}</span>`:""}</label><select id="tv_${i}" data-act="train" data-d="${TK[i]}" data-f="vip" ${dis()}>${memberOptions(d.vip,true,el.banned)}</select>
+      <label>${t("note")}</label><input id="tn_${i}" data-act="train" data-d="${TK[i]}" data-f="note" value="${esc(d.note||"")}" placeholder="${S.edit?esc(t("note_ph")):""}" ${dis()}></div>`;
+  }
+  h+=`</div>`;
+  }
+  h+=`</div>`;
+  { const er=el;
+    h+=`<div class="card"><h2>${t("ex_title")} <span class="chip">${er.rows.length}</span></h2><p class="muted small" style="margin-top:0">${esc(ruleText())} — ${t("ex_basis",{w:esc(rangeLbl(weekShift(wk,-1)))})}</p>`;
+    if(!er.active) h+=`<p class="muted small" style="margin:0">${t("ex_inactive")}</p>`;
+    else h+= er.rows.length?`<div class="under">${er.rows.map(underBox).join("")}</div>`:`<p class="muted small" style="margin:0">${t("ex_all_ok")}</p>`;
+    h+=`</div>`;
+  }
+  if(S.edit) h+=msgCard("msg_title","trainMsg",trainMessage(wk,msgLang()),11);
+  const list=membersList(true);
+  if(list.length){
+    const rows=list.map(m=>({m,...conductorCount(m.id,weekShift(wk,1))})).sort((a,b)=>(b.c+b.v)-(a.c+a.v));
+    h+=`<div class="card"><details><summary>${t("fair_title")}</summary><div class="tbl-wrap"><table><tr><th>${t("member")}</th><th class="n">${t("conductor")}</th><th class="n">VIP</th></tr>${rows.map(r=>`<tr><td>${esc(r.m.name)}</td><td class="n">${r.c||"—"}</td><td class="n">${r.v||"—"}</td></tr>`).join("")}</table></div></details></div>`;
+  }
+  return h;
+}
+function trainMessage(wk,L){
+  const tr=(S.weeks[wk]&&S.weeks[wk].train)||{};
+  let s=t("tm_head",{week:weekLabel(wk,L)},L)+"\n\n";
+  for(let i=0;i<7;i++){ const d=tr[TK[i]]||{}; s+=t("tm_line",{day:dayLbl(tDate(wk,i),L),c:mname(d.conductor,L)||t("tbd",{},L),v:mname(d.vip,L)||t("tbd",{},L)},L)+(d.note?` (${d.note})`:"")+"\n"; }
+  s+="\n"+t("tm_basis",{},L);
+  s+="\n"+t("tm_rule2",{rule:ruleText(L)},L);
+  s+=" "+t("tm_thanks",{},L);
+  return s;
+}
+// Planning trains de la semaine wk à partir du VS de wk-1. banned : exclus (par défaut règle officielle)
+function planTrain(wk, banned){
+  const prev=weekShift(wk,-1);
+  const el=eligibility(wk); const ban=banned||el.banned;
+  const rk=ranking(prev).filter(r=>isAct(S.members[r.id])&&!ban.has(r.id));
+  const prevTr=(S.weeks[prev]&&S.weeks[prev].train)||{};
+  const avoid=new Set(S.settings.avoidRepeat?Object.values(prevTr).map(d=>d&&d.conductor).filter(Boolean):[]);
+  let cond=rk.filter(r=>!avoid.has(r.id)).slice(0,7).map(r=>r.id);
+  if(cond.length<7) cond=cond.concat(rk.filter(r=>!cond.includes(r.id)).slice(0,7-cond.length).map(r=>r.id));
+  let vip;
+  if(S.settings.vipMode==="next7"){ vip=rk.filter(r=>!cond.includes(r.id)).slice(0,7).map(r=>r.id); }
+  else { const tot=vsTotals(prev);
+    vip=membersList(true).filter(m=>!cond.includes(m.id)&&!ban.has(m.id)).map(m=>({id:m.id,v:conductorCount(m.id,wk).v,t:tot[m.id]||0})).sort((a,b)=>a.v-b.v||b.t-a.t).slice(0,7).map(x=>x.id); }
+  return {cond,vip,rk,ban,el};
+}
+// Génération côté serveur. next=true : validation des Prévisions (planning de S+1, VS de S complet exigé)
+async function genTrain(next=false){
+  const wk=next?weekShift(S.ui.week,1):S.ui.week, prev=weekShift(wk,-1);
+  const p=planTrain(wk);
+  if(!p.rk.length){ toast(ranking(prev).length?t("gen_allbanned"):t("gen_nores")); return; }
+  const cur=(S.weeks[wk]&&S.weeks[wk].train)||{};
+  if(Object.values(cur).some(d=>d&&(d.conductor||d.vip)) && !(await confirmBox(t("gen_replace")))) return;
+  const r=await api(next?"forecast.validate":"train.generate",{week:S.ui.week});
+  if(r) toast(t("gen_ok")+(r.excluded?t("gen_ok_ex",{n:r.excluded}):"")+(r.unpublished?" "+t("pub_reset"):""));
+}
+
+/* ---------- VS : mon jour + classement de l'alliance (consultation) ---------- */
+function vVS(){
+  const wk=S.ui.week, me=meId(), min=Number(S.settings.vsMin)||0, ti=todayIdx(wk);
+  // -1 = aucun jour sélectionné : vue de la semaine (classement combiné + tableau détaillé)
+  if(S.ui.vsDay==null || S.ui.vsWeek!==wk){ S.ui.vsWeek=wk; S.ui.vsDay=-1; }
+  const di=S.ui.vsDay;
+  let h=noMembersHint()+`<div class="screen-head"><div class="kicker">${esc(rangeLbl(wk))}</div><h1>${t("vs_title")}</h1></div>`;
+  const dT=rules().dT;
+  h+=`<div class="daypick ${dT?"six":""}" role="group" aria-label="${esc(t("imp_day"))}">${Array.from({length:VS_DAYS},(_,i)=>`<button type="button" data-act="vsDay" data-i="${i}" aria-pressed="${i===di}">${esc(dayName(dayDate(wk,i),LANG,"short"))}</button>`).join("")}${dT?`<button type="button" data-act="vsDay" data-i="5" aria-pressed="${di===5}">${t("lbl_don")}</button>`:""}</div>`;
+  if(me && di===5){
+    const v=Number(((S.weeks[wk]||{}).don||{})[me])||0, at=((S.weeks[wk]||{}).donAt||{})[me]||"", p=pct0(v,dT);
+    const chip = !v ? `<span class="chip info">${ico("clock")}${t("st_pending")}</span>` : v>=dT ? `<span class="chip ok">${ico("check","",3)}${t("st_done")}</span>` : `<span class="chip bad">${ico("alert","",3)}${t("st_below")}</span>`;
+    h+=`<section class="card"><h2>${t("don_week_title")}<span class="spacer"></span>${chip}</h2>
+      <div class="figure-row"><span class="figure">${v?Math.min(p,999)+" %":"—"}</span><span class="of">${t("vs_of",{min:fmt(dT)})}${v?" · "+fmt(v):""}</span></div>
+      <div class="progress ${v>=dT?"ok":""}"><span style="width:${Math.min(100,p)}%"></span></div>
+      <div class="hint">${v&&at?t("don_measured",{d:esc(ddmmIso(at))})+" · ":""}${t("don_pending",{d:esc(donDayLbl(wk))})}</div></section>`;
+  }
+  else if(me && di>=0){
+    const has=vsHas(wk,me,di), v=vsDay(wk,me,di), p=pct0(v,min);
+    const chip = !has ? `<span class="chip info">${ico("clock")}${t("st_pending")}</span>` : v>=min ? `<span class="chip ok">${ico("check","",3)}${t("st_done")}</span>` : `<span class="chip bad">${ico("alert","",3)}${t("st_below")}</span>`;
+    h+=`<section class="card"><h2>${esc(dayName(dayDate(wk,di)))}<span class="spacer"></span>${chip}</h2>
+      <div class="figure-row"><span class="figure">${has?Math.min(p,999)+" %":"—"}</span><span class="of">${t("vs_of",{min:fmt(min)})}${has?" · "+fmt(v):""}</span></div>
+      <div class="progress ${has&&v>=min?"ok":""}"><span style="width:${Math.min(100,p)}%"></span></div>
+      <div class="hint">${t("vs_day_hint")}</div></section>`;
+  }
+  // classement du jour choisi (score du jour + % de l'objectif), ou des dons (montant, %, date de dernière collecte)
+  if(di>=0){ h+=dayRanking(wk,di); return h; }
+  // vue de la semaine : score combiné VS + dons (mêmes règles que les exclusions) et tableau détaillé
+  const A=assess(wk,true);
+  const rows=membersList(true).map(m=>({m,inf:A.info[m.id]})).sort((a,b)=>((b.inf||{}).score??-1)-((a.inf||{}).score??-1)||(a.m.name||"").localeCompare(b.m.name||""));
+  if(A.active){
+  // accordéon replié par défaut
+  h+=`<details class="card"><summary><span class="sumtitle">${t("vs_rank_title")}</span><span class="spacer"></span><span class="muted small">${t("vs_combined")}</span></summary>`;
+  h+=rows.map((r,i)=>{ const inf=r.inf||{}, ok=!inf.below, lbl=ok?t("st_done"):t("st_below");
+    return `<div class="rankrow ${r.m.id===me?"me":""}"><span class="rk">${i+1}</span><span class="nm">${esc(r.m.name)}</span><span class="sc">${pct0(inf.score,A.req)} %</span><span class="dot ${ok?"ok":"bad"}" role="img" aria-label="${esc(lbl)}">${ico(ok?"check":"alert","",3)}</span></div>`; }).join("");
+  h+=`<div class="hint" style="margin-top:10px">${esc(ruleText())}</div></details>`;
+  }
+  h+=`<details class="card" open><summary><span class="sumtitle">${t("vs_detail")}</span></summary>${vResults()}</details>`;
+  return h;
+}
+
+function dayRanking(wk,di){
+  const me=meId(), R=rules(), act=membersList(true), isDon=di===5;
+  const target=isDon?R.dT:(Number(S.settings.vsMin)||0); if(!target) return "";
+  const W=S.weeks[wk]||{}, don=W.don||{}, donAt=W.donAt||{};
+  const rows=[], none=[];
+  for(const m of act){
+    const has=isDon ? Number(don[m.id])>0 : vsHas(wk,m.id,di);
+    if(!has){ none.push(m); continue; }
+    rows.push({m, v:isDon?Number(don[m.id]):vsDay(wk,m.id,di), at:isDon?(donAt[m.id]||""):""});
+  }
+  if(!rows.length) return "";
+  rows.sort((a,b)=>b.v-a.v||(a.m.name||"").localeCompare(b.m.name||""));
+  const title = isDon ? t("rank_don_title") : t("rank_day_title",{d:esc(dayName(dayDate(wk,di)))});
+  let h=`<section class="card"><h2>${title}<span class="spacer"></span><span class="muted" style="text-transform:none;letter-spacing:0">${isDon?t("rank_don_sub",{t:fmt(target)}):t("rank_day_sub",{t:fmt(target)})}</span></h2>`;
+  h+=rows.map((r,i)=>{ const p=pct0(r.v,target), ok=r.v>=target;
+    return `<div class="rankrow ${r.m.id===me?"me":""}"><span class="rk">${i+1}</span><span class="nm">${esc(r.m.name)}${isDon&&r.at?`<span class="mini muted">${t("rank_don_at",{d:esc(ddmmIso(r.at))})}</span>`:""}</span>
+      <span class="sc">${fmtS(r.v)}</span><span class="chip ${ok?"ok":"bad"}" aria-label="${esc(ok?t("st_done"):t("st_below"))}">${p} %</span></div>`; }).join("");
+  if(none.length) h+=`<div class="hint" style="margin-top:10px">${t(isDon?"rank_none_don":"rank_none_day",{n:none.length})}</div>`;
+  if(isDon){ const last=Object.values(donAt).sort().pop(); if(last) h+=`<div class="hint">${t("rank_don_last",{d:esc(ddmmIso(last))})}</div>`; }
+  return h+`</section>`;
+}
+
+// Espace R4+ : total de l'alliance (relevé dans le jeu) + récapitulatif des saisies des membres
+function rampageAdmin(wk){
+  if(!S.edit || !isRampageWeek(wk)) return "";
+  const W=S.weeks[wk]||{}, all=W.rampage||{}, allyT=Number(W.rampageAlliance)||0;
+  const rows=Object.entries(all).map(([mid,x])=>({mid,t:rbTotal(x)})).filter(r=>r.t>0&&S.members[r.mid]).sort((a,b)=>b.t-a.t);
+  const sum=rows.reduce((a,r)=>a+r.t,0);
+  return `<div class="card"><h2>Rampage Boss<span class="spacer"></span><span class="chip">${esc(dayLbl(tDate(wk,0)))}</span></h2>
+    <div class="row"><label for="rbAlly">${t("rb_ally_total")}</label><input id="rbAlly" data-act="rampageAlly" value="${allyT?fmtDmg(allyT):""}" placeholder="ex. 1.5T" inputmode="decimal" style="width:160px;text-align:end"></div>
+    <p class="hint">${t("rb_ally_help")}</p>
+    <div class="kv"><span class="k">${t("rb_members_sum",{n:rows.length})}</span><span class="v">${sum?fmtDmg(sum):"—"}${allyT&&sum?` · ${Math.round(sum/allyT*100)} %`:""}</span></div></div>`;
+}
+
+/* ---------- RÉSULTATS ---------- */
+function vResults(){
+  const wk=S.ui.week; const don=(S.weeks[wk]&&S.weeks[wk].don)||{};
+  const tot=vsTotals(wk); const rk=ranking(wk); const rmap={}; rk.forEach(r=>rmap[r.id]=r.rank);
+  const min=Number(S.settings.vsMin)||0, RR=rules(), AS=assess(wk,true);
+  const list=membersList(false).filter(m=>isAct(m) || tot[m.id]>0);
+  list.sort((a,b)=>(tot[b.id]||0)-(tot[a.id]||0) || (a.name||"").localeCompare(b.name||""));
+  // --- tri et filtre du tableau
+  const dT=Number(S.settings.donMin)||0;
+  const sortVal=(m,k)=>{ if(k==="name") return (m.name||"").toLowerCase(); if(k==="rank") return rmap[m.id]||9999;
+    if(k[0]==="d"&&k.length===2) return vsHas(wk,m.id,+k[1])?vsDay(wk,m.id,+k[1]):-1;
+    if(k==="tot") return tot[m.id]||0; if(k==="pct") return (AS.info[m.id]||{}).vp??-1; if(k==="don") return Number(don[m.id])||0;
+    if(k==="dpct") return dT?(Number(don[m.id])||0)/dT:0; return 0; };
+  const so=S.ui.rSort||{k:"rank",dir:1};
+  const nrm=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const q=nrm(S.ui.rFilter||"").trim(), qf=S.ui.rQuick||"all";
+  const RK=["r1","r2","r3","r4","r5","ex"];
+  const fullList=list;
+  const view=fullList.filter(m=>{
+    if(q && !q.split(/\s+/).every(w=>RK.includes(w)?nrm(m.rank||"R1")===w:nrm(m.name).includes(w))) return false;
+    if(qf==="under") return AS.active && AS.set.has(m.id);
+    if(qf==="ok") return AS.active && isAct(m) && !AS.set.has(m.id);
+    if(qf==="missing") return Array.from({length:VS_DAYS},(_,i)=>i).some(i=>!vsHas(wk,m.id,i));
+    if(qf==="zero") return Array.from({length:VS_DAYS},(_,i)=>i).some(i=>vsHas(wk,m.id,i)&&min&&vsDay(wk,m.id,i)<min);
+    if(qf==="r45") return m.rank==="R4"||m.rank==="R5";
+    return true; });
+  view.sort((a,b)=>{ const x=sortVal(a,so.k), y=sortVal(b,so.k); const c = typeof x==="string"? x.localeCompare(y) : x-y; return c*so.dir || (rmap[a.id]||9999)-(rmap[b.id]||9999); });
+  const sum=Object.values(tot).reduce((a,b)=>a+b,0);
+  let under=0;
+  for(const m of list){ for(let i=0;i<VS_DAYS;i++){ const v=vsDay(wk,m.id,i); if(vsHas(wk,m.id,i)&&min&&v<min) under++; } }
+  let h=noMembersHint();
+  h+=`<div class="kpis"><div class="kpi"><div class="v">${fmt(sum)}</div><div class="l">${t("k_total_vs")}</div></div><div class="kpi"><div class="v">${fmt(Object.values(don).reduce((a,b)=>a+(Number(b)||0),0))}</div><div class="l">${t("k_don")}</div></div><div class="kpi"><div class="v">${rk.length}/${membersList(true).length}</div><div class="l">${t("k_filled")}</div></div>${S.edit?`<div class="kpi"><div class="v">${(S.weeks[wk]&&S.weeks[wk].weekMvp&&S.members[S.weeks[wk].weekMvp])?esc(mname(S.weeks[wk].weekMvp)):"—"}</div><div class="l">${t("k_mvp")}</div></div>`:""}<div class="kpi"><div class="v">${under}</div><div class="l">${t("k_under",{min:fmt(min)})}</div></div></div>`;
+  // un dimanche, les dons collectés comptent pour la semaine qui vient de finir : on y envoie la saisie
+  h+=rampageAdmin(wk);
+  if(S.edit && wk===THIS_WEEK){
+    const pv=weekShift(wk,-1), sunday=todayIdx(wk)===0;
+    h+=`<div class="banner info row"><span style="flex:1">${t(sunday?"don_sunday_hint":"don_week_hint",{d:donDayLbl(wk),w:esc(rangeLbl(pv))})}</span>${sunday?`<button class="btn sm pri" data-act="wk" data-k="week" data-n="-1">${t("don_goto")}</button>`:""}</div>`;
+  }
+  h+=`<div class="card"><h2>${t("res_title")}<span class="spacer"></span>${weekNav("week")}</h2>`;
+  if(S.edit && rules().dT){ const r=donRange(wk);
+    h+=`<div class="row donrow"><label for="donDate">${t("don_date_lbl")}</label>${r.ok?`<input type="date" id="donDate" data-act="donDate" value="${donDateFor(wk)}" min="${r.min}" max="${r.max}">`:`<span class="muted small">${t("don_date_future")}</span>`}
+      <span class="hint">${t("don_date_help",{d:esc(donDayLbl(wk))})}</span></div>`; }
+  h+=`<p class="muted small" style="margin-top:0">${S.edit?t("res_help_admin"):""}${t("res_help",{min:fmt(min),don:Number(S.settings.donMin)?t("res_don_obj",{v:fmt(S.settings.donMin)}):t("res_don_none")})}</p>`;
+  if(!list.length) h+=`<div class="empty">${t("no_member")}</div>`;
+  else{
+    const th=(k,lab,n=true)=>`<th class="${n?"n":""} sortable ${so.k===k?"sorted":""}" data-act="rSort" data-k="${k}">${lab}${so.k===k?(so.dir>0?" ▲":" ▼"):""}</th>`;
+    const QF=[["all","rq_all"],["under","rq_under"],["ok","rq_ok"],["zero","rq_zero"],["missing","rq_missing"],["r45","rq_r45"]];
+    h+=`<div class="row" style="margin-bottom:8px"><input id="rFilter" type="search" value="${esc(S.ui.rFilter||"")}" placeholder="${esc(t("mem_filter_ph"))}" style="min-width:220px">
+      <select id="rQuick" data-act="rQuick">${QF.map(([k,l])=>`<option value="${k}" ${qf===k?"selected":""}>${t(l)}</option>`).join("")}</select>
+      <span class="chip">${view.length} / ${fullList.length}</span>${(q||qf!=="all"||so.k!=="rank")?`<button class="btn sm" data-act="rReset">${t("rq_reset")}</button>`:""}</div>`;
+    h+=`<div class="tbl-wrap"><table><tr>${th("rank","#")}${th("name",t("member"),false)}${Array.from({length:VS_DAYS},(_,i)=>th("d"+i,dayName(dayDate(wk,i),LANG,"short"))).join("")}${th("tot",t("th_total_vs"))}${th("pct",t("th_pct_vs"))}${th("don",t("th_don")+` <span class="thsub">${esc(donDayLbl(wk))}</span>`)}${th("dpct",t("th_pct_don"))}</tr>`;
+    if(!view.length) h+=`<tr><td colspan="${VS_DAYS+6}" class="empty">${t("mem_no_match")}</td></tr>`;
+    for(const m of view){
+      const r=rmap[m.id];
+      h+=`<tr class="${m.id===meId()?"merow":""}"><td class="n"><span class="rank ${r<=3?"r"+r:""}">${r||"—"}</span></td><td>${esc(m.name)} ${m.rank==="R4"||m.rank==="R5"||m.rank==="EX"?`<span class="chip ${m.rank}">${m.rank}</span>`:""}</td>`;
+      for(let i=0;i<VS_DAYS;i++){
+        const v=vsDay(wk,m.id,i), has=vsHas(wk,m.id,i);
+        const cls=has?(min&&v<min?"low":"good"):"";
+        const shown=has?(v?fmt(v):"0"):"";
+        h+= S.edit
+          ? `<td class="n"><input class="cell ${cls}" id="vs_${esc(m.id)}_${i}" data-act="vs" data-m="${esc(m.id)}" data-d="${DK[i]}" value="${shown}" inputmode="decimal"></td>`
+          : `<td class="n ${cls==="low"?"over":""}">${shown||"—"}</td>`;
+      }
+      const inf=AS.info[m.id]||{}, pc=inf.vp, ok=pc!=null&&pc>=RR.vsReq;
+      const dv=Number(don[m.id])||0, dt=RR.dT, dpc=dt?pctFloor(dv/dt*100):0, dok=dpc>=RR.donReq;
+      h+=`<td class="n"><b>${fmt(tot[m.id])}</b></td><td class="n">${pc!=null?`<span class="chip ${ok?"ok":"bad"}">${pc} %</span>`:"—"}</td>`;
+      const dat=((S.weeks[wk]||{}).donAt||{})[m.id]||"";
+      h+= S.edit?`<td class="n"><input class="cell ${dv&&dt?(dok?"good":"low"):""}" id="don_${esc(m.id)}" data-act="don" data-m="${esc(m.id)}" value="${dv?fmt(dv):""}" inputmode="decimal" ${donRange(wk).ok?"":"disabled"}>${dv&&dat?`<div class="mini muted">${esc(ddmmIso(dat))}</div>`:""}</td>`
+        :`<td class="n">${fmt(dv)}${dv&&dat?`<div class="mini muted">${esc(ddmmIso(dat))}</div>`:""}</td>`;
+      h+=`<td class="n">${dt&&dv?`<span class="chip ${dok?"ok":"bad"}">${dpc} %</span>`:"—"}</td></tr>`;
+    }
+    h+=`</table></div>`;
+  }
+  h+=`</div>`;
+  h+=vBook(wk);
+  if(S.edit){
+    if(!DK.slice(0,VS_DAYS).includes(S.ui.bulkDay) && S.ui.bulkDay!=="don") S.ui.bulkDay="d1";
+    h+=`<div class="card"><h2>${t("imp_title")}</h2>
+      <p class="muted small" style="margin-top:0">${t("imp_help")}</p>
+      <div class="row" style="margin-bottom:8px"><label>${t("imp_day")}</label><select id="bulkDay">${Array.from({length:VS_DAYS},(_,i)=>`<option value="${DK[i]}" ${S.ui.bulkDay===DK[i]?"selected":""}>VS · ${dayLbl(dayDate(wk,i))}</option>`).join("")}<option value="don" ${S.ui.bulkDay==="don"?"selected":""}>${t("imp_don_opt")} · ${esc(t("don_collected",{d:donDayLbl(wk)}))}</option></select></div>
+      <textarea id="bulkVs" rows="6" dir="ltr" placeholder="1. DarkWolf 9.8M&#10;2. Lyra 8 450 000&#10;Kraken	7.1M">${esc(S.ui.bulkText||"")}</textarea>
+      <div class="row" style="margin-top:8px"><button class="btn ${(S.ui.bulkFail||[]).length?"":"pri"}" data-act="bulkVs">${t("import")}</button><span id="bulkMsg" class="muted small">${esc(S.ui.bulkMsg||"")}</span></div>
+      ${fixForm()}</div>`;
+  }
+  return h;
+}
+/* ---------- Import rapide : correction des lignes non ajoutées ---------- */
+const nrmName = x => String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/^\[.*?\]/,"").replace(/[^a-z0-9]/g,"");
+function lev(a,b){ if(Math.abs(a.length-b.length)>2) return 9; const d=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){ let p=d[0]; d[0]=i; for(let j=1;j<=b.length;j++){ const t0=d[j]; d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1)); p=t0; } } return d[b.length]; }
+// membre au nom proche (accents, espaces, ponctuation, 1–2 fautes de frappe)
+function nameSuggest(name){ const n=nrmName(name); if(n.length<3) return "";
+  let best="", bd=9; for(const m of membersList(true)){ const k=nrmName(m.name); const d=k===n?0:lev(n,k); if(d<bd){ bd=d; best=m.name; } }
+  return bd<=2 && best.toLowerCase()!==String(name).toLowerCase() ? best : ""; }
+function fixForm(){
+  const F=S.ui.bulkFail||[]; if(!F.length) return "";
+  return `<div class="impfail" role="alert"><b>${ico("alert","",3)} ${t("imp_fail_title",{n:F.length})}</b>
+    <datalist id="memNames">${membersList(true).map(m=>`<option value="${esc(m.name)}">`).join("")}</datalist>
+    <div class="fixrows">${F.map((f,i)=>{ const sug=f.why==="unknown"?nameSuggest(f.name):"";
+      return `<div class="fixrow"><div class="fixsrc"><span class="muted">${t("imp_line",{n:f.n})}</span> <code>${esc(f.line)}</code>
+          <span class="chip bad">${f.why==="unknown"?t("imp_why_unknown_short"):t("imp_why_format_short")}</span></div>
+        <div class="fixedit"><input id="fixN_${i}" data-fix="name" data-i="${i}" list="memNames" value="${esc(f.name||"")}" aria-label="${esc(t("th_name"))}" autocomplete="off">
+          <input id="fixV_${i}" data-fix="val" data-i="${i}" value="${esc(f.valTxt!=null?f.valTxt:(f.val!=null?String(f.val):""))}" inputmode="decimal" aria-label="${esc(t("imp_value"))}" placeholder="${esc(t("imp_value"))}">
+          <button class="btn sm" data-act="fixSave" data-i="${i}">${t("save")}</button></div>
+        ${sug?`<div class="small">${t("imp_suggest")} <button class="linkbtn" data-act="fixSug" data-i="${i}" data-name="${esc(sug)}">${esc(sug)}</button></div>`:""}</div>`; }).join("")}</div>
+    <div class="row" style="margin-top:10px"><button class="btn pri" data-act="fixAll">${t("imp_fix_all")}</button><button class="btn" data-act="fixDrop">${t("imp_fix_drop")}</button></div>
+    <div class="small muted" style="margin-top:6px">${t("imp_fix_help")}</div></div>`;
+}
+// renvoie les lignes corrigées au même import (même jour, même date de mesure des dons)
+async function fixSubmit(idx){
+  const F=S.ui.bulkFail||[], rows=idx.map(i=>({i,f:F[i]})).filter(x=>x.f && (x.f.name||"").trim() && String(x.f.valTxt!=null?x.f.valTxt:(x.f.val??"")).trim());
+  if(!rows.length){ toast(t("imp_fix_empty")); return; }
+  const day=S.ui.bulkFailDay||S.ui.bulkDay, wk=S.ui.bulkFailWeek||S.ui.week;
+  const text=rows.map(x=>`${x.f.name.trim()}\t${String(x.f.valTxt!=null?x.f.valTxt:x.f.val).trim()}`).join("\n");
+  const r=await api("vs.import",{week:wk,day,text,...(day==="don"?{date:donDateFor(wk)}:{})});
+  if(!r) return;
+  // les lignes encore en échec gardent leur numéro et leur texte d'origine
+  const still=(r.failed||[]).map(x=>{ const o=rows[x.n-1].f; return {...o,why:x.why,name:o.name,valTxt:o.valTxt}; });
+  const sent=new Set(rows.map(x=>x.i));
+  S.ui.bulkFail=F.filter((f,i)=>!sent.has(i)).concat(still);
+  S.ui.bulkMsg=t("imp_done",{n:r.n}); render(); toast(S.ui.bulkMsg);
+}
+
+/* ---------- LIVRE D'ALLIANCE ---------- */
+const BOOK_CATS=[["mvp","cat_mvp","🏆"],["don","cat_don","💰"],["ex","cat_ex","🎯"],["grind","cat_grind","⚡"]];
+const bookOf = wk => (S.weeks[wk]&&S.weeks[wk].book)||{};
+function vBook(wk){
+  const book=bookOf(wk);
+  if(S.ui.bookDay==null){ const ti=todayIdx(wk); S.ui.bookDay = ti>=0?ti:1; }
+  const di=S.ui.bookDay, dk=TK[di], day=book[dk]||{};
+  const wm=(S.weeks[wk]&&S.weeks[wk].weekMvp)||"";
+  let h=`<div class="card"><h2>${t("book_title")}</h2>`;
+  h+=`<div class="row" style="margin-bottom:12px"><label><b>${t("week_mvp")}</b></label>${S.edit?`<select id="weekMvp" data-act="weekMvp" style="min-width:200px">${memberOptions(wm)}</select>`:`<span class="chip ok" style="font-size:14px">${wm?esc(mname(wm)):"—"}</span>`}</div>`;
+  h+=`<p class="muted small" style="margin-top:0">${t("book_help")}</p>`;
+  h+=`<div class="pill-set" style="margin-bottom:12px;flex-wrap:wrap">${TK.map((k,i)=>{ const dt=tDate(wk,i); const filled=book[k]&&Object.values(book[k]).some(a=>a&&a.some(Boolean)); return `<button data-act="bookDay" data-i="${i}" class="${i===di?"on":""}">${dayName(dt,LANG,"short")} ${ddmm(dt)}${filled?" •":""}</button>`; }).join("")}</div>`;
+  h+=`<div class="bookgrid">`;
+  for(const [c,lab,ico] of BOOK_CATS){
+    const arr=day[c]||[];
+    h+=`<div class="day"><div class="dname">${ico} ${t(lab)}</div>`;
+    for(let i=0;i<3;i++){
+      h+= S.edit
+        ? `<label>#${i+1}</label><select id="bk_${c}_${i}" data-act="book" data-c="${c}" data-i="${i}">${memberOptions(arr[i]||"")}</select>`
+        : `<div class="mrow"><span class="rank ${"r"+(i+1)}">${i+1}</span><span class="nm">${arr[i]?esc(mname(arr[i])):"<span class='muted'>—</span>"}</span></div>`;
+    }
+    h+=`</div>`;
+  }
+  h+=`</div>`;
+  // palmarès
+  const tally={};
+  for(const k of TK){ const d=book[k]||{}; for(const [c] of BOOK_CATS){ for(const mid of (d[c]||[])){ if(!mid||!S.members[mid]) continue; tally[mid]=tally[mid]||{mvp:0,don:0,ex:0,grind:0,tot:0}; tally[mid][c]++; tally[mid].tot++; } } }
+  const rows=Object.entries(tally).sort((a,b)=>b[1].tot-a[1].tot||b[1].mvp-a[1].mvp);
+  h+=`<h3>${t("book_tally")}</h3><p class="muted small" style="margin-top:0">${t("book_tally_help")}</p>`;
+  if(!rows.length) h+=`<div class="muted small">${t("book_none")}</div>`;
+  else h+=`<div class="tbl-wrap"><table style="min-width:480px"><tr><th>${t("member")}</th>${BOOK_CATS.map(([c,lab,ico])=>`<th class="n">${ico} ${t(lab)}</th>`).join("")}<th class="n">${t("th_total")}</th></tr>${rows.map(([mid,v])=>`<tr><td>${esc(mname(mid))}</td>${BOOK_CATS.map(([c])=>`<td class="n">${v[c]||"—"}</td>`).join("")}<td class="n"><b>${v.tot}</b></td></tr>`).join("")}</table></div>`;
+  h+=`</div>`;
+  return h;
+}
+function parseLines(txt, raw){
+  const out=[];
+  for(let line of txt.split(/\r?\n/)){
+    line=line.trim(); if(!line) continue;
+    line=line.replace(/^#?\d+\s*[.)\-–]\s*/,"");
+    let name,val;
+    if(line.includes("\t")){ const p=line.split("\t").filter(Boolean); name=p[0]; val=p.slice(1).join(""); }
+    else{ const m=line.match(/^(.*?)[\s:;]+([\d][\d\s.,]*[kKmMgGbB]?)$/); if(!m) continue; name=m[1]; val=m[2]; }
+    name=(name||"").trim(); if(!name) continue;
+    out.push({name,val:raw?parseNum(val):parseBig(val)});
+  }
+  return out;
+}
+const findMember = name => { const n=name.toLowerCase().replace(/^\[.*?\]\s*/,""); return Object.entries(S.members).find(([id,m])=>(m.name||"").toLowerCase()===n); };
+
+/* ---------- ESPACE R4/R5 : IDENTITÉ ---------- */
+function vIdentity(){
+  const st=S.settings, col=/^#[0-9a-f]{6}$/i.test(st.color||"")?st.color:"#d9a441";
+  let h=`<div class="card"><h2>${t("id_title")}</h2>
+    <div class="idgrid">
+      <label>${t("set_name")}</label><input id="stName" data-act="set" data-f="name" value="${esc(st.name==="Mon alliance"?"":st.name)}" placeholder="${esc(t("default_name"))}" maxlength="60">
+      <label>${t("set_tag")}</label><input id="stTag" data-act="set" data-f="tag" value="${esc(st.tag)}" style="width:90px" maxlength="8">
+      <label>${t("id_subtitle")}</label><input id="stSub" data-act="set" data-f="subtitle" value="${esc(st.subtitle||"")}" placeholder="${esc(t("subtitle"))}" maxlength="80">
+      <label>${t("id_color")}</label><div class="row"><input type="color" id="stColor" data-act="set" data-f="color" value="${col}">${st.color?`<button class="btn sm" data-act="colorReset">${t("id_color_reset")}</button>`:""}</div>
+      <label>${t("id_logo")}</label><div class="row">${S.logoV?`<img class="logoprev" src="api/?r=logo&v=${S.logoV}" alt="">`:LOGO_SVG.replace('class="logo"','class="logoprev"')}
+        <label class="btn sm">${t("id_logo_pick")}<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden></label>
+        ${S.logoV?`<button class="btn sm danger" data-act="logoDel">${t("id_logo_del")}</button>`:""}</div>
+    </div><p class="muted small">${t("id_logo_help")}</p></div>`;
+  return h;
+}
+// Réduit l'image à 256 px (canvas) avant l'envoi : fichier léger, et le serveur ne reçoit qu'un PNG propre
+function logoUpload(file){
+  if(!file) return;
+  if(!/^image\/(png|jpeg|webp)$/.test(file.type)){ toast(t("err_logo")); return; }
+  const img=new Image(), url=URL.createObjectURL(file);
+  img.onload=async()=>{
+    const k=Math.min(1,256/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(img.width*k)); c.height=Math.max(1,Math.round(img.height*k));
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
+    if(await api("identity.logo",{data:c.toDataURL("image/png")})) toast(t("id_logo_ok"));
+  };
+  img.onerror=()=>{ URL.revokeObjectURL(url); toast(t("err_logo")); };
+  img.src=url;
+}
+
+/* ---------- ESPACE R4/R5 : RÈGLES ---------- */
+function vRules(){
+  const period=`<div class="card"><h2>${t("set_period")}</h2><div class="row"><label for="stStart">${t("set_start")}</label>
+    <input type="week" id="stStart" data-act="set" data-f="startWeek" value="${esc(startWk())}" placeholder="2026-W47" style="min-width:180px"></div>
+    <p class="hint" style="margin-bottom:0">${t("set_start_help")}</p></div>`;
+  const rb=`<div class="card"><h2>Rampage Boss</h2><div class="row"><label for="stRampage">${t("set_rb")}</label>
+    <input type="date" id="stRampage" data-act="set" data-f="rampageAnchor" value="${esc(S.settings.rampageAnchor||"")}"></div>
+    <p class="hint" style="margin-bottom:0">${t("set_rb_help")}</p></div>`;
+  return period+vSettings("vs")+vSettings("trains")+vSettings("ds")+rb;
+}
+
+/* ---------- ESPACE R4/R5 : ANNONCES ET GROUPES ---------- */
+const AUDS=[["all","aud_all"],["rank","aud_rank"],["team","aud_team"],["group","aud_group"],["members","aud_members"]];
+function annTargetOptions(aud){
+  if(aud==="rank") return ["R1","R2","R3","R4","R5"].map(r=>({v:r,l:r}));
+  if(aud==="team"){
+    const a=tDate(S.ui.week,0).toISOString().slice(0,10), b=tDate(weekShift(S.ui.week,1),6).toISOString().slice(0,10);
+    return dsList().filter(e=>e.date>=a&&e.date<=b).reverse().flatMap(e=>["A","B"].map(tm=>({v:e.id+":"+tm,l:`⚔️ ${dsDate(e.date)} — ${t("team",{t:tm})}`})));
+  }
+  if(aud==="group") return Object.entries(S.groups).map(([g,x])=>({v:g,l:`${x.name} (${x.members.length})`}));
+  if(aud==="members"){
+    const q=String(S.ui.annQ||"").toLowerCase();
+    return membersList(true).filter(m=>!q||(m.name||"").toLowerCase().includes(q)||S.ui.annSel.has(m.id)).map(m=>({v:m.id,l:m.name}));
+  }
+  return [];
+}
+function vAnnAdmin(){
+  const wk=S.ui.week, aud=S.ui.annAud||"all";
+  if(!S.ui.annSel) S.ui.annSel=new Set();
+  let h=`<div class="card"><h2>${t("ann_new")}</h2>
+    <textarea id="annText" rows="3" maxlength="400" placeholder="${esc(t("ann_ph"))}">${esc(S.ui.annText||"")}</textarea>
+    <div class="row" style="margin-top:8px"><select id="annDay"><option value="">${t("ann_all_week")}</option>${TK.map((k,i)=>`<option value="${i}" ${String(S.ui.annDay??"")===String(i)?"selected":""}>${esc(dayLbl(tDate(wk,i)))}</option>`).join("")}</select>
+      <label class="small"><input type="checkbox" id="annImp" ${S.ui.annImp?"checked":""}> ❗ ${t("ann_imp")}</label></div>
+    <label class="small muted" style="display:block;margin:10px 0 4px">${t("aud_label")}</label>
+    <div class="pill-set">${AUDS.map(([k,l])=>`<button data-act="annAud" data-k="${k}" class="${aud===k?"on":""}">${t(l)}</button>`).join("")}</div>`;
+  if(aud!=="all"){
+    const opts=annTargetOptions(aud);
+    if(aud==="members") h+=`<input id="annQ" type="search" value="${esc(S.ui.annQ||"")}" placeholder="${esc(t("mem_filter_ph"))}" style="margin-top:8px;min-width:220px">`;
+    h+= opts.length ? `<div class="tgtlist">${opts.map((o,i)=>`<label><input type="checkbox" id="tg_${i}" data-act="annTgt" value="${esc(o.v)}" ${S.ui.annSel.has(o.v)?"checked":""}> ${esc(o.l)}</label>`).join("")}</div>`
+      : `<p class="muted small">${t(aud==="team"?"aud_no_ds":aud==="group"?"aud_no_group":"mem_no_match")}</p>`;
+    h+=`<div class="muted small">${t("aud_sel",{n:S.ui.annSel.size})}</div>`;
+  }
+  h+=`<div class="row" style="margin-top:10px"><button class="btn pri" data-act="annAdd">📣 ${t("ann_add")}</button></div></div>`;
+  const anns=annList(wk);
+  h+=`<div class="card"><h2>${t("ann_list")} <span class="chip">${anns.length}</span></h2>${anns.length?anns.map(x=>annItem(x,wk)).join(""):`<p class="muted small" style="margin:0">${t("ann_none")}</p>`}</div>`;
+  // groupes
+  h+=`<div class="card"><h2>${t("grp_title")}</h2><p class="muted small" style="margin-top:0">${t("grp_help")}</p>
+    <div class="row" style="margin-bottom:8px"><input id="grpNew" placeholder="${esc(t("grp_new_ph"))}" maxlength="60"><button class="btn pri" data-act="grpAdd">${t("grp_add")}</button></div>`;
+  for(const [g,x] of Object.entries(S.groups)){
+    const open=S.ui.grpOpen===g;
+    h+=`<div class="grp"><div class="row"><input id="gn_${g}" data-act="grpName" data-g="${g}" value="${esc(x.name)}" maxlength="60" style="min-width:180px">
+      <span class="chip">${t("grp_count",{n:x.members.length})}</span>
+      <button class="btn sm" data-act="grpOpen" data-g="${g}">${open?"▲":"▼"} ${t("grp_members")}</button>
+      <span class="spacer"></span><button class="btn sm danger" data-act="grpDel" data-g="${g}" data-name="${esc(x.name)}">✕</button></div>`;
+    if(open) h+=`<div class="tgtlist">${membersList(true).map(m=>`<label><input type="checkbox" id="gm_${g}_${esc(m.id)}" data-act="grpMem" data-g="${g}" data-m="${esc(m.id)}" ${x.members.includes(m.id)?"checked":""}> ${esc(m.name)}</label>`).join("")}</div>`;
+    h+=`</div>`;
+  }
+  return h+`</div>`;
+}
+
+/* ---------- MEMBRES ---------- */
+// Colonne « Compte » (R4/R5) : inviter, nouveau lien (mot de passe oublié), rôle, suppression
+function accountCell(m){
+  const u=(S.accounts.users||[]).find(x=>x.member_id===m.id);
+  const inv=(S.accounts.invites||{})[m.id];
+  let h=`<span class="acc">`;
+  if(u){
+    h+=`<span class="chip ok" title="${esc(u.last_login?t("acc_last",{d:u.last_login.slice(0,16).replace("T"," ")}):"")}">🔑 ${esc(u.login)}</span>`;
+    if(S.isOwner && u.role!=="owner" && u.id!==S.me.id) h+=`<select id="ur_${u.id}" data-act="userRole" data-u="${u.id}" style="padding:2px 4px;font-size:12px"><option value="member" ${u.role==="member"?"selected":""}>${t("acc_role_member")}</option><option value="officer" ${u.role==="officer"?"selected":""}>${t("acc_role_officer")}</option></select>`;
+    else h+=`<span class="chip ${u.role==="member"?"":"R4"}">${u.role==="owner"?t("role_owner"):u.role==="officer"?t("acc_role_officer"):t("acc_role_member")}</span>`;
+    if(inv) h+=`<span class="chip" title="${esc(t("acc_pending"))}">✉️</span>`;
+    h+=`<button class="btn sm" data-act="invite" data-m="${esc(m.id)}">${t("acc_reset")}</button>`;
+    if(u.role!=="owner" && u.id!==S.me.id && (S.isOwner||u.role==="member")) h+=`<button class="btn sm danger" data-act="userDel" data-u="${u.id}" data-name="${esc(m.name)}" title="${esc(t("acc_delete"))}">🗑</button>`;
+  } else if(isAct(m)){
+    if(inv) h+=`<span class="chip" title="${esc(t("acc_pending"))}">✉️ ${inv.role==="officer"?t("acc_role_officer"):""}</span>`;
+    if(S.isOwner) h+=`<select id="ir_${esc(m.id)}" style="padding:2px 4px;font-size:12px" title="${esc(t("acc_new_role"))}"><option value="member">${t("acc_role_member")}</option><option value="officer" ${m.rank==="R4"||m.rank==="R5"?"selected":""}>${t("acc_role_officer")}</option></select>`;
+    h+=`<button class="btn sm ${inv?"":"pri"}" data-act="invite" data-m="${esc(m.id)}">✉️ ${inv?t("acc_reset"):t("acc_invite")}</button>`;
+  }
+  return h+`</span>`;
+}
+// Notes internes datées et signées (jamais envoyées aux membres par le serveur)
+function notesBox(m){
+  const list=S.notes[m.id]||[];
+  return `<div class="notes"><div class="small"><b>${t("notes_title",{name:esc(m.name)})}</b> <span class="muted">— ${t("notes_help")}</span></div>
+    ${list.length?list.map(n=>`<div class="note"><div class="muted small">${esc(pubWhen(n.at))} · ${esc(n.by||"?")}${(n.byId===S.me.id||S.isOwner)?` <button class="btn sm danger" data-act="noteDel" data-id="${n.id}">✕</button>`:""}</div><div class="anntext">${esc(n.text)}</div></div>`).join(""):`<div class="muted small">${t("notes_none")}</div>`}
+    <div class="row" style="margin-top:6px"><textarea id="noteTxt_${esc(m.id)}" rows="2" maxlength="1000" placeholder="${esc(t("notes_add_ph"))}" style="flex:1;min-width:220px"></textarea><button class="btn sm pri" data-act="noteAdd" data-m="${esc(m.id)}">${t("notes_add")}</button></div></div>`;
+}
+// Suppression définitive d'un commandant : formulaire dédié, propriétaire uniquement (le serveur vérifie aussi)
+function delMemberForm(list){
+  const sel=S.ui.delMid&&S.members[S.ui.delMid]?S.ui.delMid:"";
+  const sorted=[...list].sort((a,b)=>(a.name||"").localeCompare(b.name||""));
+  return `<section class="card delcard"><h2>${t("del_title")}</h2>
+    <p class="small" style="margin-top:0">${t("del_help")}</p>
+    <label for="delMid">${t("del_pick")}</label>
+    <select id="delMid" data-act="delPick" style="width:100%;margin:6px 0 12px"><option value="">—</option>${sorted.map(m=>`<option value="${esc(m.id)}" ${m.id===sel?"selected":""}>${esc(m.name)}${m.rank==="EX"?" (EX)":""}</option>`).join("")}</select>
+    ${sel?`<label for="delConfirm">${t("del_type",{name:`<b>${esc(mname(sel))}</b>`})}</label>
+    <input id="delConfirm" autocomplete="off" style="width:100%;margin:6px 0 12px">
+    <button type="button" class="btn danger-solid" id="delBtn" data-act="delMem" data-m="${esc(sel)}" disabled>${t("del_btn")}</button>`:""}</section>`;
+}
+function vMembers(){
+  const list=membersList(false);
+  const prev=weekShift(THIS_WEEK,-1); const tot=vsTotals(prev);
+  let h="";
+  const act=list.filter(isAct); const exN=list.filter(m=>m.rank==="EX").length;
+  const pw=act.reduce((a,m)=>a+(Number(m.power)||0),0);
+  h+=`<div class="kpis"><div class="kpi"><div class="v">${act.length}</div><div class="l">${t("k_active")}</div></div><div class="kpi"><div class="v">${act.filter(m=>m.rank==="R4"||m.rank==="R5").length}</div><div class="l">${t("k_r45")}</div></div><div class="kpi"><div class="v">${fmt(pw)}</div><div class="l">${t("k_power")}</div></div><div class="kpi"><div class="v">${exN}</div><div class="l">${t("k_ex")}</div></div></div>`;
+  // filtre libre : pseudo, rang ou note (sans tenir compte des majuscules ni des accents)
+  const norm = x => String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const q=norm(S.ui.memFilter||"").trim();
+  // un mot égal à un rang (r1…r5, ex) filtre sur le rang exact ; sinon recherche dans pseudo + note
+  const RANKS=["r1","r2","r3","r4","r5","ex"];
+  const shown = q ? list.filter(m=>q.split(/\s+/).every(w=> RANKS.includes(w) ? norm(m.rank||"R1")===w : norm(`${m.name} ${m.note||""}`).includes(w))) : list;
+  h+=`<div class="card"><h2>${t("mem_title")}<span class="spacer"></span><input id="memFilter" type="search" value="${esc(S.ui.memFilter||"")}" placeholder="${esc(t("mem_filter_ph"))}" style="min-width:240px;font-family:Inter,sans-serif;text-transform:none;font-size:14px"><span class="chip">${shown.length} / ${list.length}</span></h2>`;
+  if(!list.length) h+=`<div class="empty">${t("mem_empty")}</div>`;
+  else if(!shown.length) h+=`<div class="empty">${t("mem_no_match")}</div>`;
+  else{
+    const list2=[...shown].sort((a,b)=>(a.rank==="EX")-(b.rank==="EX"));
+    h+=`<div class="tbl-wrap"><table><tr><th>${t("th_name")}</th><th>${t("th_rank")}</th><th class="n">${t("th_power")}</th><th>${t("th_active")}</th><th>🔒 ${t("th_note")}</th><th class="n">${t("th_vs_prev")}</th>${S.edit?`<th>${t("th_account")}</th><th></th>`:""}</tr>`;
+    for(const m of list2){
+      const isEx=m.rank==="EX";
+      h+=`<tr class="${isEx?"exrow":""} ${m.id===meId()?"merow":""}" style="${!isAct(m)?"opacity:.6":""}"><td>${S.edit?`<input id="mn_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="name" value="${esc(m.name)}" style="width:140px">`:esc(m.name)}</td>
+        <td>${S.edit?`<select id="mr_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="rank">${["R1","R2","R3","R4","R5","EX"].map(r=>`<option ${m.rank===r?"selected":""}>${r}</option>`).join("")}</select>`:`<span class="chip ${m.rank||""}">${m.rank||"R1"}</span>`}</td>
+        <td class="n">${S.edit?`<input class="cell" id="mp_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="power" value="${m.power?fmt(m.power):""}" placeholder="85M">`:fmt(m.power)}</td>
+        <td>${S.edit?`<input type="checkbox" id="ma_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="active" ${m.active!==false?"checked":""}>`:(m.active!==false?"✔":"—")}</td>
+        <td>${S.edit?`<input id="mo_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="note" value="${esc(m.note||"")}" placeholder="${isEx?esc(t("ex_note_ph")):""}" style="width:${isEx?260:150}px;${isEx&&!m.note?"border-color:var(--red)":""}">`:esc(m.note||"")}
+          ${S.edit?`<button class="btn sm ${S.ui.notesFor===m.id?"pri":""}" data-act="notesOpen" data-m="${esc(m.id)}" title="${esc(t("notes_btn"))}">📝${(S.notes[m.id]||[]).length?" "+(S.notes[m.id]||[]).length:""}</button>`:""}</td>
+        <td class="n">${fmt(tot[m.id])}</td>
+        ${S.edit?`<td>${accountCell(m)}</td><td>${S.isOwner?`<button class="btn sm" data-act="impStart" data-m="${esc(m.id)}" title="${esc(t("imp_start"))}" aria-label="${esc(t("imp_start")+" "+m.name)}">${ico("eye")}</button>`:""}</td>`:""}</tr>`;
+      if(S.edit && S.ui.notesFor===m.id) h+=`<tr><td colspan="9">${notesBox(m)}</td></tr>`;
+      if(S.edit && S.ui.invite && S.ui.invite.mid===m.id){
+        const link=location.origin+location.pathname+"#invite="+S.ui.invite.token;
+        h+=`<tr><td colspan="9"><div class="invite-box"><div class="small">${t("acc_link",{name:esc(m.name)})}</div>
+          <div class="row" style="margin-top:6px;flex-wrap:nowrap"><input id="invLink" readonly value="${esc(link)}" dir="ltr"><button class="btn sm pri" data-act="copyInv">${t("copy")}</button><button class="btn sm" data-act="closeInv">✕</button></div></div></td></tr>`;
+      }
+    }
+    h+=`</table></div><p class="muted small">${t("mem_hint")}<br>${t("ex_hint")}${S.edit?"<br>"+t("acc_hint"):""}</p>`;
+  }
+  h+=`</div>`;
+  if(S.edit){
+    h+=`<div class="card"><h2>${t("export_btn")}</h2><p class="muted small" style="margin-top:0">${t("export_help")}</p>
+      <div class="row"><a class="btn" href="api/?r=export" download>${t("export_btn")}</a><a class="btn" href="api/?r=export&week=${esc(S.ui.week)}" download>${esc(S.ui.week)}</a></div></div>`;
+    h+=`<div class="card"><h2>${t("add_title")}</h2>
+      <p class="muted small" style="margin-top:0">${t("add_help")}</p>
+      <textarea id="bulkMem" rows="5" dir="ltr" placeholder="DarkWolf ; R5 ; 140M&#10;Lyra ; R4 ; 98M&#10;Kraken"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn pri" data-act="addMem">${t("add")}</button></div></div>`;
+    h+=`<div class="card"><h2>${t("set_access")}</h2><p class="small" style="margin:0">${t("set_access_txt")}</p></div>`;
+    if(S.isOwner) h+=delMemberForm(list);
+  }
+  return h;
+}
+
+/* ---------- DESERT STORM ---------- */
+function dsList(){ return Object.entries(S.ds).map(([id,e])=>({id,...e})).sort((a,b)=>(b.date||"").localeCompare(a.date||"")); }
+// Inscriptions effectives, calculées par le serveur : {mid:{pref,note,self,status}}
+// (auto-inscription « pending » tant qu'un R4/R5 ne l'a pas validée ; saisie par un R4/R5 validée d'office)
+function effSignups(ev){
+  const out={};
+  for(const [mid,s] of Object.entries(ev.signups||{})) if(s&&s.pref&&S.members[mid]) out[mid]=s;
+  return out;
+}
+// inscription complète : une équipe, et un rôle sauf pour « absent »
+const selfReady = (pref,role) => !!pref && (pref==="X" || role==="main" || role==="sub");
+const roleChip = r => r==="main"||r==="sub" ? `<span class="chip">${t(r==="main"?"ds_role_main":"ds_role_sub")}</span>` : "";
+const isIn = s => s && s.status==="ok" && ["A","B","AB"].includes(s.pref);
+// statut = couleur + mot + icône (charte)
+const stChip = st => ({pending:`<span class="chip info">${ico("clock")}${t("chip_pending")}</span>`, ok:`<span class="chip ok">${ico("check","",3)}${t("chip_ok")}</span>`, no:`<span class="chip bad">${ico("alert","",3)}${t("chip_no")}</span>`}[st]||"");
+const PREFS=["A","B","AB","X"];
+const prefLabel = (p,lang) => p==="A"||p==="B"?p : p==="AB"?t("pref_AB",{},lang) : p==="X"?t("pref_X",{},lang) : "—";
+function prefButtons(cur, who){
+  const self=who==="self"; const can=self?S.canSelf:S.edit;
+  return PREFS.map(k=>`<button data-act="${self?"selfPref":"pref"}" data-m="${esc(who)}" data-p="${k}" class="${cur===k?"on":""} ${k==="B"?"pB":k==="X"?"pX":""}" ${can?"":"disabled"}>${prefLabel(k)}</button>`).join("");
+}
+function nextFriday(){ const d=new Date(); const add=(5-d.getDay()+7)%7; d.setDate(d.getDate()+add); return d.toISOString().slice(0,10); }
+// Effet de chaque bâtiment (d'après le guide lastwarguide.net) : nom par défaut, sans le numéro (I, II…)
+const BLD_FX={"Hôpital de campagne":"bfx_hosp","Raffinerie de pétrole":"bfx_refi","Centre d'information":"bfx_info","Hub scientifique":"bfx_lab",
+  "Arsenal":"bfx_arse","Usine de mercenaires":"bfx_merc","Silo nucléaire (fin de partie)":"bfx_silo","Champs de puits de pétrole":"bfx_well"};
+function bldFx(n){ const base=String(n).replace(/ [IVX]+$/,""); const k=BLD_FX[base]; return k?`<div class="bfx">${t(k)}</div>`:""; }
+// Plan schématique de la carte (disposition d'après le guide des bâtiments de lastwarguide.net ; carte symétrique,
+// notre base à gauche). Positions indicatives dans un repère 400 × 260. Les noms viennent des réglages (traduits).
+const DS_MAP=[
+  {n:"Hôpital de campagne I",  c:"H1",x:91, y:171,k:"hosp"},{n:"Hôpital de campagne II", c:"H2",x:126,y:211,k:"hosp"},
+  {n:"Hôpital de campagne III",c:"H3",x:267,y:46, k:"hosp"},{n:"Hôpital de campagne IV", c:"H4",x:312,y:81, k:"hosp"},
+  {n:"Raffinerie de pétrole I",c:"R1",x:91, y:86, k:"refi"},{n:"Raffinerie de pétrole II",c:"R2",x:309,y:171,k:"refi"},
+  {n:"Centre d'information",   c:"CI",x:133,y:36, k:"info"},{n:"Hub scientifique",       c:"HS",x:271,y:211,k:"lab"},
+  {n:"Arsenal",                c:"AR",x:201,y:46, k:"t10"}, {n:"Usine de mercenaires",   c:"UM",x:201,y:211,k:"t10m"},
+  {n:"Silo nucléaire (fin de partie)",c:"SN",x:204,y:128,k:"silo"}];
+function dsMap(ev){
+  const as=(ev&&ev.assign)||{}, cnt=(n,T)=>Object.values(as).filter(a=>a&&a.team===T&&a.zone===n).length;
+  const col={hosp:"var(--mrc-ok)",refi:"var(--mrc-accent)",info:"var(--mrc-info)",lab:"var(--mrc-info)",t10:"var(--mrc-text-2)",t10m:"var(--mrc-text-2)",silo:"var(--mrc-alert)"};
+  const names=S.settings.buildings.map(b=>b.n);
+  let svg=`<svg class="dsmap" viewBox="0 0 400 260" role="img" aria-label="${esc(t("map_title"))}">
+    <path d="M200 8 C320 8 392 70 392 130 C392 190 320 252 200 252 C80 252 8 190 8 130 C8 70 80 8 200 8Z" fill="var(--mrc-bg)" stroke="var(--mrc-border-strong)" stroke-width="1.5"/>
+    <rect x="18" y="112" width="36" height="36" transform="rotate(45 36 130)" fill="rgba(90,169,255,.18)" stroke="var(--mrc-info)"/>
+    <rect x="346" y="112" width="36" height="36" transform="rotate(45 364 130)" fill="rgba(255,122,107,.18)" stroke="var(--mrc-alert)"/>
+    <text x="36" y="100" class="ml">${esc(t("map_us"))}</text><text x="364" y="100" class="ml">${esc(t("map_them"))}</text>`;
+  for(const b of DS_MAP){
+    const on=names.includes(b.n), c=col[b.k];
+    svg+=`<g opacity="${on?1:.35}"><rect x="${b.x-17}" y="${b.y-14}" width="34" height="28" rx="7" fill="var(--mrc-surface)" stroke="${c}" stroke-width="2"/>
+      <text x="${b.x}" y="${b.y+5}" class="mc" fill="${c}">${b.c}</text></g>`;
+  }
+  svg+=`</svg>`;
+  const seen=new Set();   // l'effet n'est écrit qu'une fois par type (ex. les 4 hôpitaux)
+  const legend=DS_MAP.filter(b=>names.includes(b.n)).map(b=>{ const A=cnt(b.n,"A"), B=cnt(b.n,"B"), fx=seen.has(b.k)?"":bldFx(b.n); seen.add(b.k);
+    return `<li><b class="mk" style="color:${col[b.k]}">${b.c}</b><span class="ln"><b>${esc(tb(b.n))}</b>${fx}</span>${A||B?`<span class="lc"><span class="chip A">A ${A}</span><span class="chip B">B ${B}</span></span>`:""}</li>`; }).join("");
+  const wells=names.includes("Champs de puits de pétrole")?`<li><b class="mk">P</b><span class="ln"><b>${esc(tb("Champs de puits de pétrole"))}</b><div class="bfx">${t("map_wells")}</div></span></li>`:"";
+  return `<details class="card" open><summary><span class="sumtitle">${t("map_title")}</span></summary>${svg}<ul class="maplegend">${legend}${wells}</ul><p class="hint" style="margin-bottom:0">${t("map_note")}</p></details>`;
+}
+// Rappel des règles de l'événement (guide)
+function dsRules(){ return `<details class="card"><summary><span class="sumtitle">${t("dsr_title")}</span></summary><ul class="dsrules">${["dsr_vote","dsr_match","dsr_prio1","dsr_prio2","dsr_points","dsr_rewards"].map(k=>`<li>${t(k)}</li>`).join("")}</ul></details>`; }
+function vDS(){
+  const iso=d=>d.toISOString().slice(0,10);
+  const w0=iso(tDate(S.ui.week,0)), w6=iso(tDate(S.ui.week,6));
+  const evs=dsList().filter(e=>e.date>=w0&&e.date<=w6);
+  if(!S.ui.dsId || !evs.some(e=>e.id===S.ui.dsId)) S.ui.dsId = (evs[evs.length-1]||{}).id || null;
+  let h=noMembersHint();
+  if(!S.edit){
+    // consultation : titre d'écran, date, créneaux et adversaires en lecture
+    h+=`<div class="screen-head"><div class="kicker">${esc(rangeLbl(S.ui.week))}</div><h1>Desert Storm</h1></div>`;
+    if(!S.ui.dsId) return h+`<section class="card"><p class="muted" style="margin:0">${t("ds_none")}</p></section>`;
+    const e0={id:S.ui.dsId,...S.ds[S.ui.dsId]};
+    h+=`<section class="card"><div class="row">${evs.length>1?`<select id="dsSel" data-act="dsSel" aria-label="Desert Storm">${evs.map(e=>`<option value="${esc(e.id)}" ${e.id===S.ui.dsId?"selected":""}>${esc(dsDate(e.date))}</option>`).join("")}</select>`:`<span class="chip">${esc(dsDate(e0.date))}</span>`}
+      ${["A","B"].map(T=>`<span class="chip ${T}">${t("team",{t:T})}${e0["time"+T]?" · "+esc(e0["time"+T]):""}${e0["opp"+T]?" · vs "+esc(e0["opp"+T]):""}</span>`).join("")}</div></section>`;
+  }
+  else h+=`<div class="card"><h2>Desert Storm<span class="spacer"></span>
+    ${evs.length?`<select id="dsSel" data-act="dsSel">${evs.map(e=>`<option value="${esc(e.id)}" ${e.id===S.ui.dsId?"selected":""}>${esc(dsDate(e.date))}</option>`).join("")}</select>`:""}
+    ${S.edit?`<input type="date" id="dsNewDate" value="${iso(tDate(S.ui.week,5))}" min="${w0}" max="${w6}"><button class="btn pri" data-act="dsNew">${t("ds_new")}</button>`:""}</h2>`;
+  if(!S.ui.dsId){ h+=`<div class="empty">${S.edit?t("ds_create_hint"):t("ds_none")}</div></div>`; return h; }
+  const ev={id:S.ui.dsId,...S.ds[S.ui.dsId]};
+  if(S.edit) h+=`<div class="row">
+    <label class="small muted">${t("slot_team",{t:"A"})}</label><input id="dsTA" data-act="dsF" data-f="timeA" value="${esc(ev.timeA||"")}" placeholder="14:00" style="width:90px" ${dis()}>
+    <label class="small muted">${t("slot_team",{t:"B"})}</label><input id="dsTB" data-act="dsF" data-f="timeB" value="${esc(ev.timeB||"")}" placeholder="21:00" style="width:90px" ${dis()}>
+    <label class="small muted">${t("opp_team",{t:"A"})}</label><input id="dsOA" data-act="dsF" data-f="oppA" value="${esc(ev.oppA||"")}" style="width:110px" ${dis()}>
+    <label class="small muted">${t("opp_team",{t:"B"})}</label><input id="dsOB" data-act="dsF" data-f="oppB" value="${esc(ev.oppB||"")}" style="width:110px" ${dis()}>
+    <span class="spacer"></span>${S.edit?`<button class="btn sm danger" data-act="dsDel">${t("ds_delete")}</button>`:""}</div></div>`;
+
+  const su=effSignups(ev);
+  if(!S.edit && S.canSelf && isAct(S.members[meId()])){
+    const mine=su[meId()], closed=dsClosed(ev);
+    h+=`<div class="banner ${closed?"":"info"} row">${ico(closed?"alert":"clock")}<span style="flex:1">${closed?t("ds_closed_lock",{d:esc(dsCloseLbl(ev))}):t("ds_vote_until_long",{d:esc(dsCloseLbl(ev))})}</span></div>`;
+    const pref=S.ui.selfPref||(mine&&mine.pref)||"";
+    const role=S.ui.selfRole||(mine&&mine.role)||"";
+    const as=(ev.assign||{})[meId()];
+    const sub={A:ev.timeA?t("ds_slot",{h:ev.timeA}):t("ds_noslot"),B:ev.timeB?t("ds_slot",{h:ev.timeB}):t("ds_noslot"),AB:t("ds_ab_sub"),X:t("ds_absent_sub")};
+    h+=`<section class="card"><p class="muted" style="margin-top:0">${t("ds_intro")}</p>
+      <fieldset class="choice"><legend>${t("ds_step_team")}</legend>
+      ${PREFS.map(k=>`<button type="button" class="teamopt" data-act="selfPref" data-p="${k}" aria-pressed="${pref===k}" ${closed?"disabled":""}><span class="t"><b>${esc(prefLabel(k).length<=1?t("team",{t:k}):prefLabel(k))}</b><span>${esc(sub[k])}</span></span><span class="ring" aria-hidden="true"></span></button>`).join("")}
+      </fieldset>
+      <fieldset class="choice roleset" style="margin-top:16px" ${pref==="X"?"hidden":""}><legend>${t("ds_step_role")}</legend>
+      <div class="rolegrid">${["main","sub"].map(r=>`<button type="button" class="roleopt" data-act="selfRole" data-r="${r}" aria-pressed="${role===r}" ${closed?"disabled":""}>${t(r==="main"?"ds_role_main":"ds_role_sub")}</button>`).join("")}</div></fieldset>
+      <fieldset class="choice" style="margin-top:16px"><legend><label for="myNote">${t("ds_step_note3")}</label></legend>
+      <input id="myNote" placeholder="${esc(t("my_note_ph"))}" value="${esc((mine&&mine.note)||"")}" maxlength="200" ${closed?"disabled":""}></fieldset></section>`;
+    // suivi : demande envoyée → validation par un R4 → confirmée (placée dans une équipe)
+    const st1 = mine ? "done" : "cur";
+    const st2 = !mine ? "" : mine.status==="ok" ? "done" : mine.status==="no" ? "ko" : "cur";
+    const st3 = as&&as.team ? "done" : mine&&mine.status==="ok" ? "cur" : "";
+    const lab = st => ({done:t("trk_done"),cur:t("trk_wait"),ko:t("trk_refused")}[st]||t("trk_todo"));
+    h+=`<section class="card tracker" aria-label="${esc(t("trk_title"))}">${[[t("trk_sent"),st1],[t("trk_review"),st2],[as&&as.team?t("trk_conf")+" · "+t("team",{t:as.team}):t("trk_conf"),st3]].map(([l,st],i)=>`<div class="tstep ${st}"><span class="n">${st==="done"?ico("check","",3):i+1}</span><span class="l">${esc(l)}</span><span class="s">${lab(st)}</span></div>`).join("")}</section>`;
+    if(!closed) h+=`<button type="button" class="btn pri btn-main" id="selfSaveBtn" data-act="selfSave" ${selfReady(pref,role)&&!S.imp?"":"disabled"}>${mine?t("ds_update"):t("ds_send")}</button>`;
+  }
+
+  if(S.edit) h+=`<div class="banner info row">${ico("clock")}<span style="flex:1">${t(dsClosed(ev)?"ds_r4_closed":"ds_r4_open",{d:esc(dsCloseLbl(ev))})}</span></div>`;
+  const pend=Object.entries(su).filter(([mid,s])=>s.self&&s.status==="pending");
+  if(S.edit){
+    h+=`<div class="card" style="border-top:3px solid var(--sand)"><h2>${t("rv_title")} <span class="chip">${pend.length}</span><span class="spacer"></span>${pend.length>1?`<button class="btn sm pri" data-act="revAll">${t("rv_all")}</button>`:""}</h2>`;
+    if(!pend.length) h+=`<p class="muted small" style="margin:0">${t("rv_none")}</p>`;
+    for(const [mid,s] of pend.sort((a,b)=>(Number(S.members[b[0]].power)||0)-(Number(S.members[a[0]].power)||0))){
+      h+=`<div class="mrow"><span class="nm">${esc(mname(mid))} <span class="muted small">${fmt(S.members[mid].power)}</span></span>
+        <span class="chip ${s.pref==="A"||s.pref==="B"?s.pref:""}">${esc(prefLabel(s.pref))}</span>${roleChip(s.role)}${s.note?`<span class="muted small">« ${esc(s.note)} »</span>`:""}
+        <button class="btn sm pri" data-act="rev" data-m="${esc(mid)}" data-st="ok">${t("validate")}</button>
+        <button class="btn sm danger" data-act="rev" data-m="${esc(mid)}" data-st="no">${t("refuse")}</button></div>`;
+    }
+    h+=`</div>`;
+  }
+
+  const all=membersList(true);
+  const c={A:0,B:0,AB:0,X:0,pend:0,none:0};
+  for(const m of all){ const s=su[m.id]; const k=!s?"none":s.status==="ok"?s.pref:s.status==="pending"?"pend":"none"; c[k]=(c[k]||0)+1; }
+  h+=`<div class="card"><details ${S.edit?"open":""}><summary><b class="sumtitle">${t("su_title")}</b> — ${t("su_counts",{a:c.A,b:c.B,ab:c.AB,x:c.X,p:c.pend,n:c.none})}</summary><p class="muted small">${t("su_help")}</p>`;
+  if(all.length){
+    h+=`<div class="tbl-wrap"><table><tr><th>${t("member")}</th><th class="n">${t("th_power")}</th><th>${t("th_avail")}</th><th>${t("th_remark")}</th></tr>`;
+    for(const m of [...all].sort((a,b)=>(Number(b.power)||0)-(Number(a.power)||0))){
+      const s=su[m.id]||{};
+      h+=`<tr><td>${esc(m.name)} ${roleChip(s.role)} ${s.self?stChip(s.status):""}</td><td class="n">${fmt(m.power)}</td>
+        <td><div class="pill-set">${prefButtons(s.pref||"",m.id)}</div></td>
+        <td>${S.edit?`<input id="sn_${esc(m.id)}" data-act="suNote" data-m="${esc(m.id)}" value="${esc(s.note||"")}" style="width:170px">`:esc(s.note||"")}</td></tr>`;
+    }
+    h+=`</table></div>`;
+  }
+  h+=`</details></div>`;
+
+  const as=ev.assign||{};
+  const team=(T)=>Object.entries(as).filter(([mid,a])=>a&&a.team===T&&S.members[mid]).map(([mid,a])=>({mid,...a,power:Number(S.members[mid].power)||0})).sort((a,b)=>(a.role==="sub")-(b.role==="sub")||b.power-a.power);
+  const pool=Object.entries(su).filter(([mid,s])=>isIn(s) && S.members[mid] && !(as[mid]&&as[mid].team)).map(([mid,s])=>({mid,pref:s.pref,role:s.role,power:Number(S.members[mid].power)||0})).sort((a,b)=>b.power-a.power);
+  h+=`<div class="card"><h2>${t("comp_title")}<span class="spacer"></span>${S.edit?`<button class="btn pri" data-act="autoDispatch">${t("auto_dispatch")}</button><button class="btn" data-act="autoZones">${t("auto_zones")}</button>`:""}</h2>
+    <p class="muted small" style="margin-top:0">${S.edit?t("comp_help_admin",{m:S.settings.dsMain,s:S.settings.dsSubs}):t("comp_help_ro")}</p>`;
+  if(pool.length) h+=`<h3>${t("pool_title",{n:pool.length})}</h3>${pool.map(x=>`<div class="mrow"><span class="nm">${esc(mname(x.mid))} <span class="chip ${x.pref==="AB"?"":x.pref}">${esc(prefLabel(x.pref))}</span> ${roleChip(x.role)}</span><span class="muted small">${fmt(x.power)}</span>${S.edit?`<button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="A">→ A</button><button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="B">→ B</button>`:""}</div>`).join("")}`;
+  h+=`<div class="grid2" style="margin-top:10px">`;
+  for(const T of ["A","B"]){
+    const tm=team(T); const main=tm.filter(x=>x.role!=="sub"), subs=tm.filter(x=>x.role==="sub");
+    const pw=main.reduce((a,x)=>a+x.power,0);
+    h+=`<div class="card team ${T}" style="margin:0"><h2>${t("team",{t:T})} <span class="cnt">${esc(ev["time"+T]||"")}${ev["opp"+T]?" · vs "+esc(ev["opp"+T]):""}</span><span class="spacer"></span><span class="cnt ${main.length>S.settings.dsMain?"over":""}">${main.length}/${S.settings.dsMain} ${t("tit_short")}</span><span class="cnt ${subs.length>S.settings.dsSubs?"over":""}">${subs.length}/${S.settings.dsSubs} ${t("sub_short")}</span></h2>
+      <div class="muted small">${t("main_power")} <b>${fmt(pw)}</b></div>`;
+    for(const [lab,arr] of [[t("mains"),main],[t("subs"),subs]]){
+      h+=`<h3>${lab}</h3>`;
+      if(!arr.length) h+=`<div class="muted small">—</div>`;
+      for(const x of arr){
+        h+=`<div class="mrow"><span class="nm">${esc(mname(x.mid))} <span class="muted small">${fmt(x.power)}</span></span>`;
+        if(S.edit){
+          h+=`<select id="z_${esc(x.mid)}" data-act="zone" data-m="${esc(x.mid)}"><option value="">${t("post_ph")}</option>${S.settings.buildings.map(b=>`<option value="${esc(b.n)}" ${x.zone===b.n?"selected":""}>${esc(tb(b.n))}</option>`).join("")}</select>
+            <button class="btn sm" data-act="role" data-m="${esc(x.mid)}" title="${esc(t("role_tt"))}">${x.role==="sub"?t("to_main"):t("to_sub")}</button>
+            <button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="${T==="A"?"B":"A"}" title="${esc(t("swap_tt"))}">⇄</button>
+            <button class="btn sm danger" data-act="put" data-m="${esc(x.mid)}" data-t="" title="${esc(t("remove_tt"))}">✕</button>`;
+        } else if(x.zone) h+=`<span class="chip">${esc(tb(x.zone))}</span>`;
+        h+=`</div>`;
+      }
+    }
+    h+=`</div>`;
+  }
+  h+=`</div></div>`;
+
+  h+=dsMap(ev);
+  h+=`<div class="card"><h2>${t("strat_title")}</h2><div class="grid2">`;
+  for(const T of ["A","B"]){
+    const tm=team(T).filter(x=>x.role!=="sub");
+    h+=`<div><h3 style="color:var(--${T})">${t("team_posts",{t:T})}</h3><div class="bld">`;
+    for(const b of S.settings.buildings){
+      const who=tm.filter(x=>x.zone===b.n);
+      // tous les postes restent visibles, même de capacité 0 (ex. Silo nucléaire, ouvert en fin de partie)
+      h+=`<div><span class="need ${b.c&&who.length<b.c?"over":"muted"}">${who.length}/${b.c||0}</span><div class="bn">${esc(tb(b.n))}</div>${bldFx(b.n)}${who.map(x=>esc(mname(x.mid))).join(", ")||`<span class="muted small">${t("nobody")}</span>`}</div>`;
+    }
+    const free=tm.filter(x=>!x.zone);
+    if(free.length) h+=`<div><div class="bn">${t("no_post")}</div>${free.map(x=>esc(mname(x.mid))).join(", ")}</div>`;
+    h+=`</div>`;
+    const plan=(ev.plan&&ev.plan[T])||{};
+    S.settings.phases.forEach((ph,i)=>{
+      h+=`<label class="small muted" style="display:block;margin-top:8px">${esc(tb(ph))}</label><textarea id="pl_${T}_${i}" data-act="plan" data-t="${T}" data-i="${i}" rows="2" ${dis()} placeholder="${S.edit?esc(t("plan_ph")):""}">${esc(plan["p"+i]||"")}</textarea>`;
+    });
+    h+=`<label class="small muted" style="display:block;margin-top:8px">${t("result")}</label><input id="res_${T}" data-act="dsRes" data-t="${T}" value="${esc((ev.result&&ev.result[T])||"")}" placeholder="${S.edit?esc(t("result_ph")):""}" style="width:100%" ${dis()}></div>`;
+  }
+  h+=`</div></div>`;
+  if(S.edit) h+=msgCard("ann_title","dsMsg",dsMessage(ev,msgLang()),14);
+  h+=dsRules();
+  return h;
+}
+function dsMessage(ev,L){
+  const as=ev.assign||{};
+  let s=`⚔️ DESERT STORM — ${dsDate(ev.date,L)}\n`;
+  for(const T of ["A","B"]){
+    const tm=Object.entries(as).filter(([mid,a])=>a&&a.team===T&&S.members[mid]).map(([mid,a])=>({mid,...a,power:Number(S.members[mid].power)||0})).sort((a,b)=>b.power-a.power);
+    const main=tm.filter(x=>x.role!=="sub"), subs=tm.filter(x=>x.role==="sub");
+    s+=`\n━━ ${t("dm_team",{t:T},L)}${ev["time"+T]?" — "+ev["time"+T]:""}${ev["opp"+T]?" (vs "+ev["opp"+T]+")":""} ━━\n`;
+    if(!tm.length){ s+=t("dm_tbd",{},L)+"\n"; continue; }
+    const NP="__none__"; const byZ={}; for(const x of main){ const z=x.zone||NP; (byZ[z]=byZ[z]||[]).push(mname(x.mid,L)); }
+    for(const b of [...S.settings.buildings.map(b=>b.n),NP]) if(byZ[b]) s+=`• ${b===NP?t("no_post",{},L):tb(b,L)} : ${byZ[b].join(", ")}\n`;
+    if(subs.length) s+=`${t("dm_subs",{},L)} : ${subs.map(x=>mname(x.mid,L)).join(", ")}\n`;
+    const plan=(ev.plan&&ev.plan[T])||{};
+    S.settings.phases.forEach((ph,i)=>{ if(plan["p"+i]) s+=`${tb(ph,L)} : ${plan["p"+i]}\n`; });
+  }
+  s+="\n"+t("dm_end",{},L);
+  return s;
+}
+// Répartition et placement calculés côté serveur (Rules::dispatch / Rules::zones)
+async function autoDispatch(){
+  const ev=S.ds[S.ui.dsId]; if(!ev) return;
+  if(!Object.values(effSignups(ev)).some(isIn)){ toast(t("disp_none")); return; }
+  if(Object.values(ev.assign||{}).some(a=>a&&a.team) && !(await confirmBox(t("disp_confirm")))) return;
+  const r=await api("ds.dispatch",{event:S.ui.dsId});
+  if(r) toast(t("disp_done",{a:r.a,b:r.b}));
+}
+async function autoZones(){
+  if(!S.ds[S.ui.dsId]) return;
+  const r=await api("ds.zones",{event:S.ui.dsId});
+  if(r) toast(t("zones_done"));
+}
+
+/* ---------- RÉGLAGES ---------- */
+function vSettings(sec){
+  const st=S.settings; const pct=Number(st.eligPct)||0;
+  const lab=(x)=>`<label class="small muted" style="display:block;margin:10px 0 4px">${x}</label>`;
+  let h="";
+  if(sec==="vs"){ const R=rules(); const num=(id,f,v,w=80)=>`<input id="${id}" data-act="set" data-f="${f}" data-num="1" value="${v}" style="width:${w}px" ${dis()}>`;
+    h+=`<div class="card" style="border-top:3px solid var(--olive)"><h2>🎯 ${t("obj_title")}</h2>
+    <p class="small" style="margin-top:0">${t("obj_help")}</p>
+    <div class="tbl-wrap"><table style="min-width:520px"><tr><th>${t("obj_crit")}</th><th>${t("obj_target")}</th><th class="n">${t("obj_req")}</th><th class="n">${t("obj_floor")}</th></tr>
+      <tr><td><b>VS</b> <span class="muted small">${t("obj_vs_hint")}</span></td><td><input id="stMin" data-act="set" data-f="vsMin" data-num="1" value="${fmt(R.min)}" style="width:110px" ${dis()}> <span class="muted small">/ ${t("obj_day")}</span></td><td class="n">${num("stVsReq","vsReq",R.vsReq,60)} %</td><td class="n">${num("stVsFl","vsFloor",R.vsFloor,60)} %</td></tr>
+      <tr><td><b>${t("lbl_don")}</b> <span class="muted small">${t("obj_don_hint")}</span></td><td><input id="stDon" data-act="set" data-f="donMin" data-num="1" value="${R.dT?fmt(R.dT):""}" placeholder="50K" style="width:110px" ${dis()}> <span class="muted small">/ ${t("obj_week")}</span></td><td class="n">${num("stDonReq","donReq",R.donReq,60)} %</td><td class="n">${num("stDonFl","donFloor",R.donFloor,60)} %</td></tr>
+    </table></div>
+    <div class="banner info" style="margin-top:10px;margin-bottom:0">📐 ${esc(ruleText())}<br><span class="small">${t("obj_example",{vs:Math.min(100,R.vsReq+(100-R.donReq)),d:R.donReq-(100-R.vsReq)>0?Math.max(0,R.donReq-(100-R.vsReq)):0})}</span></div></div>`; }
+  if(sec==="trains") h+=`<div class="card" style="border-top:3px solid var(--sand)"><h2>${t("set_trains")}</h2>
+    ${lab(t("set_vipmode"))}
+    <select id="stVip" data-act="set" data-f="vipMode" ${dis()}><option value="next7" ${st.vipMode==="next7"?"selected":""}>${t("vip_next")}</option><option value="rotation" ${st.vipMode==="rotation"?"selected":""}>${t("vip_rot")}</option></select>
+    ${lab(t("set_cond"))}
+    <label><input type="checkbox" id="stAvoid" data-act="set" data-f="avoidRepeat" ${st.avoidRepeat?"checked":""} ${dis()}> ${t("set_avoid")}</label>
+    <p class="muted small">${t("set_cond_help")}</p>
+    <p class="muted small">${t("obj_see")}</p></div>`;
+  if(sec==="ds") h+=`<div class="card"><h2>${t("set_ds_close")}</h2><div class="row">
+      <select id="stCloseDay" data-act="set" data-f="dsCloseDay" aria-label="${esc(t("set_ds_close"))}">${[0,1,2,3,4,5,6].map(i=>`<option value="${i}" ${Number(st.dsCloseDay??3)===i?"selected":""}>${esc(dayName(new Date(Date.UTC(2026,10,22+i))))}</option>`).join("")}</select>
+      <input type="time" id="stCloseTime" data-act="set" data-f="dsCloseTime" value="${esc(st.dsCloseTime||"20:00")}"></div>
+      <p class="hint" style="margin-bottom:0">${t("set_ds_close_help",{tz:esc(S.tz||"")})}</p></div>`;
+  if(sec==="ds") h+=`<div class="card" style="border-top:3px solid var(--B)"><h2>${t("set_ds")}</h2>
+    <div class="row"><label>${t("set_main")}</label><input id="stMain" data-act="set" data-f="dsMain" data-num="1" value="${st.dsMain}" style="width:60px" ${dis()}>
+    <label>${t("set_subs")}</label><input id="stSubs" data-act="set" data-f="dsSubs" data-num="1" value="${st.dsSubs}" style="width:60px" ${dis()}></div>
+    <div class="grid2"><div>${lab(t("set_bld"))}
+    <textarea id="stBld" rows="11" ${dis()}>${esc(st.buildings.map(b=>`${tb(b.n)} ; ${b.c}`).join("\n"))}</textarea></div>
+    <div>${lab(t("set_ph"))}
+    <textarea id="stPh" rows="4" ${dis()}>${esc(st.phases.map(p=>tb(p)).join("\n"))}</textarea></div></div>
+    ${S.edit?`<div class="row" style="margin-top:8px"><button class="btn pri" data-act="saveLists">${t("set_save_lists")}</button></div>`:""}</div>`;
+  return h;
+}
+// à l'enregistrement : un nom affiché traduit qui correspond à un nom par défaut garde sa clé française
+function untb(name){
+  for(const base of Object.keys(BLD_T)){
+    for(const tr of [base,...Object.values(BLD_T[base])]){
+      if(name===tr) return base;
+      if(name.startsWith(tr+" ") && /^ [IVX]+$/.test(name.slice(tr.length))) return base+name.slice(tr.length);
+    }
+  }
+  return name;
+}
+
+/* ================= événements ================= */
+const wkP = () => ({week:S.ui.week});
+// le menu du compte se ferme au clic ailleurs et à chaque changement de page
+document.addEventListener("click",e=>{ if(S.ui.menu && !e.target.closest("#meChip")){ S.ui.menu=false; renderChrome(); } },true);
+function fromHash(){
+  let h=location.hash.slice(1);
+  if(h.startsWith("invite=")) return;
+  // anciennes adresses (onglet Configuration)
+  const legacy={semaine:"accueil",alliance:"train",trains:"train",prevision:"train",resultats:"vs",membres:"r45-membres",reglages:"r45-identite",config:"r45-membres","config-membres":"r45-membres","config-alliance":"r45-identite","config-vs":"r45-regles","config-trains":"r45-regles","config-ds":"r45-regles"};
+  h=legacy[h]||h;
+  if(h.startsWith("r45-")){ const c=h.slice(4); if(R45.some(x=>x[0]===c)){ S.space="r45"; S.ui.r45=c; } }
+  else if(TABS.some(x=>x[0]===h)){ S.space="public"; S.ui.tab=h; }
+  S.ui.menu=false;
+  window.scrollTo(0,0);
+  render();
+}
+window.addEventListener("hashchange",fromHash);
+
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-act]"); if(!b||b.tagName==="SELECT"||b.tagName==="INPUT"||b.tagName==="TEXTAREA") return;
+  const a=b.dataset.act;
+  if(a==="wk"){ S.ui[b.dataset.k]=weekShift(S.ui[b.dataset.k],Number(b.dataset.n)); clampWeek(); S.ui.bookDay=null; render(); }
+  else if(a==="wk0"){ S.ui[b.dataset.k]=THIS_WEEK; S.ui.bookDay=null; render(); }
+  else if(a==="copy"){ copyText(document.getElementById(b.dataset.src).value); }
+  else if(a==="go"){ if(b.dataset.day!=null) S.ui.bookDay=Number(b.dataset.day); location.hash=b.dataset.tab; if(b.dataset.book||b.dataset.day!=null) setTimeout(()=>{ const g=document.querySelector(".bookgrid"); if(g) g.closest(".card").scrollIntoView({behavior:"smooth"}); },80); }
+  else if(a==="goWeek"){ S.ui.week=weekShift(S.ui.week,Number(b.dataset.n)); S.ui.bookDay=null; if(location.hash==="#"+b.dataset.tab) render(); else location.hash=b.dataset.tab; }
+  else if(a==="rSort"){ const k=b.dataset.k, cur=S.ui.rSort||{k:"rank",dir:1}; S.ui.rSort = cur.k===k?{k,dir:-cur.dir}:{k,dir:(k==="name"||k==="rank")?1:-1}; render(); }
+  else if(a==="rReset"){ S.ui.rSort=null; S.ui.rFilter=""; S.ui.rQuick="all"; render(); }
+  else if(a==="cfgGo"){ location.hash="r45-"+b.dataset.c; }
+  else if(a==="fixSave"){ await fixSubmit([Number(b.dataset.i)]); }
+  else if(a==="fixAll"){ await fixSubmit((S.ui.bulkFail||[]).map((f,i)=>i)); }
+  else if(a==="fixDrop"){ S.ui.bulkFail=[]; render(); }
+  else if(a==="fixSug"){ const f=(S.ui.bulkFail||[])[Number(b.dataset.i)]; if(f){ f.name=b.dataset.name; render(); } }
+  else if(a==="vsDay"){ const i=Number(b.dataset.i); S.ui.vsDay = S.ui.vsDay===i ? -1 : i; render(); }
+  else if(a==="bookDay"){ S.ui.bookDay=Number(b.dataset.i); render(); }
+  else if(a==="impStart"){ const r=await api("impersonate.start",{member:b.dataset.m}); if(r){ S.space="public"; S.ui.tab="accueil"; history.replaceState(null,"","#accueil"); render(); window.scrollTo(0,0); } }
+  else if(a==="impStop"){ const r=await api("impersonate.stop",{}); if(r){ location.hash="r45-membres"; } }
+  else if(a==="menu"){ S.ui.menu=!S.ui.menu; renderChrome(); }
+  else if(a==="menuClose"){ S.ui.menu=false; }
+  else if(a==="pwaInstall"){ const ev=PWA.evt; PWA.evt=null; renderChrome(); if(ev){ ev.prompt(); try{ const c=await ev.userChoice; if(c&&c.outcome==="accepted") toast(t("pwa_installed")); }catch(_){} } }
+  else if(a==="pwaReload"){ location.reload(); }
+  else if(a==="pwaIosHide"){ try{ localStorage.setItem("lw_ios_hint","0"); }catch(_){} render(); }
+  else if(a==="logout"){ try{ await http("logout",{}); }catch(_){}
+    // on oublie tout ce qui concerne l'alliance (l'écran de connexion ne montre que le logo)
+    Object.assign(S,{me:null,ready:false,auth:{mode:"login"},members:{},weeks:{},ds:{},groups:{},notes:{},accounts:{users:[],invites:{}},space:"public"});
+    S.settings={...DEFAULT_SETTINGS,color:S.settings.color}; S.ui.tab="accueil";
+    history.replaceState(null,"",location.pathname); render(); }
+  else if(a==="toLogin"){ history.replaceState(null,"",location.pathname); S.auth={mode:"login"}; render(); }
+  else if(a==="copyInv"){ copyText(document.getElementById("invLink").value); }
+  else if(a==="closeInv"){ S.ui.invite=null; render(); }
+  else if(a==="selfPref"||a==="selfRole"){
+    if(a==="selfPref") S.ui.selfPref=b.dataset.p; else S.ui.selfRole=b.dataset.r;
+    b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+    const ev=S.ds[S.ui.dsId]||{}, mine=effSignups(ev)[meId()]||{};
+    const pref=S.ui.selfPref||mine.pref||"", role=S.ui.selfRole||mine.role||"";
+    const rs=document.querySelector(".roleset"); if(rs) rs.hidden = pref==="X";
+    const sb=document.getElementById("selfSaveBtn"); if(sb) sb.disabled=!selfReady(pref,role)||!!S.imp;
+  }
+  else if(a==="selfSave"){
+    const mine=effSignups(S.ds[S.ui.dsId]||{})[meId()]||{};
+    const pref=S.ui.selfPref||mine.pref, role=S.ui.selfRole||mine.role||"";
+    if(!pref){ toast(t("pick_pref")); return; }
+    if(!selfReady(pref,role)){ toast(t("pick_role")); return; }
+    const r=await api("ds.self",{event:S.ui.dsId,pref,role:pref==="X"?"":role,note:document.getElementById("myNote").value.slice(0,200)});
+    if(r){ S.ui.selfPref=null; S.ui.selfRole=null; render(); toast(t("signup_saved")); }
+  }
+  else if(!S.isAdmin) return;
+  else if(a==="genTrain") genTrain(false);
+  else if(a==="genNext") genTrain(true);
+  else if(a==="trainPub"){
+    const on=b.dataset.on==="1";
+    if(!on && !(await confirmBox(t("pub_undo_confirm")))) return;
+    const r=await api("train.publish",{week:b.dataset.w,on});
+    if(r) toast(on?t("pub_done"):t("pub_undone"));
+  }
+  else if(a==="annAdd"){
+    const txt=document.getElementById("annText").value.trim(); if(!txt){ toast(t("ann_empty")); return; }
+    const day=document.getElementById("annDay").value, aud=S.ui.annAud||"all", targets=aud==="all"?[]:[...(S.ui.annSel||[])];
+    if(aud!=="all" && !targets.length){ toast(t("aud_pick")); return; }
+    const r=await api("ann.add",{...wkP(),text:txt.slice(0,400),day:day===""?null:Number(day),imp:document.getElementById("annImp").checked,aud,targets});
+    if(r){ S.ui.annText=""; S.ui.annSel=new Set(); S.ui.annImp=false; S.ui.annDay=""; render(); toast(t("ann_sent")); }
+  }
+  else if(a==="annAud"){ annKeep(); if(S.ui.annAud!==b.dataset.k){ S.ui.annAud=b.dataset.k; S.ui.annSel=new Set(); S.ui.annQ=""; } render(); }
+  else if(a==="grpAdd"){ const n=document.getElementById("grpNew").value.trim(); if(n){ const r=await api("group.create",{name:n}); if(r){ S.ui.grpOpen=r.id; render(); } } }
+  else if(a==="grpOpen"){ annKeep(); S.ui.grpOpen=S.ui.grpOpen===b.dataset.g?null:b.dataset.g; render(); }
+  else if(a==="grpDel"){ if(await confirmBox(t("grp_del_confirm",{name:b.dataset.name}))) await api("group.delete",{group:b.dataset.g}); }
+  else if(a==="notesOpen"){ S.ui.notesFor=S.ui.notesFor===b.dataset.m?null:b.dataset.m; render(); }
+  else if(a==="noteAdd"){
+    const el=document.getElementById("noteTxt_"+b.dataset.m), txt=el?el.value.trim():""; if(!txt) return;
+    if(await api("note.add",{member:b.dataset.m,text:txt})) toast(t("notes_saved"));
+  }
+  else if(a==="noteDel"){ if(await confirmBox(t("notes_del_confirm"))) await api("note.delete",{id:Number(b.dataset.id)}); }
+  else if(a==="colorReset"){ await api("settings.set",{key:"color",value:""}); }
+  else if(a==="logoDel"){ await api("identity.logo",{data:""}); }
+  else if(a==="annImp"){ await api("ann.toggle",{id:b.dataset.id}); }
+  else if(a==="annDel"){ if(await confirmBox(t("ann_del_confirm"))) await api("ann.delete",{id:b.dataset.id}); }
+  else if(a==="bulkVs"){
+    const day=document.getElementById("bulkDay").value; S.ui.bulkDay=day;
+    const r=await api("vs.import",{...wkP(),day,text:document.getElementById("bulkVs").value,...(day==="don"?{date:donDateFor(S.ui.week)}:{})});
+    if(r){
+      const fail=r.failed||[];
+      S.ui.bulkFail=fail; S.ui.bulkMsg=t("imp_done",{n:r.n}); S.ui.bulkFailDay=day; S.ui.bulkFailWeek=S.ui.week;
+      // les lignes à corriger passent dans le formulaire de correction ; le champ de collage est vidé
+      S.ui.bulkText="";
+      render(); toast(S.ui.bulkMsg+(fail.length?" "+t("imp_fail_title",{n:fail.length}):""));
+    }
+  }
+  else if(a==="addMem"){
+    const r=await api("member.bulkAdd",{text:document.getElementById("bulkMem").value});
+    if(r) toast(r.n?t("add_done",{n:r.n}):t("add_none"));
+  }
+  else if(a==="delMem"){
+    const id=b.dataset.m, name=mname(id), typed=(document.getElementById("delConfirm")||{}).value||"";
+    if(typed.trim()!==name){ toast(t("del_mismatch")); return; }
+    if(await api("member.delete",{id})){ S.ui.delMid=null; toast(t("del_done",{name})); render(); }
+  }
+  else if(a==="invite"){
+    const sel=document.getElementById("ir_"+b.dataset.m);
+    const r=await api("user.invite",{member:b.dataset.m,role:sel?sel.value:"member"});
+    if(r){ S.ui.invite={mid:b.dataset.m,token:r.token}; render(); const i=document.getElementById("invLink"); if(i){ i.focus(); i.select(); } }
+  }
+  else if(a==="userDel"){ if(await confirmBox(t("acc_del_confirm",{name:b.dataset.name}))) await api("user.delete",{user:Number(b.dataset.u)}); }
+  else if(a==="dsNew"){
+    const d=document.getElementById("dsNewDate").value; if(!d){ toast(t("ds_choose_date")); return; }
+    const r=await api("ds.create",{date:d}); if(r){ S.ui.dsId=r.id; render(); }
+  }
+  else if(a==="dsDel"){ if(await confirmBox(t("ds_del_confirm"))){ const id=S.ui.dsId; S.ui.dsId=null; await api("ds.delete",{event:id}); } }
+  else if(a==="pref"){
+    const mid=b.dataset.m, p=b.dataset.p; const cur=effSignups(S.ds[S.ui.dsId])[mid];
+    await api("ds.pref",{event:S.ui.dsId,member:mid,pref:cur&&cur.pref===p&&!cur.self?"":p});
+  }
+  else if(a==="rev"||a==="revAll"){
+    const st=a==="rev"?b.dataset.st:"ok";
+    const r=await api("ds.review",{event:S.ui.dsId,status:st,...(a==="rev"?{member:b.dataset.m}:{all:true})});
+    if(r) toast(st==="ok"?t("rv_ok",{n:r.n}):t("rv_no"));
+  }
+  else if(a==="put"){ await api("ds.put",{event:S.ui.dsId,member:b.dataset.m,team:b.dataset.t}); }
+  else if(a==="role"){ await api("ds.role",{event:S.ui.dsId,member:b.dataset.m}); }
+  else if(a==="autoDispatch") autoDispatch();
+  else if(a==="autoZones") autoZones();
+  else if(a==="saveLists"){
+    const buildings=document.getElementById("stBld").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{ const [n,c]=l.split(/\s*;\s*/); return {n:untb(n.trim()),c:Math.max(0,parseInt(c)||0)}; });
+    const phases=document.getElementById("stPh").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(untb);
+    if(await api("settings.lists",{buildings,phases})) toast(t("saved_settings"));
+  }
+});
+
+document.addEventListener("change",async e=>{
+  const el=e.target; const a=el.dataset&&el.dataset.act;
+  if(el.id==="langSel"||el.id==="langSelAuth"){ LANG=el.value; saveLocal(); render(); if(S.me&&!S.auth) api("me.lang",{lang:LANG},true); return; }
+  if(!a && el.id!=="logoFile") return;
+  if(a==="msgLangSel"){ S.ui.msgLang=el.value; saveLocal(); render(); return; }
+  if(a==="rQuick"){ S.ui.rQuick=el.value; render(); return; }
+  if(a==="dsSel"){ S.ui.dsId=el.value; render(); return; }
+  if(!S.isAdmin) return;
+  if(el.id==="logoFile"){ logoUpload(el.files&&el.files[0]); el.value=""; return; }
+  if(a==="annTgt"){ annKeep(); el.checked?S.ui.annSel.add(el.value):S.ui.annSel.delete(el.value); render(); return; }
+  if(a==="rampageAlly"){ const r=await api("rampage.alliance",{week:S.ui.week,value:el.value.trim()}); if(r) toast(t("rb_saved")); return; }
+  if(a==="rampage"){ const r=await api("rampage.set",{week:S.ui.week,boss:Number(el.dataset.b),attempt:Number(el.dataset.a),value:el.value.trim()}); if(r) toast(t("rb_saved")); return; }
+  if(a==="donDate"){ S.ui.donDate=S.ui.donDate||{}; S.ui.donDate[S.ui.week]=el.value; return; }
+  if(a==="delPick"){ S.ui.delMid=el.value||null; render(); const c=document.getElementById("delConfirm"); if(c) c.focus(); return; }
+  if(a==="grpMem"){ await api("group.member",{group:el.dataset.g,member:el.dataset.m,in:el.checked}); return; }
+  if(a==="grpName"){ const n=el.value.trim(); if(n) await api("group.rename",{group:el.dataset.g,name:n}); else render(); return; }
+  const ds={event:S.ui.dsId};
+  if(a==="weekMvp") await api("mvp.set",{...wkP(),member:el.value});
+  else if(a==="book"){
+    const c=el.dataset.c, i=Number(el.dataset.i), arr=((bookOf(S.ui.week)[TK[S.ui.bookDay]]||{})[c])||[];
+    if(el.value && arr.some((x,j)=>j!==i&&x===el.value)){ toast(t("book_dup")); render(); return; }
+    await api("book.set",{...wkP(),day:S.ui.bookDay,cat:c,pos:i+1,member:el.value});
+  }
+  else if(a==="train") await api("train.set",{...wkP(),day:Number(el.dataset.d.slice(1)),field:el.dataset.f,value:el.value});
+  else if(a==="vs") await api("vs.set",{...wkP(),member:el.dataset.m,day:Number(el.dataset.d.slice(1)),value:el.value.trim()===""?null:el.value});
+  else if(a==="don") await api("don.set",{...wkP(),member:el.dataset.m,value:el.value,date:donDateFor(S.ui.week)});
+  else if(a==="mem"){
+    const f=el.dataset.f; const v = f==="active"?el.checked : el.value.trim();
+    if(f==="name"&&!v){ render(); return; }
+    const r=await api("member.update",{id:el.dataset.m,field:f,value:v});
+    if(r && f==="rank" && v==="EX"){ toast(t("ex_toast")); setTimeout(()=>{ const n=document.getElementById("mo_"+el.dataset.m); if(n) n.focus(); },150); }
+  }
+  else if(a==="userRole") await api("user.role",{user:Number(el.dataset.u),role:el.value});
+  else if(a==="dsF") await api("ds.field",{...ds,field:el.dataset.f,value:el.value.trim()});
+  else if(a==="dsRes") await api("ds.field",{...ds,field:"result"+el.dataset.t,value:el.value.trim()});
+  else if(a==="suNote") await api("ds.note",{...ds,member:el.dataset.m,value:el.value});
+  else if(a==="zone") await api("ds.zone",{...ds,member:el.dataset.m,value:el.value});
+  else if(a==="plan") await api("ds.plan",{...ds,team:el.dataset.t,i:Number(el.dataset.i),value:el.value});
+  else if(a==="set") await api("settings.set",{key:el.dataset.f,value:el.type==="checkbox"?el.checked:el.value.trim()});
+});
+// garde la saisie d'une annonce entre deux affichages (changement de destinataires, rafraîchissement)
+function annKeep(){ const x=document.getElementById("annText"); if(x) S.ui.annText=x.value; const d=document.getElementById("annDay"); if(d) S.ui.annDay=d.value; const i=document.getElementById("annImp"); if(i) S.ui.annImp=i.checked; }
+document.addEventListener("input",e=>{ const id=e.target.id;
+  if(id==="memFilter"){ S.ui.memFilter=e.target.value; render(); } if(id==="rFilter"){ S.ui.rFilter=e.target.value; render(); }
+  if(id==="annText") S.ui.annText=e.target.value;
+  if(e.target.dataset && e.target.dataset.fix){ const f=(S.ui.bulkFail||[])[Number(e.target.dataset.i)]; if(f){ if(e.target.dataset.fix==="name") f.name=e.target.value; else f.valTxt=e.target.value; } }
+  if(id==="bulkVs") S.ui.bulkText=e.target.value;
+  if(id==="delConfirm"){ const bt=document.getElementById("delBtn"); if(bt) bt.disabled = e.target.value.trim()!==mname(bt.dataset.m); }
+  if(id==="annQ"){ annKeep(); S.ui.annQ=e.target.value; render(); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Enter" && e.target.dataset && e.target.dataset.fix){ e.preventDefault(); fixSubmit([Number(e.target.dataset.i)]); return; } if(e.key==="Enter" && e.target.classList && e.target.classList.contains("cell")){ e.preventDefault(); e.target.blur(); } });
+
+/* ---------- connexion ---------- */
+document.addEventListener("submit",async e=>{
+  const f=e.target; if(f.id!=="loginForm" && f.id!=="invForm") return;
+  e.preventDefault(); f.classList.add("busy");
+  try{
+    if(f.id==="loginForm"){
+      const login=document.getElementById("lgUser").value.trim();
+      S.auth={mode:"login",login};
+      await http("login",{login,password:document.getElementById("lgPass").value});
+    } else {
+      const p1=document.getElementById("invPass").value, p2=document.getElementById("invPass2").value;
+      const login=document.getElementById("invLogin").value.trim();
+      S.auth={...S.auth,login};
+      if(p1!==p2) throw new ApiErr("err_pass_match",400);
+      await http("accept-invite",{token:S.auth.token,login,password:p1,lang:LANG});
+      history.replaceState(null,"",location.pathname);
+    }
+    await enter();
+  }catch(err){ S.auth={...S.auth,err:errText(err)}; render(); }
+});
+// Après connexion : langue du profil, données, affichage
+async function enter(){
+  const me=(await http("me")).me;
+  if(me.lang && LANG_CODES.includes(me.lang)) LANG=me.lang;
+  await load(); S.auth=null; saveLocal(); fromHash();
+}
+
+/* ================= application installable (PWA) ================= */
+const PWA = {
+  evt:null, update:false,
+  standalone: () => (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone===true,
+  // Safari sur iPhone/iPad n'a pas de bouton d'installation : on explique la marche à suivre
+  iosHint(){ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent||"") || (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+    let off=false; try{ off=localStorage.getItem("lw_ios_hint")==="0"; }catch(_){}
+    return ios && !this.standalone() && !off; }
+};
+window.addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); PWA.evt=e; renderChrome(); });
+window.addEventListener("appinstalled",()=>{ PWA.evt=null; renderChrome(); });
+if("serviceWorker" in navigator && (location.protocol==="https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
+  const hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{
+    // une application installée peut rester ouverte des jours : on vérifie s'il existe une nouvelle version
+    // toutes les 30 min et à chaque retour sur l'application
+    const check=()=>reg.update().catch(()=>{});
+    setInterval(check,30*60*1000);
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden) check(); });
+  }).catch(()=>{});
+  // nouvelle version installée : rechargement automatique si l'application est en arrière-plan,
+  // sinon bandeau « Recharger » (pour ne jamais perdre une saisie en cours)
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(!hadController) return;
+    if(document.hidden) location.reload(); else { PWA.update=true; render(); }
+  });
+  document.addEventListener("visibilitychange",()=>{ if(document.hidden && PWA.update) location.reload(); });
+}
+
+/* ================= démarrage ================= */
+document.getElementById("langBox").innerHTML = `<label class="langbtn"><span id="langCode">${LANG.toUpperCase()}</span>${langSelect("langSel",LANG)}</label>`;
+(async()=>{
+  render();
+  const m=location.hash.match(/^#invite=([a-f0-9]{64})$/);
+  if(m){
+    S.auth={mode:"invite",token:m[1],loading:true}; render();
+    try{ S.auth.info=await http("invite&token="+m[1]); }catch(e){ if(e.key==="err_not_installed"){ S.err=e.key; } else S.auth.bad=true; }
+    S.auth.loading=false; render(); return;
+  }
+  // identité de l'alliance, visible dès la page de connexion
+  try{ const b=await http("brand"); S.settings.color=b.color||""; S.logoV=b.logo||0; render(); }catch(e){}
+  try{ await http("me"); await enter(); }
+  catch(e){
+    if(e.status===401){ S.auth={mode:"login"}; render(); }
+    else { S.err=e.key==="err_not_installed"?"err_not_installed":"err_unavail"; render(); }
+  }
+})();
+// Rafraîchissement discret toutes les 60 s (si l'onglet est visible et qu'aucune saisie n'est en cours)
+setInterval(async()=>{
+  if(document.hidden || !S.ready || S.auth) return;
+  const a=document.activeElement; if(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+  try{ await load(); render(); }catch(e){ if(e.status===401){ S.auth={mode:"login"}; render(); } }
+},60000);

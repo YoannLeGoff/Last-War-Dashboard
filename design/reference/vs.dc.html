@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>MRC3 — VS mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F2A33A}a:hover{color:#FFC06B}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #12161B; color: #E8ECF1; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+
+  <header style="height: 60px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid #2A323D">
+    <div style="font-family: 'Saira Condensed', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: 1px; text-transform: uppercase">VS · Semaine</div>
+    <button type="button" aria-label="Changer de langue" style="height: 44px; min-width: 56px; padding: 0 12px; border: 1px solid #2A323D; border-radius: 10px; background: #1B2129; color: #E8ECF1; font: 700 14px Inter, sans-serif">FR</button>
+  </header>
+
+  <main style="flex: 1; min-height: 0; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+
+    <div role="group" aria-label="Jour" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{days}}" as="d" hint-placeholder-count="5">
+        <button type="button" onClick="{{d.pick}}" aria-pressed="{{d.pressed}}" style="height: 44px; border-radius: 10px; font: 700 14px Inter, sans-serif; {{d.style}}">{{d.label}}</button>
+      </sc-for>
+    </div>
+
+    <section style="background: #1B2129; border: 1px solid #2A323D; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <div style="font-size: 13px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #9AA4B2">{{dayName}}</div>
+        <span style="display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; {{chipStyle}}">{{chipText}}</span>
+      </div>
+      <div style="display: flex; align-items: baseline; gap: 8px">
+        <div style="font-family: 'Saira Condensed', sans-serif; font-weight: 700; font-size: 44px; line-height: 1; color: #F2A33A">{{pct}} %</div>
+        <div style="font-size: 15px; color: #9AA4B2">de 7,2 M</div>
+      </div>
+      <div style="height: 10px; border-radius: 999px; background: #2A323D"><div style="height: 10px; border-radius: 999px; background: #F2A33A; width: {{barW}}"></div></div>
+      <div style="font-size: 12px; color: #9AA4B2">Au-delà de 100 %, le surplus ne compte pas pour le lendemain.</div>
+    </section>
+
+    <section style="background: #1B2129; border: 1px solid #2A323D; border-radius: 14px; padding: 6px 16px; display: flex; flex-direction: column">
+      <div style="display: flex; justify-content: space-between; align-items: center; height: 40px">
+        <div style="font-size: 13px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #9AA4B2">Classement alliance</div>
+        <div style="font-size: 12px; color: #9AA4B2">Score combiné</div>
+      </div>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+        <div style="display: flex; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid #2A323D">
+          <div style="width: 28px; font-family: 'Saira Condensed', sans-serif; font-weight: 700; font-size: 20px; color: #9AA4B2">{{r.rank}}</div>
+          <div style="flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</div>
+          <div style="font-family: 'Saira Condensed', sans-serif; font-weight: 700; font-size: 20px">{{r.score}}</div>
+          <span style="width: 28px; height: 28px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; {{r.dotStyle}}" role="img" aria-label="{{r.statusLabel}}">
+            <sc-if value="{{r.ok}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if>
+            <sc-if value="{{r.ko}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 6v8M12 18v.5"></path></svg></sc-if>
+          </span>
+        </div>
+      </sc-for>
+    </section>
+    <div style="font-size: 12px; color: #9AA4B2; text-align: center">Données d'exemple · seuil : 90 % VS + 90 % dons, compensables</div>
+  </main>
+
+  <nav aria-label="Navigation principale" style="height: 76px; flex-shrink: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #2A323D; background: #1B2129">
+    <a href="Accueil.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #9AA4B2; text-decoration: none; font-size: 12px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Accueil</a>
+    <a href="VS.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #F2A33A; text-decoration: none; font-size: 12px; font-weight: 700">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg>VS</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #9AA4B2; text-decoration: none; font-size: 12px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"></rect><path d="M5 11h14M8 21l2-4M16 21l-2-4"></path></svg>Train</a>
+    <a href="DesertStorm.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #9AA4B2; text-decoration: none; font-size: 12px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"></path></svg>Desert Storm</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { day: 1 };
+  }
+  renderVals() {
+    const labels = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven'];
+    const names = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+    const values = [100, 75, 0, 0, 0];
+    const day = this.state.day;
+    const days = labels.map((label, i) => ({
+      label,
+      pressed: i === day ? 'true' : 'false',
+      style: i === day ? 'border:0;background:#F2A33A;color:#12161B' : 'border:1px solid #2A323D;background:#1B2129;color:#E8ECF1',
+      pick: () => this.setState({ day: i })
+    }));
+    const pct = values[day];
+    let chipText = 'À venir', chipStyle = 'background:#2A323D;color:#9AA4B2';
+    if (day === 1) { chipText = 'En cours'; chipStyle = 'background:rgba(90,169,255,0.14);color:#5AA9FF'; }
+    if (day === 0) { chipText = 'Objectif atteint'; chipStyle = 'background:rgba(61,214,140,0.14);color:#3DD68C'; }
+    const ok = 'background:rgba(61,214,140,0.14);color:#3DD68C';
+    const ko = 'background:rgba(255,122,107,0.14);color:#FF7A6B';
+    const raw = [['Joueur 1', 100, true], ['Joueur 2', 98, true], ['Demat breizh', 92, true], ['Joueur 4', 91, true], ['Joueur 5', 84, false], ['Joueur 6', 61, false]];
+    const rows = raw.map((r, i) => ({
+      rank: i + 1, name: r[0], score: r[1] + ' %', ok: r[2], ko: !r[2],
+      dotStyle: r[2] ? ok : ko,
+      statusLabel: r[2] ? 'Au-dessus du seuil' : 'Sous le seuil'
+    }));
+    return { days, dayName: names[day], pct, barW: pct + '%', chipText, chipStyle, rows };
+  }
+}
+</script>
+</body>
+</html>

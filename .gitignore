@@ -4,3 +4,23 @@ node_modules/
 .env.*
 .vscode/
 .claude/settings.local.json
+
+# Données de l'alliance (ne jamais publier)
+-MRC3/
+seed/*.json
+seed/*.csv
+data/*
+!data/.htaccess
+!data/.gitignore
+*.sqlite
+*.sqlite3
+*.db
+backups/
+
+# Secrets
+config.php
+public/config.php
+
+# Outils
+vendor/
+.phpunit.result.cache

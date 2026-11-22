@@ -1,0 +1,116 @@
+/*
+ * MRC3 — Les Mercenaires · charte graphique (design tokens)
+ * Source : canvas « MRC3 Les Mercenaires — Logo & univers graphique »
+ * Voir design/DESIGN.md pour les règles d'usage.
+ *
+ * Polices (à charger dans le <head>) :
+ * <link rel="preconnect" href="https://fonts.googleapis.com">
+ * <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+ */
+
+:root {
+  /* Couleurs — thème sombre par défaut */
+  --mrc-bg:            #12161B; /* arrière-plan */
+  --mrc-surface:       #1B2129; /* cartes, barres d'en-tête et de navigation */
+  --mrc-border:        #2A323D; /* séparateurs, pistes de progression */
+  --mrc-border-strong: #3A4452; /* bordure bouton secondaire, radio inactive */
+  --mrc-text:          #E8ECF1; /* texte principal */
+  --mrc-text-2:        #9AA4B2; /* libellés, texte secondaire (contraste ≥ 4.5:1 sur bg et surface) */
+
+  --mrc-accent:        #F2A33A; /* ambre : action principale, marque, valeur clé */
+  --mrc-accent-hover:  #FFC06B;
+  --mrc-on-accent:     #12161B; /* texte sur fond ambre */
+  --mrc-accent-dark:   #8A4E05; /* ambre pour texte sur fond clair */
+
+  --mrc-ok:            #3DD68C; /* objectif atteint, validé, éligible */
+  --mrc-ok-bg:         rgba(61, 214, 140, 0.14);
+  --mrc-info:          #5AA9FF; /* en cours, en attente (validation R4) */
+  --mrc-info-bg:       rgba(90, 169, 255, 0.14);
+  --mrc-alert:         #FF7A6B; /* sous l'objectif, refusé */
+  --mrc-alert-bg:      rgba(255, 122, 107, 0.14);
+  --mrc-neutral-bg:    #2A323D; /* puce neutre (EX, à venir) */
+
+  --mrc-light-bg:      #F4F1EA; /* rares usages sur fond clair (impression, partage) */
+
+  /* Typographie */
+  --mrc-font-display: 'Saira Condensed', 'Arial Narrow', sans-serif; /* titres, chiffres clés, MAJUSCULES */
+  --mrc-font-body:    Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mrc-font-arabic:  'Noto Kufi Arabic', Inter, sans-serif;
+
+  --mrc-fs-hero:   44px; /* chiffre clé (score du jour) — display 700 */
+  --mrc-fs-h1:     28px; /* titre d'écran — display 700, uppercase */
+  --mrc-fs-h2:     20px; /* titre de carte */
+  --mrc-fs-body:   16px;
+  --mrc-fs-label:  13px; /* libellés de section : 600, uppercase, letter-spacing 1px */
+  --mrc-fs-mini:   12px; /* minimum absolu */
+
+  /* Espacements, rayons, tailles */
+  --mrc-space-1: 4px;
+  --mrc-space-2: 8px;
+  --mrc-space-3: 12px;
+  --mrc-space-4: 16px;
+  --mrc-space-5: 24px;
+  --mrc-space-6: 32px;
+
+  --mrc-radius-sm:   8px;  /* puces langue */
+  --mrc-radius-md:   10px; /* boutons */
+  --mrc-radius-lg:   14px; /* cartes */
+  --mrc-radius-pill: 999px;
+
+  --mrc-touch:       44px; /* cible tactile minimale */
+  --mrc-btn-h:       48px;
+  --mrc-btn-h-main:  52px; /* bouton principal pleine largeur */
+  --mrc-header-h:    60px;
+  --mrc-tabbar-h:    76px;
+}
+
+/* Arabe : mise en page miroir */
+[dir="rtl"] { font-family: var(--mrc-font-arabic); }
+
+/* ——— Composants de base (référence) ——— */
+
+.mrc-card {
+  background: var(--mrc-surface);
+  border: 1px solid var(--mrc-border);
+  border-radius: var(--mrc-radius-lg);
+  padding: var(--mrc-space-4);
+}
+
+.mrc-section-label {
+  font: 600 var(--mrc-fs-label)/1.3 var(--mrc-font-body);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--mrc-text-2);
+}
+
+.mrc-btn {
+  min-height: var(--mrc-btn-h);
+  padding: 0 var(--mrc-space-5);
+  border-radius: var(--mrc-radius-md);
+  font: 700 var(--mrc-fs-body) var(--mrc-font-body);
+  cursor: pointer;
+}
+.mrc-btn--primary   { background: var(--mrc-accent); color: var(--mrc-on-accent); border: 0; }
+.mrc-btn--primary:hover { background: var(--mrc-accent-hover); }
+.mrc-btn--secondary { background: transparent; color: var(--mrc-text); border: 1px solid var(--mrc-border-strong); }
+.mrc-btn:disabled   { background: var(--mrc-border); color: var(--mrc-text-2); border: 0; cursor: not-allowed; }
+
+.mrc-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 12px;
+  border-radius: var(--mrc-radius-pill);
+  font: 600 var(--mrc-fs-label) var(--mrc-font-body);
+}
+.mrc-chip--ok      { background: var(--mrc-ok-bg);    color: var(--mrc-ok); }
+.mrc-chip--info    { background: var(--mrc-info-bg);  color: var(--mrc-info); }
+.mrc-chip--alert   { background: var(--mrc-alert-bg); color: var(--mrc-alert); }
+.mrc-chip--neutral { background: var(--mrc-neutral-bg); color: var(--mrc-text-2); }
+
+.mrc-progress       { height: 10px; border-radius: var(--mrc-radius-pill); background: var(--mrc-border); overflow: hidden; }
+.mrc-progress > span{ display: block; height: 100%; border-radius: inherit; background: var(--mrc-accent); }
+
+.mrc-figure {
+  font: 700 var(--mrc-fs-hero)/1 var(--mrc-font-display);
+  color: var(--mrc-accent);
+  font-variant-numeric: tabular-nums;
+}

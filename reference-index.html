@@ -1,0 +1,1756 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QG Alliance — Last War</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#12140f; --panel:#1b1e17; --panel2:#23271e; --line:#343a2c; --text:#e9e6d8; --muted:#9a9a86;
+  --sand:#d9a441; --sand2:#f0c46a; --olive:#7f9a4a; --red:#d9584a; --blue:#5b9bd5; --ok:#7fbf6a;
+  --A:#d9a441; --B:#5b9bd5;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,sans-serif}
+h1,h2,h3,.tab,.btn,.chip,.num-head{font-family:Rajdhani,Inter,sans-serif;letter-spacing:.02em}
+header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#171a12 0,#12140f 100%);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:12px;padding:12px 16px 6px;max-width:1200px;margin:0 auto}
+.logo{width:34px;height:34px;flex:none}
+.title h1{margin:0;font-size:20px;font-weight:700;text-transform:uppercase}
+.title .sub{color:var(--muted);font-size:12px}
+.role{margin-left:auto;font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);white-space:nowrap}
+.role.admin{color:var(--sand2);border-color:var(--sand)}
+nav{display:flex;gap:4px;padding:0 12px;max-width:1200px;margin:0 auto;overflow-x:auto}
+.tab{background:none;border:0;color:var(--muted);font-size:15px;font-weight:600;padding:10px 12px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;text-transform:uppercase}
+.tab.on{color:var(--sand2);border-bottom-color:var(--sand)}
+main{max-width:1200px;margin:0 auto;padding:16px}
+.banner{background:#3a2a17;border:1px solid #6b4a1e;color:#f3d9a8;padding:8px 12px;border-radius:8px;margin-bottom:12px;font-size:13px}
+.banner.info{background:#1d2a33;border-color:#2f4b5e;color:#cfe3f2}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:18px;text-transform:uppercase;color:var(--sand2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h3{margin:12px 0 6px;font-size:15px;text-transform:uppercase}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.muted{color:var(--muted)} .small{font-size:12px}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--sand)}
+.btn.pri{background:var(--sand);color:#1a1405;border-color:var(--sand)}
+.btn.pri:hover{background:var(--sand2)}
+.btn.sm{padding:3px 8px;font-size:13px}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.45;cursor:default}
+input,select,textarea{background:#14170f;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--sand)}
+input[disabled],select[disabled],textarea[disabled]{opacity:.85;border-color:transparent;background:transparent}
+textarea{width:100%;min-height:70px;resize:vertical}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{background:var(--panel2);font-family:Rajdhani,sans-serif;text-transform:uppercase;font-size:13px;color:var(--muted);position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:hover td{background:#1f2319}
+td input.cell{width:84px;text-align:right;padding:4px 6px}
+td input.cell.low{border-color:#7a3a32;background:#2a1715}
+td input.cell.good{border-color:#3e5a2e}
+.rank{display:inline-block;min-width:26px;text-align:center;font-weight:700;font-family:Rajdhani}
+.r1{color:#ffd76a}.r2{color:#d6dbe0}.r3{color:#d39a62}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.chip.EX{color:#c9b7b3;border-color:#6b4a45;background:#2a1f1c}
+.exrow td:first-child input{text-decoration:line-through}
+.chip.R5{color:#ffd76a;border-color:#8a6d22}.chip.R4{color:var(--sand2);border-color:#6b5423}
+.chip.A{color:var(--A);border-color:var(--A)}.chip.B{color:var(--B);border-color:var(--B)}
+.chip.ok{color:var(--ok);border-color:#3e5a2e}.chip.bad{color:var(--red);border-color:#6b2e27}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.day{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px}
+.day.today{border-color:var(--sand)}
+.day .dname{font-family:Rajdhani;font-weight:700;text-transform:uppercase;font-size:16px}
+.day label{display:block;font-size:12px;color:var(--muted);margin-top:6px}
+.day select,.day input{width:100%}
+.team{border-top:3px solid var(--A)} .team.B{border-top-color:var(--B)}
+.team h2 .cnt{font-size:14px;color:var(--muted)}
+.mrow{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
+.mrow .nm{font-weight:600;min-width:110px;flex:1}
+.mrow select{padding:3px 6px;font-size:13px}
+.over{color:var(--red)!important}
+.bld{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.bld > div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px}
+.bld .bn{font-family:Rajdhani;font-weight:700;text-transform:uppercase;font-size:14px}
+.bld .need{float:right;font-size:12px}
+.pill-set{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.pill-set button{background:transparent;color:var(--muted);border:0;padding:4px 9px;font:600 13px Rajdhani,sans-serif;cursor:pointer;border-right:1px solid var(--line)}
+.pill-set button:last-child{border-right:0}
+.pill-set button.on{background:var(--sand);color:#1a1405}
+.pill-set button.on.pB{background:var(--B);color:#08131d}
+.pill-set button.on.pX{background:#5a3530;color:#f4d3ce}
+.pill-set button:disabled{cursor:default}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi .v{font:700 24px Rajdhani,sans-serif;color:var(--sand2)}
+.kpi .l{font-size:12px;color:var(--muted);text-transform:uppercase}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal{background:var(--panel);border:1px solid var(--sand);border-radius:10px;padding:16px;max-width:440px;width:100%}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#2a2f22;border:1px solid var(--sand);padding:8px 14px;border-radius:8px;z-index:60;font-size:13px}
+.empty{padding:20px;text-align:center;color:var(--muted)}
+details summary{cursor:pointer;color:var(--muted);margin:6px 0}
+.wk{font-family:Rajdhani;font-weight:700;font-size:16px;min-width:190px;text-align:center}
+
+/* RTL / arabe */
+th,td{text-align:start}
+td.n,th.n{text-align:end}
+.bld .need{float:inline-end}
+[dir=rtl] body,[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3,[dir=rtl] .tab,[dir=rtl] .btn,[dir=rtl] .chip,[dir=rtl] .wk,[dir=rtl] .dname,[dir=rtl] .bn,[dir=rtl] .kpi .v{font-family:"Noto Sans Arabic",Inter,system-ui,sans-serif}
+[dir=rtl] .pill-set button{border-right:0;border-left:1px solid var(--line)} [dir=rtl] .pill-set button:last-child{border-left:0}
+.steps{display:flex;flex-direction:column;gap:6px}
+.step{display:grid;grid-template-columns:28px minmax(160px,1fr) 2fr auto;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+@media (max-width:820px){.step{grid-template-columns:28px 1fr}.stepst,.stepbtn{grid-column:2}}
+.stepn{width:24px;height:24px;border-radius:50%;background:var(--sand);color:#1a1405;font:700 14px Rajdhani,sans-serif;display:flex;align-items:center;justify-content:center}
+.steplab{font-weight:600}.stepst .chip{margin:1px}.stepbtn{display:flex;gap:6px}
+.ann{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.ann.imp{border-color:var(--red);background:#2a1a16}
+.anntext{margin-top:6px;white-space:pre-wrap}
+th.sortable{cursor:pointer;user-select:none;white-space:nowrap}th.sortable:hover{color:var(--sand2)}th.sorted{color:var(--sand2)}
+.weekbar{display:flex;align-items:center;gap:10px;justify-content:center;max-width:1200px;margin:2px auto 4px;padding:8px 16px}
+.wbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--sand);background:var(--panel2);color:var(--sand2);font-size:18px;cursor:pointer}
+.wbtn:hover{background:var(--sand);color:#1a1405}
+.wmid{text-align:center;min-width:260px}
+.wlbl{font:700 22px Rajdhani,sans-serif;text-transform:uppercase;color:var(--text);letter-spacing:.03em}
+.wsub{font-size:12px;color:var(--muted)}
+.wst{font-weight:700;text-transform:uppercase}.wst.cur{color:var(--ok)}.wst.past{color:var(--muted)}.wst.next{color:var(--B)}
+.fcteaser{border-color:var(--B);background:linear-gradient(90deg,#1b2530,var(--panel))}
+.drivers{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+@media (max-width:900px){.drivers{grid-template-columns:repeat(2,1fr)}}
+.drv{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px}
+.drv.today{border-color:var(--sand)}
+.drvd{font:700 14px Rajdhani,sans-serif;text-transform:uppercase;margin-bottom:4px}
+.drvc{font-weight:600}.drvv{font-size:13px;color:#cfd6c0}
+.under{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.ubox{border:1px solid #6b2e27;background:#2a1715;border-radius:8px;padding:8px 12px}
+.uname{font:700 20px Rajdhani,Inter,sans-serif;color:#ffb3a8;line-height:1.2;word-break:break-word}
+.uwhy{font-size:13px;color:var(--red);font-weight:600}
+.mebtn{background:var(--panel2);border:1px solid var(--sand);color:var(--sand2);border-radius:999px;padding:3px 10px;font:600 13px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.wholist{max-height:320px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.whoitem{text-align:start;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:7px 9px;cursor:pointer;font:600 14px Inter,sans-serif}
+.whoitem:hover,.whoitem.on{border-color:var(--sand);color:var(--sand2)}
+.mine{border-color:var(--sand);background:linear-gradient(90deg,#2a2412,var(--panel))}
+.kpi .v.over{color:var(--red)}
+.isme{outline:2px solid var(--sand);outline-offset:1px}
+tr.merow td{background:#2f2a14!important}
+.navsp{flex:1}
+.cfgtab{color:#c9b98f;border:1px solid var(--line)!important;border-bottom:2px solid transparent!important;border-radius:7px 7px 0 0;margin-top:4px}
+.cfgtab.on{border-bottom-color:var(--sand)!important;background:var(--panel)}
+.cfghead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.cfgtitle{font:700 18px Rajdhani,sans-serif;text-transform:uppercase;color:var(--sand2)}
+.subnav{display:flex;flex-wrap:wrap;gap:4px}
+.subnav button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 12px;font:600 14px Rajdhani,sans-serif;cursor:pointer}
+.subnav button.on{background:var(--sand);color:#1a1405;border-color:var(--sand)}
+.bookgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.bookgrid .day select{width:100%}
+.langbox{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}
+.langbox select{padding:3px 6px;font-size:13px}
+.sumtitle{color:var(--sand2);font-family:Rajdhani,sans-serif;font-size:17px;text-transform:uppercase}
+.top .role{margin-left:0}
+.top .right{margin-inline-start:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 35 9v11c0 9-6.5 15-15 17C11.5 35 5 29 5 20V9z" fill="#2a2f22" stroke="#d9a441" stroke-width="2"/><path d="m20 11 2.6 5.6 6 .7-4.5 4.1 1.2 6L20 24.4 14.7 27.4l1.2-6-4.5-4.1 6-.7z" fill="#d9a441"/></svg>
+    <div class="title"><h1 id="allianceName"></h1><div class="sub" id="subtitle"></div></div>
+    <div class="right"><span id="meChip"></span><span class="langbox" id="langBox"></span><span id="roleBadge" class="role"></span></div>
+  </div>
+  <div class="weekbar" id="weekbar"></div>
+  <nav id="tabs"></nav>
+</header>
+<main id="app"><div class="empty">…</div></main>
+<script>
+/* ================= traductions ================= */
+const LANGS = [["fr","Français","fr-FR"],["en","English","en-GB"],["ar","العربية","ar-u-nu-latn"],["id","Bahasa Indonesia","id-ID"],["de","Deutsch","de-DE"]];
+const I18N = {
+fr:{
+title_default:"QG Alliance", subtitle:"Trains · VIP · Résultats VS · Desert Storm",
+tab_trains:"🚂 Trains & VIP", tab_results:"📊 Résultats VS", tab_ds:"⚔️ Desert Storm", tab_members:"👥 Membres", tab_settings:"⚙️ Réglages",
+role_admin:"R4 / R5 — édition", role_member:"Membre", role_ro:"Lecture seule", lang_label:"Langue",
+loading:"Chargement…", loading_data:"Chargement des données de l'alliance…",
+stale:"Les données ne sont pas encore joignables — l'affichage peut être incomplet ou pas à jour.",
+err_signin:"Connectez-vous à claude.ai pour accéder aux données de l'alliance.", err_unavail:"Les données de l'alliance sont momentanément indisponibles.",
+w_denied:"Écriture refusée : il faut l'accès Éditeur (R4/R5).", w_quota:"Base pleine : supprimez d'anciens événements.", w_err:"Erreur d'enregistrement, réessayez.",
+cancel:"Annuler", confirm:"Confirmer", copy:"Copier", copied:"Copié dans le presse-papiers ✔", copy_blocked:"Copie bloquée : sélectionnez le texte et copiez-le.",
+deleted:"(supprimé)", banned_opt:" (objectif non atteint)", week_label:"Semaine du {a} au {b}", this_week:"Cette semaine",
+no_members_admin:"Aucun membre enregistré. Commencez par l'onglet <b>Membres</b> (ajout en masse possible).",
+no_members_ro:"Aucun membre enregistré. Les R4/R5 doivent d'abord saisir la liste des membres.",
+tr_title:"🚂 Planning des trains", tr_gen:"⚡ Générer depuis le classement VS S-1", tr_ranked:"{n} membres classés sur la semaine précédente",
+tr_noresults:"Pas de résultats VS saisis pour la semaine précédente", tr_rule_cond:"Conducteurs = top 7", tr_rule_norepeat:" (sans répéter les conducteurs de S-1)",
+tr_rule_vip_next:"VIP = rangs suivants", tr_rule_vip_rot:"VIP = rotation des moins servis", today:"Aujourd'hui",
+conductor:"Conducteur", vip_seat:"Siège VIP", note:"Note", note_ph:"ex : départ 20h", not_reached:"objectif non atteint",
+ex_title:"⛔ Exclus de conducteur / VIP cette semaine", ex_rule:"Règle : au moins {pct} % des objectifs en semaine S-1, soit {crit}.",
+ex_crit_vs:"{need} de points VS (sur {target})", ex_crit_don:"{need} de dons (sur {target})", and:"et", ex_none_def:"aucun objectif défini",
+ex_no_don_target:" Objectif de dons non défini : à fixer dans Réglages.", ex_inactive:"Pas encore de résultats saisis pour la semaine précédente : la règle s'appliquera dès leur saisie.",
+ex_no_don_data:"Aucun don saisi en S-1 : seul le critère VS est appliqué.", ex_all_ok:"Tout le monde a atteint ses objectifs la semaine précédente 👏",
+why_vs:"VS {p} %", why_don:"dons {p} %", msg_title:"✉️ Message pour l'alliance", msg_lang:"Langue du message",
+fair_title:"Équité : nombre de fois conducteur / VIP sur les 8 dernières semaines", member:"Membre",
+tm_head:"🚂 TRAINS DE L'ALLIANCE — {week}", tm_line:"{day} — Conducteur : {c} · VIP : {v}", tbd:"à définir",
+tm_basis:"Attribution basée sur le classement VS de la semaine dernière.",
+tm_rule:"Rappel : il faut atteindre au moins {pct} % de l'objectif VS hebdomadaire{don} pour être conducteur ou VIP la semaine suivante.",
+tm_rule_don:" et de l'objectif de dons", tm_thanks:"Merci à tous pour votre investissement ! 💪",
+gen_nores:"Aucun résultat VS pour la semaine précédente : saisissez-les dans « Résultats VS ».", gen_replace:"Remplacer le planning déjà saisi pour cette semaine ?",
+gen_ok:"Planning généré ✔", gen_ok_ex:" ({n} exclu(s) pour objectif non atteint)",
+k_total_vs:"Total VS alliance", k_don:"Dons de la semaine", k_filled:"Membres avec score", k_mvp:"MVP de la semaine", k_under:"Jours sous {min}",
+res_title:"📊 Points VS (Alliance Duel)", res_help_admin:"Saisissez les points par jour : « 7.2M », « 7,2 » (= millions), « 850k » ou « 7200000 » sont acceptés. ",
+res_help:"Minimum journalier : <b>{min}</b> (cases rouges = sous le minimum). Dons : saisir le <b>total de la semaine</b> par joueur{don}.",
+res_don_obj:" (objectif {v})", res_don_none:" — objectif à définir dans Réglages", no_member:"Aucun membre.",
+th_total_vs:"Total VS", th_pct_vs:"% VS", th_don:"Dons sem.", th_pct_don:"% dons",
+imp_title:"📋 Import rapide (VS d'un jour ou dons)", imp_help:"Collez une ligne par joueur : <code>Pseudo 7.2M</code> (tabulation ou espace avant le score ; un rang en début de ligne est ignoré). Pratique pour recopier le classement du jeu.",
+imp_day:"Jour", imp_don_opt:"💰 Dons de la semaine (total)", import:"Importer", imp_done:"{n} score(s) importé(s).", imp_unknown:" Inconnus : {list} — ajoutez-les dans Membres puis réimportez.",
+k_active:"Membres actifs", k_r45:"R4 / R5", k_power:"Puissance cumulée", mem_title:"👥 Membres", mem_empty:"Aucun membre pour l'instant.",
+th_name:"Pseudo", th_rank:"Rang", th_power:"Puissance", th_active:"Actif", th_note:"Note", th_vs_prev:"VS S-1", delete:"Supprimer",
+mem_hint:"Décocher « Actif » retire un joueur des plannings sans perdre son historique.", add_title:"➕ Ajouter des membres",
+add_help:"Un joueur par ligne : <code>Pseudo</code>, ou <code>Pseudo ; R4 ; 120M</code> (rang et puissance facultatifs).", add:"Ajouter",
+add_done:"{n} membre(s) ajouté(s)", add_none:"Rien à ajouter (doublons ou vide).", del_confirm:"Supprimer {name} ? Préférez « Actif » décoché pour garder l'historique.",
+ds_new:"+ Nouvel événement", ds_create_hint:"Créez le prochain Desert Storm avec sa date.", ds_none:"Aucun Desert Storm programmé pour l'instant.",
+slot_team:"Créneau équipe {t}", opp_team:"Adversaire {t}", ds_delete:"Supprimer l'événement",
+my_title:"📝 Mon inscription", i_am:"Je suis", my_note_ph:"Remarque (dispo, heure…)", save:"Enregistrer", my_status:"Inscription : <b>{pref}</b> —",
+st_txt_pending:"en attente de validation par un R4", st_txt_ok:"validée par un R4 ✔", st_txt_no:"refusée par un R4", my_change:"Modifier ton choix renvoie l'inscription en validation.",
+chip_pending:"⏳ en attente", chip_ok:"✔ validé", chip_no:"✕ refusé", rv_title:"⏳ Inscriptions à valider", rv_all:"✔ Tout valider", rv_none:"Aucune demande en attente.",
+validate:"✔ Valider", refuse:"✕ Refuser", su_title:"📝 Inscriptions",
+su_counts:"A : {a} · B : {b} · A ou B : {ab} · Absents : {x} · En attente : {p} · Sans réponse : {n}",
+su_help:"Seules les inscriptions <b>validées</b> comptent pour la composition. Un choix fait ici par un R4/R5 est validé d'office.",
+th_avail:"Disponibilité", th_remark:"Remarque", pref_AB:"A ou B", pref_X:"Absent",
+comp_title:"🧩 Composition des équipes", auto_dispatch:"⚡ Répartition auto", auto_zones:"📍 Placer sur les bâtiments",
+comp_help_admin:"La répartition auto respecte les préférences A/B, équilibre la puissance et remplit {m} titulaires + {s} remplaçants par équipe, par puissance décroissante.",
+comp_help_ro:"Composition décidée par les R4/R5.", pool_title:"En attente d'affectation ({n})", team:"Équipe {t}", tit_short:"tit.", sub_short:"rempl.",
+main_power:"Puissance titulaires :", mains:"Titulaires", subs:"Remplaçants", post_ph:"Poste…", to_main:"↑ Tit.", to_sub:"↓ Rempl.",
+role_tt:"Titulaire / remplaçant", swap_tt:"Changer d'équipe", remove_tt:"Retirer", strat_title:"🗺️ Stratégie", team_posts:"Équipe {t} — postes",
+nobody:"personne", no_post:"Sans poste", plan_ph:"Objectifs, cibles, consignes…", result:"Résultat", result_ph:"ex : Victoire 12 400 – 9 800",
+ann_title:"✉️ Annonce Desert Storm", dm_team:"ÉQUIPE {t}", dm_tbd:"Composition à venir", dm_subs:"Remplaçants",
+dm_end:"Soyez connectés 10 min avant le début, équipes prêtes. Bonne bataille ! 🔥",
+disp_none:"Aucune inscription validée disponible.", disp_confirm:"Refaire toute la composition ? Les affectations et postes actuels seront remplacés.",
+disp_done:"Composition : A {a} · B {b}", zones_none:"Aucun titulaire à placer.", zones_done:"Postes attribués selon l'ordre de priorité des bâtiments ✔",
+ds_choose_date:"Choisissez une date.", ds_del_confirm:"Supprimer cet événement Desert Storm et toute sa composition ?",
+rv_ok:"{n} inscription(s) validée(s) ✔", rv_no:"Inscription refusée", pick_name:"Choisissez votre pseudo.", pick_pref:"Choisissez A, B, A ou B, ou Absent.",
+signup_saved:"Inscription enregistrée ✔", saved_settings:"Réglages enregistrés ✔",
+set_ro:"Réglages modifiables uniquement par les R4/R5.", set_general:"🏳️ Général", set_name:"Nom de l'alliance", set_tag:"Tag",
+set_vs:"📊 Résultats VS", set_vsmin:"Minimum journalier attendu par joueur", set_vsmin_help:"Les scores du jour sous ce seuil apparaissent en rouge dans le tableau. Exemples : « 7.2M », « 7,2 ».",
+set_don:"Objectif de dons par joueur et par semaine", set_don_help:"Vide ou 0 = les dons sont affichés mais ne comptent pas dans la règle d'éligibilité.",
+set_trains:"🚂 Trains & VIP", set_vipmode:"Attribution du siège VIP", vip_next:"Rangs 8 à 14 du classement VS S-1", vip_rot:"Rotation : les moins souvent VIP",
+set_cond:"Conducteurs", set_avoid:"Ne pas reprendre les conducteurs de la semaine précédente", set_cond_help:"Les conducteurs sont le top 7 du classement VS de la semaine précédente.",
+set_elig:"Éligibilité : % minimum des objectifs (VS et dons) atteint en S-1",
+set_elig_help:"Seuils : VS <b>{vs}</b> (objectif {vt} = minimum journalier × 6){don}. Il faut atteindre les deux. 0 = règle désactivée.",
+set_elig_don:" · dons <b>{d}</b> (objectif {dt})", set_elig_nodon:" · dons : objectif non défini",
+set_ds:"⚔️ Desert Storm", set_main:"Titulaires par équipe", set_subs:"Remplaçants par équipe",
+set_bld:"Bâtiments / postes — un par ligne, <code>Nom ; joueurs</code>. L'ordre = priorité du placement auto (les plus puissants sur les premiers).",
+set_ph:"Phases du plan de bataille — une par ligne", set_save_lists:"Enregistrer bâtiments et phases",
+set_access:"🔐 Accès", set_access_txt:"Partagez cette page depuis le bouton <b>Partager</b> :<br>• <b>Éditeur</b> pour les R4/R5 (saisie de tout) ;<br>• <b>Contributeur</b> pour les membres qui doivent pouvoir s'inscrire eux-mêmes au Desert Storm ;<br>• <b>Lecteur</b> pour la simple consultation.",
+default_name:"Mon alliance"
+},
+en:{
+title_default:"Alliance HQ", subtitle:"Trains · VIP · VS results · Desert Storm",
+tab_trains:"🚂 Trains & VIP", tab_results:"📊 VS results", tab_ds:"⚔️ Desert Storm", tab_members:"👥 Members", tab_settings:"⚙️ Settings",
+role_admin:"R4 / R5 — editing", role_member:"Member", role_ro:"Read only", lang_label:"Language",
+loading:"Loading…", loading_data:"Loading alliance data…",
+stale:"The data can't be reached yet — what you see may be incomplete or out of date.",
+err_signin:"Sign in to claude.ai to access the alliance data.", err_unavail:"Alliance data is temporarily unavailable.",
+w_denied:"Save refused: Editor access (R4/R5) is required.", w_quota:"Storage full: delete old events.", w_err:"Save failed, please try again.",
+cancel:"Cancel", confirm:"Confirm", copy:"Copy", copied:"Copied to clipboard ✔", copy_blocked:"Copy blocked: select the text and copy it.",
+deleted:"(deleted)", banned_opt:" (target not met)", week_label:"Week {a} – {b}", this_week:"This week",
+no_members_admin:"No members yet. Start with the <b>Members</b> tab (bulk add available).",
+no_members_ro:"No members yet. R4/R5 must enter the member list first.",
+tr_title:"🚂 Train schedule", tr_gen:"⚡ Generate from last week's VS ranking", tr_ranked:"{n} members ranked last week",
+tr_noresults:"No VS results entered for last week", tr_rule_cond:"Conductors = top 7", tr_rule_norepeat:" (no repeat of last week's conductors)",
+tr_rule_vip_next:"VIP = next ranks", tr_rule_vip_rot:"VIP = rotation of least served", today:"Today",
+conductor:"Conductor", vip_seat:"VIP seat", note:"Note", note_ph:"e.g. departs 8 pm", not_reached:"target not met",
+ex_title:"⛔ Barred from conductor / VIP this week", ex_rule:"Rule: at least {pct} % of the targets last week, i.e. {crit}.",
+ex_crit_vs:"{need} VS points (of {target})", ex_crit_don:"{need} donations (of {target})", and:"and", ex_none_def:"no target set",
+ex_no_don_target:" No donation target set: set it in Settings.", ex_inactive:"No results entered for last week yet: the rule applies as soon as they are.",
+ex_no_don_data:"No donations entered last week: only the VS criterion applies.", ex_all_ok:"Everyone met their targets last week 👏",
+why_vs:"VS {p} %", why_don:"donations {p} %", msg_title:"✉️ Message for the alliance", msg_lang:"Message language",
+fair_title:"Fairness: times as conductor / VIP over the last 8 weeks", member:"Member",
+tm_head:"🚂 ALLIANCE TRAINS — {week}", tm_line:"{day} — Conductor: {c} · VIP: {v}", tbd:"TBD",
+tm_basis:"Assigned from last week's VS ranking.",
+tm_rule:"Reminder: you need at least {pct} % of the weekly VS target{don} to be conductor or VIP the following week.",
+tm_rule_don:" and of the donation target", tm_thanks:"Thanks everyone for your effort! 💪",
+gen_nores:"No VS results for last week: enter them in “VS results”.", gen_replace:"Replace the schedule already entered for this week?",
+gen_ok:"Schedule generated ✔", gen_ok_ex:" ({n} barred for missing targets)",
+k_total_vs:"Alliance VS total", k_don:"Donations this week", k_filled:"Members with a score", k_mvp:"MVP of the week", k_under:"Days under {min}",
+res_title:"📊 VS points (Alliance Duel)", res_help_admin:"Enter points per day: “7.2M”, “7.2” (= millions), “850k” or “7200000” are accepted. ",
+res_help:"Daily minimum: <b>{min}</b> (red cells = below minimum). Donations: enter each player's <b>weekly total</b>{don}.",
+res_don_obj:" (target {v})", res_don_none:" — set the target in Settings", no_member:"No members.",
+th_total_vs:"VS total", th_pct_vs:"% VS", th_don:"Donations", th_pct_don:"% don.",
+imp_title:"📋 Quick import (one VS day or donations)", imp_help:"Paste one line per player: <code>Name 7.2M</code> (tab or space before the score; a leading rank is ignored). Handy for copying the in-game ranking.",
+imp_day:"Day", imp_don_opt:"💰 Weekly donations (total)", import:"Import", imp_done:"{n} score(s) imported.", imp_unknown:" Unknown: {list} — add them in Members, then import again.",
+k_active:"Active members", k_r45:"R4 / R5", k_power:"Total power", mem_title:"👥 Members", mem_empty:"No members yet.",
+th_name:"Name", th_rank:"Rank", th_power:"Power", th_active:"Active", th_note:"Note", th_vs_prev:"VS last wk", delete:"Delete",
+mem_hint:"Unticking “Active” removes a player from schedules without losing their history.", add_title:"➕ Add members",
+add_help:"One player per line: <code>Name</code>, or <code>Name ; R4 ; 120M</code> (rank and power optional).", add:"Add",
+add_done:"{n} member(s) added", add_none:"Nothing to add (duplicates or empty).", del_confirm:"Delete {name}? Unticking “Active” keeps their history instead.",
+ds_new:"+ New event", ds_create_hint:"Create the next Desert Storm with its date.", ds_none:"No Desert Storm scheduled yet.",
+slot_team:"Team {t} slot", opp_team:"Team {t} opponent", ds_delete:"Delete event",
+my_title:"📝 My registration", i_am:"I am", my_note_ph:"Comment (availability, time…)", save:"Save", my_status:"Registration: <b>{pref}</b> —",
+st_txt_pending:"waiting for R4 approval", st_txt_ok:"approved by an R4 ✔", st_txt_no:"declined by an R4", my_change:"Changing your choice sends it back for approval.",
+chip_pending:"⏳ pending", chip_ok:"✔ approved", chip_no:"✕ declined", rv_title:"⏳ Registrations to approve", rv_all:"✔ Approve all", rv_none:"No pending requests.",
+validate:"✔ Approve", refuse:"✕ Decline", su_title:"📝 Registrations",
+su_counts:"A: {a} · B: {b} · A or B: {ab} · Absent: {x} · Pending: {p} · No answer: {n}",
+su_help:"Only <b>approved</b> registrations count for team building. A choice made here by an R4/R5 is approved automatically.",
+th_avail:"Availability", th_remark:"Comment", pref_AB:"A or B", pref_X:"Absent",
+comp_title:"🧩 Team line-up", auto_dispatch:"⚡ Auto split", auto_zones:"📍 Assign buildings",
+comp_help_admin:"Auto split follows A/B preferences, balances power and fills {m} starters + {s} substitutes per team, by descending power.",
+comp_help_ro:"Line-up decided by R4/R5.", pool_title:"Waiting for a team ({n})", team:"Team {t}", tit_short:"start.", sub_short:"subs",
+main_power:"Starters' power:", mains:"Starters", subs:"Substitutes", post_ph:"Post…", to_main:"↑ Starter", to_sub:"↓ Sub",
+role_tt:"Starter / substitute", swap_tt:"Switch team", remove_tt:"Remove", strat_title:"🗺️ Strategy", team_posts:"Team {t} — posts",
+nobody:"nobody", no_post:"No post", plan_ph:"Objectives, targets, instructions…", result:"Result", result_ph:"e.g. Win 12,400 – 9,800",
+ann_title:"✉️ Desert Storm announcement", dm_team:"TEAM {t}", dm_tbd:"Line-up coming soon", dm_subs:"Substitutes",
+dm_end:"Be online 10 min before the start, teams ready. Good fight! 🔥",
+disp_none:"No approved registrations available.", disp_confirm:"Redo the whole line-up? Current assignments and posts will be replaced.",
+disp_done:"Line-up: A {a} · B {b}", zones_none:"No starters to place.", zones_done:"Posts assigned by building priority ✔",
+ds_choose_date:"Pick a date.", ds_del_confirm:"Delete this Desert Storm event and its whole line-up?",
+rv_ok:"{n} registration(s) approved ✔", rv_no:"Registration declined", pick_name:"Pick your name.", pick_pref:"Pick A, B, A or B, or Absent.",
+signup_saved:"Registration saved ✔", saved_settings:"Settings saved ✔",
+set_ro:"Settings can only be changed by R4/R5.", set_general:"🏳️ General", set_name:"Alliance name", set_tag:"Tag",
+set_vs:"📊 VS results", set_vsmin:"Expected daily minimum per player", set_vsmin_help:"Daily scores below this threshold show in red. Examples: “7.2M”, “7.2”.",
+set_don:"Weekly donation target per player", set_don_help:"Empty or 0 = donations are shown but don't count in the eligibility rule.",
+set_trains:"🚂 Trains & VIP", set_vipmode:"VIP seat assignment", vip_next:"Ranks 8 to 14 of last week's VS ranking", vip_rot:"Rotation: least often VIP first",
+set_cond:"Conductors", set_avoid:"Don't reuse last week's conductors", set_cond_help:"Conductors are the top 7 of last week's VS ranking.",
+set_elig:"Eligibility: minimum % of targets (VS and donations) reached last week",
+set_elig_help:"Thresholds: VS <b>{vs}</b> (target {vt} = daily minimum × 6){don}. Both must be met. 0 = rule off.",
+set_elig_don:" · donations <b>{d}</b> (target {dt})", set_elig_nodon:" · donations: no target set",
+set_ds:"⚔️ Desert Storm", set_main:"Starters per team", set_subs:"Substitutes per team",
+set_bld:"Buildings / posts — one per line, <code>Name ; players</code>. Order = auto-placement priority (strongest on the first ones).",
+set_ph:"Battle plan phases — one per line", set_save_lists:"Save buildings and phases",
+set_access:"🔐 Access", set_access_txt:"Share this page with the <b>Share</b> button:<br>• <b>Editor</b> for R4/R5 (can enter everything);<br>• <b>Contributor</b> for members who should register for Desert Storm themselves;<br>• <b>Viewer</b> for read-only access.",
+default_name:"My alliance"
+},
+ar:{
+title_default:"مقر التحالف", subtitle:"القطارات · VIP · نتائج VS · Desert Storm",
+tab_trains:"🚂 القطارات وVIP", tab_results:"📊 نتائج VS", tab_ds:"⚔️ Desert Storm", tab_members:"👥 الأعضاء", tab_settings:"⚙️ الإعدادات",
+role_admin:"R4 / R5 — تعديل", role_member:"عضو", role_ro:"قراءة فقط", lang_label:"اللغة",
+loading:"جارٍ التحميل…", loading_data:"جارٍ تحميل بيانات التحالف…",
+stale:"تعذّر الوصول إلى البيانات حتى الآن — قد يكون العرض ناقصًا أو غير محدَّث.",
+err_signin:"سجّل الدخول إلى claude.ai للوصول إلى بيانات التحالف.", err_unavail:"بيانات التحالف غير متاحة مؤقتًا.",
+w_denied:"تم رفض الحفظ: يلزم صلاحية محرِّر (R4/R5).", w_quota:"المساحة ممتلئة: احذف الأحداث القديمة.", w_err:"فشل الحفظ، حاول مرة أخرى.",
+cancel:"إلغاء", confirm:"تأكيد", copy:"نسخ", copied:"تم النسخ ✔", copy_blocked:"النسخ محظور: حدّد النص وانسخه يدويًا.",
+deleted:"(محذوف)", banned_opt:" (الهدف غير محقَّق)", week_label:"الأسبوع من {a} إلى {b}", this_week:"هذا الأسبوع",
+no_members_admin:"لا يوجد أعضاء بعد. ابدأ بتبويب <b>الأعضاء</b> (الإضافة الجماعية متاحة).",
+no_members_ro:"لا يوجد أعضاء بعد. يجب على R4/R5 إدخال قائمة الأعضاء أولًا.",
+tr_title:"🚂 جدول القطارات", tr_gen:"⚡ إنشاء من ترتيب VS للأسبوع الماضي", tr_ranked:"{n} عضوًا في ترتيب الأسبوع الماضي",
+tr_noresults:"لا توجد نتائج VS للأسبوع الماضي", tr_rule_cond:"السائقون = أفضل 7", tr_rule_norepeat:" (دون تكرار سائقي الأسبوع الماضي)",
+tr_rule_vip_next:"VIP = المراتب التالية", tr_rule_vip_rot:"VIP = تناوب الأقل حصولًا", today:"اليوم",
+conductor:"السائق", vip_seat:"مقعد VIP", note:"ملاحظة", note_ph:"مثال: الانطلاق 20:00", not_reached:"الهدف غير محقَّق",
+ex_title:"⛔ ممنوعون من القيادة / VIP هذا الأسبوع", ex_rule:"القاعدة: تحقيق {pct} % على الأقل من الأهداف في الأسبوع الماضي، أي {crit}.",
+ex_crit_vs:"{need} من نقاط VS (من {target})", ex_crit_don:"{need} من التبرعات (من {target})", and:"و", ex_none_def:"لا يوجد هدف محدَّد",
+ex_no_don_target:" لم يُحدَّد هدف التبرعات: حدّده في الإعدادات.", ex_inactive:"لا توجد نتائج للأسبوع الماضي بعد: ستُطبَّق القاعدة فور إدخالها.",
+ex_no_don_data:"لا توجد تبرعات مُدخلة للأسبوع الماضي: يُطبَّق معيار VS فقط.", ex_all_ok:"حقّق الجميع أهدافهم الأسبوع الماضي 👏",
+why_vs:"VS ‎{p} %", why_don:"التبرعات ‎{p} %", msg_title:"✉️ رسالة إلى التحالف", msg_lang:"لغة الرسالة",
+fair_title:"الإنصاف: عدد مرات القيادة / VIP خلال آخر 8 أسابيع", member:"العضو",
+tm_head:"🚂 قطارات التحالف — {week}", tm_line:"{day} — السائق: {c} · VIP: {v}", tbd:"لم يُحدَّد",
+tm_basis:"التوزيع مبني على ترتيب VS للأسبوع الماضي.",
+tm_rule:"تذكير: يجب تحقيق {pct} % على الأقل من هدف VS الأسبوعي{don} لتكون سائقًا أو VIP في الأسبوع التالي.",
+tm_rule_don:" ومن هدف التبرعات", tm_thanks:"شكرًا للجميع على جهودكم! 💪",
+gen_nores:"لا توجد نتائج VS للأسبوع الماضي: أدخلها في «نتائج VS».", gen_replace:"استبدال الجدول المُدخل مسبقًا لهذا الأسبوع؟",
+gen_ok:"تم إنشاء الجدول ✔", gen_ok_ex:" ({n} مستبعَد لعدم تحقيق الهدف)",
+k_total_vs:"مجموع VS للتحالف", k_don:"تبرعات الأسبوع", k_filled:"أعضاء لديهم نتيجة", k_mvp:"أفضل لاعب في الأسبوع", k_under:"أيام دون {min}",
+res_title:"📊 نقاط VS (مبارزة التحالف)", res_help_admin:"أدخل النقاط لكل يوم: تُقبل «7.2M» و«7,2» (= ملايين) و«850k» و«7200000». ",
+res_help:"الحد الأدنى اليومي: <b>{min}</b> (الخانات الحمراء = دون الحد). التبرعات: أدخل <b>مجموع الأسبوع</b> لكل لاعب{don}.",
+res_don_obj:" (الهدف {v})", res_don_none:" — حدّد الهدف في الإعدادات", no_member:"لا يوجد أعضاء.",
+th_total_vs:"مجموع VS", th_pct_vs:"% VS", th_don:"التبرعات", th_pct_don:"% تبرعات",
+imp_title:"📋 استيراد سريع (يوم VS أو التبرعات)", imp_help:"الصق سطرًا لكل لاعب: <code>الاسم 7.2M</code> (مسافة أو Tab قبل النتيجة؛ يُتجاهل الترتيب في بداية السطر). مفيد لنسخ ترتيب اللعبة.",
+imp_day:"اليوم", imp_don_opt:"💰 تبرعات الأسبوع (المجموع)", import:"استيراد", imp_done:"تم استيراد {n} نتيجة.", imp_unknown:" غير معروفين: {list} — أضفهم في الأعضاء ثم أعد الاستيراد.",
+k_active:"أعضاء نشطون", k_r45:"R4 / R5", k_power:"مجموع القوة", mem_title:"👥 الأعضاء", mem_empty:"لا يوجد أعضاء حتى الآن.",
+th_name:"الاسم", th_rank:"الرتبة", th_power:"القوة", th_active:"نشط", th_note:"ملاحظة", th_vs_prev:"VS الأسبوع الماضي", delete:"حذف",
+mem_hint:"إلغاء تحديد «نشط» يُخرج اللاعب من الجداول دون فقدان سجلّه.", add_title:"➕ إضافة أعضاء",
+add_help:"لاعب في كل سطر: <code>الاسم</code> أو <code>الاسم ; R4 ; 120M</code> (الرتبة والقوة اختياريتان).", add:"إضافة",
+add_done:"تمت إضافة {n} عضو", add_none:"لا شيء للإضافة (مكرر أو فارغ).", del_confirm:"حذف {name}؟ يُفضَّل إلغاء «نشط» للاحتفاظ بالسجل.",
+ds_new:"+ حدث جديد", ds_create_hint:"أنشئ Desert Storm القادم مع تاريخه.", ds_none:"لا توجد Desert Storm مجدولة حاليًا.",
+slot_team:"موعد الفريق {t}", opp_team:"خصم الفريق {t}", ds_delete:"حذف الحدث",
+my_title:"📝 تسجيلي", i_am:"أنا", my_note_ph:"ملاحظة (التوفر، الوقت…)", save:"حفظ", my_status:"التسجيل: <b>{pref}</b> —",
+st_txt_pending:"بانتظار موافقة R4", st_txt_ok:"تمت الموافقة من R4 ✔", st_txt_no:"رُفض من R4", my_change:"تغيير اختيارك يعيد التسجيل إلى انتظار الموافقة.",
+chip_pending:"⏳ قيد الانتظار", chip_ok:"✔ مقبول", chip_no:"✕ مرفوض", rv_title:"⏳ تسجيلات بانتظار الموافقة", rv_all:"✔ قبول الكل", rv_none:"لا توجد طلبات معلّقة.",
+validate:"✔ قبول", refuse:"✕ رفض", su_title:"📝 التسجيلات",
+su_counts:"A: {a} · B: {b} · A أو B: {ab} · غائب: {x} · قيد الانتظار: {p} · بلا رد: {n}",
+su_help:"فقط التسجيلات <b>المقبولة</b> تُحتسب في تشكيل الفرق. الاختيار الذي يسجّله R4/R5 هنا مقبول تلقائيًا.",
+th_avail:"التوفر", th_remark:"ملاحظة", pref_AB:"A أو B", pref_X:"غائب",
+comp_title:"🧩 تشكيل الفرق", auto_dispatch:"⚡ توزيع تلقائي", auto_zones:"📍 توزيع على المباني",
+comp_help_admin:"التوزيع التلقائي يحترم تفضيلات A/B، ويوازن القوة، ويملأ {m} أساسيًا + {s} احتياطيًا لكل فريق حسب القوة تنازليًا.",
+comp_help_ro:"التشكيل يقرّره R4/R5.", pool_title:"بانتظار التعيين ({n})", team:"الفريق {t}", tit_short:"أساسي", sub_short:"احتياط",
+main_power:"قوة الأساسيين:", mains:"الأساسيون", subs:"الاحتياط", post_ph:"الموقع…", to_main:"↑ أساسي", to_sub:"↓ احتياط",
+role_tt:"أساسي / احتياط", swap_tt:"تغيير الفريق", remove_tt:"إزالة", strat_title:"🗺️ الاستراتيجية", team_posts:"الفريق {t} — المواقع",
+nobody:"لا أحد", no_post:"بلا موقع", plan_ph:"الأهداف والتعليمات…", result:"النتيجة", result_ph:"مثال: فوز 12400 – 9800",
+ann_title:"✉️ إعلان Desert Storm", dm_team:"الفريق {t}", dm_tbd:"التشكيل قريبًا", dm_subs:"الاحتياط",
+dm_end:"كونوا متصلين قبل البداية بـ 10 دقائق، والفرق جاهزة. معركة موفقة! 🔥",
+disp_none:"لا توجد تسجيلات مقبولة متاحة.", disp_confirm:"إعادة التشكيل بالكامل؟ سيتم استبدال التعيينات والمواقع الحالية.",
+disp_done:"التشكيل: A {a} · B {b}", zones_none:"لا يوجد أساسيون لتوزيعهم.", zones_done:"تم توزيع المواقع حسب أولوية المباني ✔",
+ds_choose_date:"اختر تاريخًا.", ds_del_confirm:"حذف حدث Desert Storm هذا وكامل تشكيله؟",
+rv_ok:"تم قبول {n} تسجيل ✔", rv_no:"تم رفض التسجيل", pick_name:"اختر اسمك.", pick_pref:"اختر A أو B أو «A أو B» أو غائب.",
+signup_saved:"تم حفظ التسجيل ✔", saved_settings:"تم حفظ الإعدادات ✔",
+set_ro:"لا يمكن تعديل الإعدادات إلا من قِبل R4/R5.", set_general:"🏳️ عام", set_name:"اسم التحالف", set_tag:"الوسم",
+set_vs:"📊 نتائج VS", set_vsmin:"الحد الأدنى اليومي المتوقع لكل لاعب", set_vsmin_help:"تظهر النتائج اليومية دون هذا الحد باللون الأحمر. أمثلة: «7.2M» و«7,2».",
+set_don:"هدف التبرعات الأسبوعي لكل لاعب", set_don_help:"فارغ أو 0 = تُعرض التبرعات ولكن لا تُحتسب في قاعدة الأهلية.",
+set_trains:"🚂 القطارات وVIP", set_vipmode:"توزيع مقعد VIP", vip_next:"المراتب 8 إلى 14 في ترتيب VS للأسبوع الماضي", vip_rot:"تناوب: الأقل حصولًا على VIP أولًا",
+set_cond:"السائقون", set_avoid:"عدم إعادة سائقي الأسبوع الماضي", set_cond_help:"السائقون هم أفضل 7 في ترتيب VS للأسبوع الماضي.",
+set_elig:"الأهلية: الحد الأدنى % من الأهداف (VS والتبرعات) في الأسبوع الماضي",
+set_elig_help:"الحدود: VS <b>{vs}</b> (الهدف {vt} = الحد اليومي × 6){don}. يجب تحقيق الاثنين. 0 = القاعدة معطّلة.",
+set_elig_don:" · التبرعات <b>{d}</b> (الهدف {dt})", set_elig_nodon:" · التبرعات: لا يوجد هدف",
+set_ds:"⚔️ Desert Storm", set_main:"الأساسيون لكل فريق", set_subs:"الاحتياط لكل فريق",
+set_bld:"المباني / المواقع — واحد في كل سطر، <code>الاسم ; اللاعبون</code>. الترتيب = أولوية التوزيع التلقائي (الأقوى على الأوائل).",
+set_ph:"مراحل خطة المعركة — واحدة في كل سطر", set_save_lists:"حفظ المباني والمراحل",
+set_access:"🔐 الوصول", set_access_txt:"شارك هذه الصفحة عبر زر <b>مشاركة</b>:<br>• <b>محرِّر</b> لـ R4/R5 (إدخال كل شيء)؛<br>• <b>مساهم</b> للأعضاء الذين يسجّلون بأنفسهم في Desert Storm؛<br>• <b>مشاهد</b> للاطلاع فقط.",
+default_name:"تحالفي"
+},
+id:{
+title_default:"Markas Aliansi", subtitle:"Kereta · VIP · Hasil VS · Desert Storm",
+tab_trains:"🚂 Kereta & VIP", tab_results:"📊 Hasil VS", tab_ds:"⚔️ Desert Storm", tab_members:"👥 Anggota", tab_settings:"⚙️ Pengaturan",
+role_admin:"R4 / R5 — edit", role_member:"Anggota", role_ro:"Hanya baca", lang_label:"Bahasa",
+loading:"Memuat…", loading_data:"Memuat data aliansi…",
+stale:"Data belum dapat dijangkau — tampilan mungkin belum lengkap atau belum terbaru.",
+err_signin:"Masuk ke claude.ai untuk mengakses data aliansi.", err_unavail:"Data aliansi untuk sementara tidak tersedia.",
+w_denied:"Penyimpanan ditolak: perlu akses Editor (R4/R5).", w_quota:"Penyimpanan penuh: hapus event lama.", w_err:"Gagal menyimpan, coba lagi.",
+cancel:"Batal", confirm:"Konfirmasi", copy:"Salin", copied:"Disalin ke papan klip ✔", copy_blocked:"Salin diblokir: pilih teks lalu salin manual.",
+deleted:"(dihapus)", banned_opt:" (target tidak tercapai)", week_label:"Minggu {a} – {b}", this_week:"Minggu ini",
+no_members_admin:"Belum ada anggota. Mulai dari tab <b>Anggota</b> (bisa tambah massal).",
+no_members_ro:"Belum ada anggota. R4/R5 harus memasukkan daftar anggota terlebih dahulu.",
+tr_title:"🚂 Jadwal kereta", tr_gen:"⚡ Buat dari peringkat VS minggu lalu", tr_ranked:"{n} anggota masuk peringkat minggu lalu",
+tr_noresults:"Belum ada hasil VS untuk minggu lalu", tr_rule_cond:"Masinis = 7 teratas", tr_rule_norepeat:" (tanpa mengulang masinis minggu lalu)",
+tr_rule_vip_next:"VIP = peringkat berikutnya", tr_rule_vip_rot:"VIP = rotasi yang paling jarang", today:"Hari ini",
+conductor:"Masinis", vip_seat:"Kursi VIP", note:"Catatan", note_ph:"mis. berangkat 20.00", not_reached:"target tidak tercapai",
+ex_title:"⛔ Dilarang jadi masinis / VIP minggu ini", ex_rule:"Aturan: minimal {pct} % dari target minggu lalu, yaitu {crit}.",
+ex_crit_vs:"{need} poin VS (dari {target})", ex_crit_don:"{need} donasi (dari {target})", and:"dan", ex_none_def:"belum ada target",
+ex_no_don_target:" Target donasi belum diatur: atur di Pengaturan.", ex_inactive:"Belum ada hasil untuk minggu lalu: aturan berlaku begitu hasil dimasukkan.",
+ex_no_don_data:"Tidak ada donasi tercatat minggu lalu: hanya kriteria VS yang berlaku.", ex_all_ok:"Semua mencapai target minggu lalu 👏",
+why_vs:"VS {p} %", why_don:"donasi {p} %", msg_title:"✉️ Pesan untuk aliansi", msg_lang:"Bahasa pesan",
+fair_title:"Keadilan: jumlah kali jadi masinis / VIP dalam 8 minggu terakhir", member:"Anggota",
+tm_head:"🚂 KERETA ALIANSI — {week}", tm_line:"{day} — Masinis: {c} · VIP: {v}", tbd:"belum ditentukan",
+tm_basis:"Pembagian berdasarkan peringkat VS minggu lalu.",
+tm_rule:"Pengingat: kamu harus mencapai minimal {pct} % target VS mingguan{don} untuk jadi masinis atau VIP minggu berikutnya.",
+tm_rule_don:" dan target donasi", tm_thanks:"Terima kasih semuanya atas kerja kerasnya! 💪",
+gen_nores:"Belum ada hasil VS minggu lalu: masukkan di “Hasil VS”.", gen_replace:"Ganti jadwal yang sudah diisi untuk minggu ini?",
+gen_ok:"Jadwal dibuat ✔", gen_ok_ex:" ({n} dikecualikan karena target tidak tercapai)",
+k_total_vs:"Total VS aliansi", k_don:"Donasi minggu ini", k_filled:"Anggota dengan skor", k_mvp:"MVP minggu ini", k_under:"Hari di bawah {min}",
+res_title:"📊 Poin VS (Duel Aliansi)", res_help_admin:"Masukkan poin per hari: “7.2M”, “7,2” (= juta), “850k” atau “7200000” diterima. ",
+res_help:"Minimum harian: <b>{min}</b> (kotak merah = di bawah minimum). Donasi: isi <b>total mingguan</b> tiap pemain{don}.",
+res_don_obj:" (target {v})", res_don_none:" — atur target di Pengaturan", no_member:"Tidak ada anggota.",
+th_total_vs:"Total VS", th_pct_vs:"% VS", th_don:"Donasi", th_pct_don:"% donasi",
+imp_title:"📋 Impor cepat (VS satu hari atau donasi)", imp_help:"Tempel satu baris per pemain: <code>Nama 7.2M</code> (tab atau spasi sebelum skor; peringkat di awal baris diabaikan). Praktis untuk menyalin peringkat dari game.",
+imp_day:"Hari", imp_don_opt:"💰 Donasi mingguan (total)", import:"Impor", imp_done:"{n} skor diimpor.", imp_unknown:" Tidak dikenal: {list} — tambahkan di Anggota lalu impor ulang.",
+k_active:"Anggota aktif", k_r45:"R4 / R5", k_power:"Total kekuatan", mem_title:"👥 Anggota", mem_empty:"Belum ada anggota.",
+th_name:"Nama", th_rank:"Pangkat", th_power:"Kekuatan", th_active:"Aktif", th_note:"Catatan", th_vs_prev:"VS mg lalu", delete:"Hapus",
+mem_hint:"Menghapus centang “Aktif” mengeluarkan pemain dari jadwal tanpa menghapus riwayatnya.", add_title:"➕ Tambah anggota",
+add_help:"Satu pemain per baris: <code>Nama</code>, atau <code>Nama ; R4 ; 120M</code> (pangkat dan kekuatan opsional).", add:"Tambah",
+add_done:"{n} anggota ditambahkan", add_none:"Tidak ada yang ditambahkan (duplikat atau kosong).", del_confirm:"Hapus {name}? Lebih baik hapus centang “Aktif” agar riwayat tetap ada.",
+ds_new:"+ Event baru", ds_create_hint:"Buat Desert Storm berikutnya beserta tanggalnya.", ds_none:"Belum ada Desert Storm yang dijadwalkan.",
+slot_team:"Jadwal tim {t}", opp_team:"Lawan tim {t}", ds_delete:"Hapus event",
+my_title:"📝 Pendaftaranku", i_am:"Saya", my_note_ph:"Catatan (ketersediaan, jam…)", save:"Simpan", my_status:"Pendaftaran: <b>{pref}</b> —",
+st_txt_pending:"menunggu persetujuan R4", st_txt_ok:"disetujui R4 ✔", st_txt_no:"ditolak R4", my_change:"Mengubah pilihan akan mengirim ulang pendaftaran untuk disetujui.",
+chip_pending:"⏳ menunggu", chip_ok:"✔ disetujui", chip_no:"✕ ditolak", rv_title:"⏳ Pendaftaran untuk disetujui", rv_all:"✔ Setujui semua", rv_none:"Tidak ada permintaan tertunda.",
+validate:"✔ Setujui", refuse:"✕ Tolak", su_title:"📝 Pendaftaran",
+su_counts:"A: {a} · B: {b} · A atau B: {ab} · Absen: {x} · Menunggu: {p} · Belum jawab: {n}",
+su_help:"Hanya pendaftaran yang <b>disetujui</b> yang dihitung untuk susunan tim. Pilihan yang diisi R4/R5 di sini otomatis disetujui.",
+th_avail:"Ketersediaan", th_remark:"Catatan", pref_AB:"A atau B", pref_X:"Absen",
+comp_title:"🧩 Susunan tim", auto_dispatch:"⚡ Bagi otomatis", auto_zones:"📍 Tempatkan di gedung",
+comp_help_admin:"Pembagian otomatis mengikuti preferensi A/B, menyeimbangkan kekuatan, dan mengisi {m} pemain inti + {s} cadangan per tim berdasarkan kekuatan tertinggi.",
+comp_help_ro:"Susunan ditentukan oleh R4/R5.", pool_title:"Menunggu penempatan ({n})", team:"Tim {t}", tit_short:"inti", sub_short:"cad.",
+main_power:"Kekuatan pemain inti:", mains:"Pemain inti", subs:"Cadangan", post_ph:"Posisi…", to_main:"↑ Inti", to_sub:"↓ Cadangan",
+role_tt:"Inti / cadangan", swap_tt:"Pindah tim", remove_tt:"Keluarkan", strat_title:"🗺️ Strategi", team_posts:"Tim {t} — posisi",
+nobody:"kosong", no_post:"Tanpa posisi", plan_ph:"Tujuan, target, instruksi…", result:"Hasil", result_ph:"mis. Menang 12.400 – 9.800",
+ann_title:"✉️ Pengumuman Desert Storm", dm_team:"TIM {t}", dm_tbd:"Susunan segera diumumkan", dm_subs:"Cadangan",
+dm_end:"Online 10 menit sebelum mulai, tim siap. Selamat bertempur! 🔥",
+disp_none:"Tidak ada pendaftaran yang disetujui.", disp_confirm:"Susun ulang semuanya? Penempatan dan posisi saat ini akan diganti.",
+disp_done:"Susunan: A {a} · B {b}", zones_none:"Tidak ada pemain inti untuk ditempatkan.", zones_done:"Posisi dibagi sesuai prioritas gedung ✔",
+ds_choose_date:"Pilih tanggal.", ds_del_confirm:"Hapus event Desert Storm ini beserta seluruh susunannya?",
+rv_ok:"{n} pendaftaran disetujui ✔", rv_no:"Pendaftaran ditolak", pick_name:"Pilih namamu.", pick_pref:"Pilih A, B, A atau B, atau Absen.",
+signup_saved:"Pendaftaran disimpan ✔", saved_settings:"Pengaturan disimpan ✔",
+set_ro:"Pengaturan hanya bisa diubah oleh R4/R5.", set_general:"🏳️ Umum", set_name:"Nama aliansi", set_tag:"Tag",
+set_vs:"📊 Hasil VS", set_vsmin:"Minimum harian per pemain", set_vsmin_help:"Skor harian di bawah batas ini tampil merah. Contoh: “7.2M”, “7,2”.",
+set_don:"Target donasi mingguan per pemain", set_don_help:"Kosong atau 0 = donasi ditampilkan tetapi tidak dihitung dalam aturan kelayakan.",
+set_trains:"🚂 Kereta & VIP", set_vipmode:"Pembagian kursi VIP", vip_next:"Peringkat 8–14 VS minggu lalu", vip_rot:"Rotasi: yang paling jarang VIP dulu",
+set_cond:"Masinis", set_avoid:"Jangan ulangi masinis minggu lalu", set_cond_help:"Masinis adalah 7 teratas peringkat VS minggu lalu.",
+set_elig:"Kelayakan: % minimum target (VS dan donasi) yang dicapai minggu lalu",
+set_elig_help:"Batas: VS <b>{vs}</b> (target {vt} = minimum harian × 6){don}. Keduanya harus tercapai. 0 = aturan nonaktif.",
+set_elig_don:" · donasi <b>{d}</b> (target {dt})", set_elig_nodon:" · donasi: belum ada target",
+set_ds:"⚔️ Desert Storm", set_main:"Pemain inti per tim", set_subs:"Cadangan per tim",
+set_bld:"Gedung / posisi — satu per baris, <code>Nama ; pemain</code>. Urutan = prioritas penempatan otomatis (terkuat di urutan awal).",
+set_ph:"Fase rencana pertempuran — satu per baris", set_save_lists:"Simpan gedung dan fase",
+set_access:"🔐 Akses", set_access_txt:"Bagikan halaman ini lewat tombol <b>Bagikan</b>:<br>• <b>Editor</b> untuk R4/R5 (mengisi semuanya);<br>• <b>Kontributor</b> untuk anggota yang mendaftar sendiri ke Desert Storm;<br>• <b>Pemirsa</b> untuk sekadar melihat.",
+default_name:"Aliansiku"
+},
+de:{
+title_default:"Allianz-HQ", subtitle:"Züge · VIP · VS-Ergebnisse · Desert Storm",
+tab_trains:"🚂 Züge & VIP", tab_results:"📊 VS-Ergebnisse", tab_ds:"⚔️ Desert Storm", tab_members:"👥 Mitglieder", tab_settings:"⚙️ Einstellungen",
+role_admin:"R4 / R5 — Bearbeitung", role_member:"Mitglied", role_ro:"Nur lesen", lang_label:"Sprache",
+loading:"Wird geladen…", loading_data:"Allianzdaten werden geladen…",
+stale:"Die Daten sind noch nicht erreichbar — die Anzeige kann unvollständig oder veraltet sein.",
+err_signin:"Melde dich bei claude.ai an, um auf die Allianzdaten zuzugreifen.", err_unavail:"Die Allianzdaten sind vorübergehend nicht verfügbar.",
+w_denied:"Speichern verweigert: Editor-Zugriff (R4/R5) erforderlich.", w_quota:"Speicher voll: alte Events löschen.", w_err:"Speichern fehlgeschlagen, bitte erneut versuchen.",
+cancel:"Abbrechen", confirm:"Bestätigen", copy:"Kopieren", copied:"In die Zwischenablage kopiert ✔", copy_blocked:"Kopieren blockiert: Text markieren und manuell kopieren.",
+deleted:"(gelöscht)", banned_opt:" (Ziel verfehlt)", week_label:"Woche {a} – {b}", this_week:"Diese Woche",
+no_members_admin:"Noch keine Mitglieder. Beginne mit dem Tab <b>Mitglieder</b> (Massenimport möglich).",
+no_members_ro:"Noch keine Mitglieder. R4/R5 müssen zuerst die Mitgliederliste eingeben.",
+tr_title:"🚂 Zugplan", tr_gen:"⚡ Aus dem VS-Ranking der Vorwoche erstellen", tr_ranked:"{n} Mitglieder im Ranking der Vorwoche",
+tr_noresults:"Keine VS-Ergebnisse für die Vorwoche eingetragen", tr_rule_cond:"Zugführer = Top 7", tr_rule_norepeat:" (keine Zugführer der Vorwoche)",
+tr_rule_vip_next:"VIP = folgende Ränge", tr_rule_vip_rot:"VIP = Rotation der am seltensten Bedachten", today:"Heute",
+conductor:"Zugführer", vip_seat:"VIP-Platz", note:"Notiz", note_ph:"z. B. Abfahrt 20 Uhr", not_reached:"Ziel verfehlt",
+ex_title:"⛔ Diese Woche von Zugführer / VIP ausgeschlossen", ex_rule:"Regel: mindestens {pct} % der Ziele in der Vorwoche, also {crit}.",
+ex_crit_vs:"{need} VS-Punkte (von {target})", ex_crit_don:"{need} Spenden (von {target})", and:"und", ex_none_def:"kein Ziel festgelegt",
+ex_no_don_target:" Kein Spendenziel festgelegt: in den Einstellungen setzen.", ex_inactive:"Noch keine Ergebnisse für die Vorwoche: Die Regel greift, sobald sie eingetragen sind.",
+ex_no_don_data:"Keine Spenden in der Vorwoche eingetragen: Nur das VS-Kriterium gilt.", ex_all_ok:"Alle haben letzte Woche ihre Ziele erreicht 👏",
+why_vs:"VS {p} %", why_don:"Spenden {p} %", msg_title:"✉️ Nachricht an die Allianz", msg_lang:"Sprache der Nachricht",
+fair_title:"Fairness: Anzahl Zugführer / VIP in den letzten 8 Wochen", member:"Mitglied",
+tm_head:"🚂 ALLIANZZÜGE — {week}", tm_line:"{day} — Zugführer: {c} · VIP: {v}", tbd:"offen",
+tm_basis:"Vergabe nach dem VS-Ranking der Vorwoche.",
+tm_rule:"Erinnerung: Du brauchst mindestens {pct} % des wöchentlichen VS-Ziels{don}, um in der Folgewoche Zugführer oder VIP zu sein.",
+tm_rule_don:" und des Spendenziels", tm_thanks:"Danke an alle für euren Einsatz! 💪",
+gen_nores:"Keine VS-Ergebnisse für die Vorwoche: bitte unter „VS-Ergebnisse“ eintragen.", gen_replace:"Den bereits eingetragenen Plan dieser Woche ersetzen?",
+gen_ok:"Plan erstellt ✔", gen_ok_ex:" ({n} wegen verfehlter Ziele ausgeschlossen)",
+k_total_vs:"VS gesamt (Allianz)", k_don:"Spenden der Woche", k_filled:"Mitglieder mit Wertung", k_mvp:"MVP der Woche", k_under:"Tage unter {min}",
+res_title:"📊 VS-Punkte (Allianzduell)", res_help_admin:"Punkte pro Tag eingeben: „7.2M“, „7,2“ (= Millionen), „850k“ oder „7200000“ werden akzeptiert. ",
+res_help:"Tagesminimum: <b>{min}</b> (rote Felder = darunter). Spenden: die <b>Wochensumme</b> je Spieler eintragen{don}.",
+res_don_obj:" (Ziel {v})", res_don_none:" — Ziel in den Einstellungen festlegen", no_member:"Keine Mitglieder.",
+th_total_vs:"VS gesamt", th_pct_vs:"% VS", th_don:"Spenden", th_pct_don:"% Spenden",
+imp_title:"📋 Schnellimport (ein VS-Tag oder Spenden)", imp_help:"Eine Zeile pro Spieler einfügen: <code>Name 7.2M</code> (Tab oder Leerzeichen vor der Punktzahl; ein Rang am Zeilenanfang wird ignoriert). Praktisch zum Übernehmen des Rankings aus dem Spiel.",
+imp_day:"Tag", imp_don_opt:"💰 Wochenspenden (Summe)", import:"Importieren", imp_done:"{n} Wert(e) importiert.", imp_unknown:" Unbekannt: {list} — unter Mitglieder hinzufügen und erneut importieren.",
+k_active:"Aktive Mitglieder", k_r45:"R4 / R5", k_power:"Gesamtstärke", mem_title:"👥 Mitglieder", mem_empty:"Noch keine Mitglieder.",
+th_name:"Name", th_rank:"Rang", th_power:"Stärke", th_active:"Aktiv", th_note:"Notiz", th_vs_prev:"VS Vorwoche", delete:"Löschen",
+mem_hint:"„Aktiv“ abwählen nimmt einen Spieler aus den Plänen, ohne seine Historie zu verlieren.", add_title:"➕ Mitglieder hinzufügen",
+add_help:"Ein Spieler pro Zeile: <code>Name</code> oder <code>Name ; R4 ; 120M</code> (Rang und Stärke optional).", add:"Hinzufügen",
+add_done:"{n} Mitglied(er) hinzugefügt", add_none:"Nichts hinzuzufügen (Duplikate oder leer).", del_confirm:"{name} löschen? „Aktiv“ abwählen behält die Historie.",
+ds_new:"+ Neues Event", ds_create_hint:"Lege den nächsten Desert Storm mit Datum an.", ds_none:"Noch kein Desert Storm geplant.",
+slot_team:"Zeitfenster Team {t}", opp_team:"Gegner Team {t}", ds_delete:"Event löschen",
+my_title:"📝 Meine Anmeldung", i_am:"Ich bin", my_note_ph:"Bemerkung (Verfügbarkeit, Uhrzeit…)", save:"Speichern", my_status:"Anmeldung: <b>{pref}</b> —",
+st_txt_pending:"wartet auf Freigabe durch R4", st_txt_ok:"von R4 freigegeben ✔", st_txt_no:"von R4 abgelehnt", my_change:"Eine Änderung deiner Wahl schickt die Anmeldung erneut zur Freigabe.",
+chip_pending:"⏳ ausstehend", chip_ok:"✔ freigegeben", chip_no:"✕ abgelehnt", rv_title:"⏳ Freizugebende Anmeldungen", rv_all:"✔ Alle freigeben", rv_none:"Keine offenen Anfragen.",
+validate:"✔ Freigeben", refuse:"✕ Ablehnen", su_title:"📝 Anmeldungen",
+su_counts:"A: {a} · B: {b} · A oder B: {ab} · Abwesend: {x} · Ausstehend: {p} · Keine Antwort: {n}",
+su_help:"Nur <b>freigegebene</b> Anmeldungen zählen für die Aufstellung. Eine hier von R4/R5 gesetzte Wahl ist automatisch freigegeben.",
+th_avail:"Verfügbarkeit", th_remark:"Bemerkung", pref_AB:"A oder B", pref_X:"Abwesend",
+comp_title:"🧩 Teamaufstellung", auto_dispatch:"⚡ Automatisch verteilen", auto_zones:"📍 Gebäude zuweisen",
+comp_help_admin:"Die automatische Verteilung beachtet A/B-Wünsche, gleicht die Stärke aus und füllt {m} Stammspieler + {s} Ersatzspieler pro Team nach absteigender Stärke.",
+comp_help_ro:"Aufstellung durch R4/R5.", pool_title:"Ohne Team ({n})", team:"Team {t}", tit_short:"Stamm", sub_short:"Ersatz",
+main_power:"Stärke der Stammspieler:", mains:"Stammspieler", subs:"Ersatzspieler", post_ph:"Posten…", to_main:"↑ Stamm", to_sub:"↓ Ersatz",
+role_tt:"Stamm / Ersatz", swap_tt:"Team wechseln", remove_tt:"Entfernen", strat_title:"🗺️ Strategie", team_posts:"Team {t} — Posten",
+nobody:"niemand", no_post:"Ohne Posten", plan_ph:"Ziele, Vorgaben, Anweisungen…", result:"Ergebnis", result_ph:"z. B. Sieg 12.400 – 9.800",
+ann_title:"✉️ Desert-Storm-Ankündigung", dm_team:"TEAM {t}", dm_tbd:"Aufstellung folgt", dm_subs:"Ersatzspieler",
+dm_end:"Seid 10 Min. vor Beginn online, Teams bereit. Viel Erfolg im Kampf! 🔥",
+disp_none:"Keine freigegebenen Anmeldungen verfügbar.", disp_confirm:"Die gesamte Aufstellung neu machen? Aktuelle Zuweisungen und Posten werden ersetzt.",
+disp_done:"Aufstellung: A {a} · B {b}", zones_none:"Keine Stammspieler zu platzieren.", zones_done:"Posten nach Gebäudepriorität vergeben ✔",
+ds_choose_date:"Wähle ein Datum.", ds_del_confirm:"Dieses Desert-Storm-Event samt Aufstellung löschen?",
+rv_ok:"{n} Anmeldung(en) freigegeben ✔", rv_no:"Anmeldung abgelehnt", pick_name:"Wähle deinen Namen.", pick_pref:"Wähle A, B, A oder B oder Abwesend.",
+signup_saved:"Anmeldung gespeichert ✔", saved_settings:"Einstellungen gespeichert ✔",
+set_ro:"Einstellungen können nur von R4/R5 geändert werden.", set_general:"🏳️ Allgemein", set_name:"Allianzname", set_tag:"Tag",
+set_vs:"📊 VS-Ergebnisse", set_vsmin:"Erwartetes Tagesminimum pro Spieler", set_vsmin_help:"Tageswerte unter dieser Schwelle werden rot angezeigt. Beispiele: „7.2M“, „7,2“.",
+set_don:"Wöchentliches Spendenziel pro Spieler", set_don_help:"Leer oder 0 = Spenden werden angezeigt, zählen aber nicht für die Berechtigungsregel.",
+set_trains:"🚂 Züge & VIP", set_vipmode:"Vergabe des VIP-Platzes", vip_next:"Ränge 8 bis 14 im VS-Ranking der Vorwoche", vip_rot:"Rotation: am seltensten VIP zuerst",
+set_cond:"Zugführer", set_avoid:"Zugführer der Vorwoche nicht erneut einsetzen", set_cond_help:"Zugführer sind die Top 7 im VS-Ranking der Vorwoche.",
+set_elig:"Berechtigung: Mindest-% der Ziele (VS und Spenden) in der Vorwoche",
+set_elig_help:"Schwellen: VS <b>{vs}</b> (Ziel {vt} = Tagesminimum × 6){don}. Beide müssen erreicht werden. 0 = Regel aus.",
+set_elig_don:" · Spenden <b>{d}</b> (Ziel {dt})", set_elig_nodon:" · Spenden: kein Ziel festgelegt",
+set_ds:"⚔️ Desert Storm", set_main:"Stammspieler pro Team", set_subs:"Ersatzspieler pro Team",
+set_bld:"Gebäude / Posten — eins pro Zeile, <code>Name ; Spieler</code>. Reihenfolge = Priorität der automatischen Zuweisung (Stärkste auf die ersten).",
+set_ph:"Phasen des Schlachtplans — eine pro Zeile", set_save_lists:"Gebäude und Phasen speichern",
+set_access:"🔐 Zugriff", set_access_txt:"Teile diese Seite über die Schaltfläche <b>Teilen</b>:<br>• <b>Editor</b> für R4/R5 (alles eintragen);<br>• <b>Mitwirkender</b> für Mitglieder, die sich selbst für Desert Storm anmelden sollen;<br>• <b>Betrachter</b> nur zum Ansehen.",
+default_name:"Meine Allianz"
+}
+};
+// Noms par défaut des bâtiments et phases (stockés en français) -> traduction à l'affichage
+const BLD_T = {
+ "Raffinerie de pétrole":{en:"Oil Refinery",ar:"مصفاة النفط",id:"Kilang Minyak",de:"Ölraffinerie"},
+ "Hôpital de campagne":{en:"Field Hospital",ar:"مستشفى ميداني",id:"Rumah Sakit Lapangan",de:"Feldlazarett"},
+ "Centre d'information":{en:"Info Center",ar:"مركز المعلومات",id:"Pusat Informasi",de:"Informationszentrum"},
+ "Hub scientifique":{en:"Science Hub",ar:"مركز العلوم",id:"Pusat Sains",de:"Wissenschaftszentrum"},
+ "Arsenal":{en:"Arsenal",ar:"الترسانة",id:"Gudang Senjata",de:"Arsenal"},
+ "Usine de mercenaires":{en:"Mercenary Factory",ar:"مصنع المرتزقة",id:"Pabrik Tentara Bayaran",de:"Söldnerfabrik"},
+ "Silo nucléaire (fin de partie)":{en:"Nuclear Silo (endgame)",ar:"الصومعة النووية (نهاية المعركة)",id:"Silo Nuklir (akhir permainan)",de:"Atomsilo (Endphase)"},
+ "Phase 1 — Ouverture":{en:"Phase 1 — Opening",ar:"المرحلة 1 — الافتتاح",id:"Fase 1 — Pembukaan",de:"Phase 1 — Eröffnung"},
+ "Phase 2 — Milieu de partie":{en:"Phase 2 — Mid-game",ar:"المرحلة 2 — منتصف المعركة",id:"Fase 2 — Pertengahan",de:"Phase 2 — Mittelphase"},
+ "Phase 3 — Fin de partie":{en:"Phase 3 — Endgame",ar:"المرحلة 3 — نهاية المعركة",id:"Fase 3 — Akhir",de:"Phase 3 — Endphase"}
+};
+// Règles VS : lundi→vendredi, chaque jour plafonné à 100 % de l'objectif journalier
+const I18N_PATCH = {
+fr:{ ex_rule:"Règle : atteindre au moins {pct} % des objectifs de la semaine S-1 — {crit}.", ex_crit_vs:"{min} de VS par jour du lundi au vendredi", ex_crit_don:"{target} de dons sur la semaine",
+ cap_note:"Chaque jour compte au maximum pour 100 % : {dbl} un jour puis 0 le lendemain = 50 % sur ces deux jours.",
+ res_help:"Seuls les scores du <b>lundi au vendredi</b> comptent. Objectif journalier : <b>{min}</b> (cases rouges = sous l'objectif). % VS = moyenne des 5 jours, chaque jour plafonné à 100 %. Dons : saisir le <b>total de la semaine</b> par joueur{don}.",
+ set_vsmin:"Objectif VS journalier par joueur (lundi → vendredi)", set_vsmin_help:"Seuls les scores du lundi au vendredi comptent. Chaque jour compte au maximum pour 100 % de l'objectif : dépasser un jour ne rattrape pas un autre jour. Exemples de saisie : « 7.2M », « 7,2 ».",
+ set_elig_help:"Seuils : VS = {pct} % de {min} par jour en moyenne, du lundi au vendredi (jours plafonnés à 100 %){don}. Il faut atteindre les deux. 0 = règle désactivée.",
+ set_elig_don:" · dons <b>{d}</b> sur la semaine (objectif {dt})", k_under:"Jours sous l'objectif" },
+en:{ ex_rule:"Rule: reach at least {pct} % of last week's targets — {crit}.", ex_crit_vs:"{min} VS per day, Monday to Friday", ex_crit_don:"{target} donations over the week",
+ cap_note:"Each day counts for 100 % at most: {dbl} one day then 0 the next = 50 % over those two days.",
+ res_help:"Only <b>Monday to Friday</b> scores count. Daily target: <b>{min}</b> (red cells = below target). % VS = average of the 5 days, each day capped at 100 %. Donations: enter each player's <b>weekly total</b>{don}.",
+ set_vsmin:"Daily VS target per player (Monday → Friday)", set_vsmin_help:"Only Monday to Friday scores count. Each day counts for at most 100 % of the target: exceeding it one day doesn't make up for another day. Input examples: “7.2M”, “7.2”.",
+ set_elig_help:"Thresholds: VS = {pct} % of {min} per day on average, Monday to Friday (days capped at 100 %){don}. Both must be met. 0 = rule off.",
+ set_elig_don:" · donations <b>{d}</b> over the week (target {dt})", k_under:"Days below target" },
+ar:{ ex_rule:"القاعدة: تحقيق {pct} % على الأقل من أهداف الأسبوع الماضي — {crit}.", ex_crit_vs:"‏{min} من VS يوميًا من الاثنين إلى الجمعة", ex_crit_don:"‏{target} من التبرعات خلال الأسبوع",
+ cap_note:"يُحتسب كل يوم بحد أقصى 100 %: ‏{dbl} في يوم ثم 0 في اليوم التالي = 50 % على هذين اليومين.",
+ res_help:"تُحتسب نتائج <b>الاثنين إلى الجمعة</b> فقط. الهدف اليومي: <b>{min}</b> (الخانات الحمراء = دون الهدف). ‏% VS = متوسط الأيام الخمسة، وكل يوم بحد أقصى 100 %. التبرعات: أدخل <b>مجموع الأسبوع</b> لكل لاعب{don}.",
+ set_vsmin:"هدف VS اليومي لكل لاعب (الاثنين ← الجمعة)", set_vsmin_help:"تُحتسب نتائج الاثنين إلى الجمعة فقط. يُحتسب كل يوم بحد أقصى 100 % من الهدف: تجاوز الهدف في يوم لا يعوّض يومًا آخر. أمثلة: «7.2M» و«7,2».",
+ set_elig_help:"الحدود: VS = ‏{pct} % من {min} يوميًا في المتوسط من الاثنين إلى الجمعة (كل يوم بحد أقصى 100 %){don}. يجب تحقيق الاثنين. 0 = القاعدة معطّلة.",
+ set_elig_don:" · التبرعات <b>{d}</b> خلال الأسبوع (الهدف {dt})", k_under:"أيام دون الهدف" },
+id:{ ex_rule:"Aturan: capai minimal {pct} % dari target minggu lalu — {crit}.", ex_crit_vs:"{min} VS per hari, Senin sampai Jumat", ex_crit_don:"{target} donasi dalam seminggu",
+ cap_note:"Setiap hari dihitung maksimal 100 %: {dbl} pada satu hari lalu 0 keesokannya = 50 % untuk dua hari itu.",
+ res_help:"Hanya skor <b>Senin sampai Jumat</b> yang dihitung. Target harian: <b>{min}</b> (kotak merah = di bawah target). % VS = rata-rata 5 hari, tiap hari maksimal 100 %. Donasi: isi <b>total mingguan</b> tiap pemain{don}.",
+ set_vsmin:"Target VS harian per pemain (Senin → Jumat)", set_vsmin_help:"Hanya skor Senin sampai Jumat yang dihitung. Setiap hari dihitung maksimal 100 % dari target: melebihi target di satu hari tidak menutupi hari lain. Contoh isian: “7.2M”, “7,2”.",
+ set_elig_help:"Batas: VS = rata-rata {pct} % dari {min} per hari, Senin–Jumat (tiap hari maksimal 100 %){don}. Keduanya harus tercapai. 0 = aturan nonaktif.",
+ set_elig_don:" · donasi <b>{d}</b> dalam seminggu (target {dt})", k_under:"Hari di bawah target" },
+de:{ ex_rule:"Regel: mindestens {pct} % der Ziele der Vorwoche erreichen — {crit}.", ex_crit_vs:"{min} VS pro Tag, Montag bis Freitag", ex_crit_don:"{target} Spenden in der Woche",
+ cap_note:"Jeder Tag zählt höchstens 100 %: {dbl} an einem Tag und 0 am nächsten = 50 % für diese zwei Tage.",
+ res_help:"Nur die Werte von <b>Montag bis Freitag</b> zählen. Tagesziel: <b>{min}</b> (rote Felder = darunter). % VS = Durchschnitt der 5 Tage, jeder Tag auf 100 % begrenzt. Spenden: die <b>Wochensumme</b> je Spieler eintragen{don}.",
+ set_vsmin:"Tägliches VS-Ziel pro Spieler (Montag → Freitag)", set_vsmin_help:"Nur die Werte von Montag bis Freitag zählen. Jeder Tag zählt höchstens 100 % des Ziels: Ein Übertreffen an einem Tag gleicht keinen anderen Tag aus. Eingabebeispiele: „7.2M“, „7,2“.",
+ set_elig_help:"Schwellen: VS = im Schnitt {pct} % von {min} pro Tag, Montag bis Freitag (Tage auf 100 % begrenzt){don}. Beide müssen erreicht werden. 0 = Regel aus.",
+ set_elig_don:" · Spenden <b>{d}</b> in der Woche (Ziel {dt})", k_under:"Tage unter dem Ziel" }
+};
+for(const k in I18N_PATCH) Object.assign(I18N[k], I18N_PATCH[k]);
+// Livre d'alliance
+const I18N_BOOK = {
+fr:{ book_title:"📖 Livre d'alliance", book_help:"Jusqu'à 3 noms par catégorie et par jour (1er, 2e, 3e). La catégorie Donation n'est pas présente tous les jours : laisse-la vide ces jours-là.",
+ cat_mvp:"MVP", cat_don:"Donation", cat_ex:"Exercice champions", cat_grind:"Grind King (endurance utilisée)",
+ book_tally:"🏅 Palmarès de la semaine", book_tally_help:"Nombre de citations dans le livre d'alliance, toutes catégories et tous jours confondus.", book_none:"Rien de saisi pour cette semaine.", th_total:"Total",
+ book_dup:"Ce joueur est déjà cité dans cette catégorie ce jour-là." },
+en:{ book_title:"📖 Alliance book", book_help:"Up to 3 names per category and per day (1st, 2nd, 3rd). Donation isn't shown every day: leave it empty on those days.",
+ cat_mvp:"MVP", cat_don:"Donation", cat_ex:"Exercise champions", cat_grind:"Grind King (stamina used)",
+ book_tally:"🏅 Weekly honours", book_tally_help:"Number of mentions in the alliance book, all categories and days combined.", book_none:"Nothing entered this week.", th_total:"Total",
+ book_dup:"This player is already listed in this category that day." },
+ar:{ book_title:"📖 سجل التحالف", book_help:"حتى 3 أسماء لكل فئة في كل يوم (الأول، الثاني، الثالث). فئة التبرع لا تظهر كل يوم: اتركها فارغة في تلك الأيام.",
+ cat_mvp:"MVP", cat_don:"التبرع", cat_ex:"أبطال التمرين", cat_grind:"Grind King (التحمّل المستخدم)",
+ book_tally:"🏅 حصيلة الأسبوع", book_tally_help:"عدد مرات الذكر في سجل التحالف، لكل الفئات والأيام.", book_none:"لم يُدخل شيء لهذا الأسبوع.", th_total:"المجموع",
+ book_dup:"هذا اللاعب مذكور بالفعل في هذه الفئة في ذلك اليوم." },
+id:{ book_title:"📖 Buku aliansi", book_help:"Hingga 3 nama per kategori per hari (ke-1, ke-2, ke-3). Kategori Donasi tidak muncul setiap hari: biarkan kosong pada hari itu.",
+ cat_mvp:"MVP", cat_don:"Donasi", cat_ex:"Juara latihan", cat_grind:"Grind King (stamina terpakai)",
+ book_tally:"🏅 Rekap minggu ini", book_tally_help:"Jumlah kemunculan di buku aliansi, semua kategori dan hari digabung.", book_none:"Belum ada isian minggu ini.", th_total:"Total",
+ book_dup:"Pemain ini sudah tercantum di kategori ini pada hari itu." },
+de:{ book_title:"📖 Allianzbuch", book_help:"Bis zu 3 Namen pro Kategorie und Tag (1., 2., 3.). Spenden gibt es nicht jeden Tag: an diesen Tagen leer lassen.",
+ cat_mvp:"MVP", cat_don:"Spenden", cat_ex:"Übungschampions", cat_grind:"Grind King (verbrauchte Ausdauer)",
+ book_tally:"🏅 Wochenbilanz", book_tally_help:"Anzahl der Nennungen im Allianzbuch über alle Kategorien und Tage.", book_none:"Für diese Woche nichts eingetragen.", th_total:"Gesamt",
+ book_dup:"Dieser Spieler steht an diesem Tag bereits in dieser Kategorie." }
+};
+for(const k in I18N_BOOK) Object.assign(I18N[k], I18N_BOOK[k]);
+const I18N_WEEK={
+fr:{ tab_week:"🗓️ Semaine", rm_title:"🗓️ Feuille de route", rm_flow:"Les résultats saisis cette semaine décident des trains et VIP de la semaine suivante ({next}).",
+ rm_step_vs:"Scores VS (lun. → ven.)", rm_step_don:"Dons de la semaine", rm_step_book:"Livre d'alliance (7 jours)", rm_step_trains:"Trains de la semaine suivante",
+ rm_enter:"Saisir", rm_open:"Ouvrir", rm_gen_next:"⚡ Générer", rm_days_title:"📅 Jour par jour", rm_vs_count:"VS : {n}/{t}", rm_no_vs:"Pas de VS compté",
+ rm_book_ok:"Livre ✔", rm_book_todo:"Livre à saisir", rm_prep_title:"🔮 Préparation de la semaine suivante ({next})",
+ rm_prep_help:"Projection en direct à partir des résultats déjà saisis (VS calculé sur les jours saisis) : elle évolue jusqu'au vendredi.",
+ rm_top7:"Conducteurs pressentis (top 7)", rm_risk:"Sous les {pct} % à ce stade", rm_risk_none:"Personne pour l'instant 👏", rm_trains_done:"{n}/7 jours attribués", rm_todo:"à saisir",
+ ann_week_title:"📣 Annonces de la semaine", ann_ph:"Nouvelle annonce (rendez-vous, consigne, rappel…)", ann_imp:"Important", ann_add:"Publier",
+ ann_none:"Aucune annonce pour cette semaine.", ann_all_week:"Toute la semaine", ann_del_confirm:"Supprimer cette annonce ?", ann_empty:"Écris le texte de l'annonce." },
+en:{ tab_week:"🗓️ Week", rm_title:"🗓️ Weekly roadmap", rm_flow:"Results entered this week decide the trains and VIPs of the following week ({next}).",
+ rm_step_vs:"VS scores (Mon → Fri)", rm_step_don:"Weekly donations", rm_step_book:"Alliance book (7 days)", rm_step_trains:"Next week's trains",
+ rm_enter:"Enter", rm_open:"Open", rm_gen_next:"⚡ Generate", rm_days_title:"📅 Day by day", rm_vs_count:"VS: {n}/{t}", rm_no_vs:"No VS counted",
+ rm_book_ok:"Book ✔", rm_book_todo:"Book to fill", rm_prep_title:"🔮 Preparing next week ({next})",
+ rm_prep_help:"Live projection from results entered so far (VS over the days entered): it changes until Friday.",
+ rm_top7:"Likely conductors (top 7)", rm_risk:"Below {pct} % so far", rm_risk_none:"Nobody so far 👏", rm_trains_done:"{n}/7 days assigned", rm_todo:"to enter",
+ ann_week_title:"📣 This week's announcements", ann_ph:"New announcement (meeting, instruction, reminder…)", ann_imp:"Important", ann_add:"Post",
+ ann_none:"No announcements this week.", ann_all_week:"All week", ann_del_confirm:"Delete this announcement?", ann_empty:"Write the announcement text." },
+ar:{ tab_week:"🗓️ الأسبوع", rm_title:"🗓️ خطة الأسبوع", rm_flow:"النتائج المُدخلة هذا الأسبوع تحدد قطارات وVIP الأسبوع التالي ({next}).",
+ rm_step_vs:"نتائج VS (الاثنين ← الجمعة)", rm_step_don:"تبرعات الأسبوع", rm_step_book:"سجل التحالف (7 أيام)", rm_step_trains:"قطارات الأسبوع التالي",
+ rm_enter:"إدخال", rm_open:"فتح", rm_gen_next:"⚡ إنشاء", rm_days_title:"📅 يومًا بيوم", rm_vs_count:"VS: ‏{n}/{t}", rm_no_vs:"لا يُحتسب VS",
+ rm_book_ok:"السجل ✔", rm_book_todo:"السجل للإدخال", rm_prep_title:"🔮 تحضير الأسبوع التالي ({next})",
+ rm_prep_help:"توقّع مباشر من النتائج المُدخلة حتى الآن (VS على الأيام المُدخلة): يتغير حتى الجمعة.",
+ rm_top7:"السائقون المتوقعون (أفضل 7)", rm_risk:"دون {pct} % حتى الآن", rm_risk_none:"لا أحد حتى الآن 👏", rm_trains_done:"{n}/7 أيام مُعيّنة", rm_todo:"للإدخال",
+ ann_week_title:"📣 إعلانات الأسبوع", ann_ph:"إعلان جديد (موعد، تعليمات، تذكير…)", ann_imp:"مهم", ann_add:"نشر",
+ ann_none:"لا توجد إعلانات هذا الأسبوع.", ann_all_week:"طوال الأسبوع", ann_del_confirm:"حذف هذا الإعلان؟", ann_empty:"اكتب نص الإعلان." },
+id:{ tab_week:"🗓️ Minggu", rm_title:"🗓️ Peta jalan mingguan", rm_flow:"Hasil yang diisi minggu ini menentukan kereta dan VIP minggu berikutnya ({next}).",
+ rm_step_vs:"Skor VS (Sen → Jum)", rm_step_don:"Donasi mingguan", rm_step_book:"Buku aliansi (7 hari)", rm_step_trains:"Kereta minggu depan",
+ rm_enter:"Isi", rm_open:"Buka", rm_gen_next:"⚡ Buat", rm_days_title:"📅 Hari demi hari", rm_vs_count:"VS: {n}/{t}", rm_no_vs:"VS tidak dihitung",
+ rm_book_ok:"Buku ✔", rm_book_todo:"Buku belum diisi", rm_prep_title:"🔮 Persiapan minggu depan ({next})",
+ rm_prep_help:"Proyeksi langsung dari hasil yang sudah diisi (VS dihitung dari hari yang terisi): berubah sampai Jumat.",
+ rm_top7:"Calon masinis (7 teratas)", rm_risk:"Di bawah {pct} % sejauh ini", rm_risk_none:"Belum ada 👏", rm_trains_done:"{n}/7 hari terisi", rm_todo:"belum diisi",
+ ann_week_title:"📣 Pengumuman minggu ini", ann_ph:"Pengumuman baru (jadwal, instruksi, pengingat…)", ann_imp:"Penting", ann_add:"Kirim",
+ ann_none:"Belum ada pengumuman minggu ini.", ann_all_week:"Sepanjang minggu", ann_del_confirm:"Hapus pengumuman ini?", ann_empty:"Tulis isi pengumuman." },
+de:{ tab_week:"🗓️ Woche", rm_title:"🗓️ Wochenfahrplan", rm_flow:"Die diese Woche eingetragenen Ergebnisse bestimmen Züge und VIP der Folgewoche ({next}).",
+ rm_step_vs:"VS-Punkte (Mo → Fr)", rm_step_don:"Wochenspenden", rm_step_book:"Allianzbuch (7 Tage)", rm_step_trains:"Züge der nächsten Woche",
+ rm_enter:"Eintragen", rm_open:"Öffnen", rm_gen_next:"⚡ Erstellen", rm_days_title:"📅 Tag für Tag", rm_vs_count:"VS: {n}/{t}", rm_no_vs:"Kein VS gezählt",
+ rm_book_ok:"Buch ✔", rm_book_todo:"Buch offen", rm_prep_title:"🔮 Vorbereitung nächste Woche ({next})",
+ rm_prep_help:"Live-Prognose aus den bisher eingetragenen Ergebnissen (VS über die eingetragenen Tage): ändert sich bis Freitag.",
+ rm_top7:"Voraussichtliche Zugführer (Top 7)", rm_risk:"Bisher unter {pct} %", rm_risk_none:"Bisher niemand 👏", rm_trains_done:"{n}/7 Tage vergeben", rm_todo:"offen",
+ ann_week_title:"📣 Ankündigungen der Woche", ann_ph:"Neue Ankündigung (Termin, Anweisung, Erinnerung…)", ann_imp:"Wichtig", ann_add:"Veröffentlichen",
+ ann_none:"Keine Ankündigungen diese Woche.", ann_all_week:"Ganze Woche", ann_del_confirm:"Diese Ankündigung löschen?", ann_empty:"Schreibe den Text der Ankündigung." }
+};
+for(const k in I18N_WEEK) Object.assign(I18N[k], I18N_WEEK[k]);
+Object.assign(I18N.fr,{k_ex:"Ex-membres", ex_note_ph:"Pourquoi ? (départ, exclusion, autre alliance, date…)", ex_hint:"Rang EX = ancien membre : il sort des trains, du VS et du Desert Storm, son historique est conservé. Indique la raison dans la note. Filtre « ex » pour les retrouver.", ex_toast:"Membre passé en EX : précise la raison dans la note."});
+Object.assign(I18N.en,{k_ex:"Former members", ex_note_ph:"Why? (left, kicked, other alliance, date…)", ex_hint:"Rank EX = former member: removed from trains, VS and Desert Storm, history kept. Write the reason in the note. Filter “ex” to find them.", ex_toast:"Member set to EX: add the reason in the note."});
+Object.assign(I18N.ar,{k_ex:"أعضاء سابقون", ex_note_ph:"لماذا؟ (مغادرة، طرد، تحالف آخر، التاريخ…)", ex_hint:"الرتبة EX = عضو سابق: يُستبعد من القطارات وVS وDesert Storm مع الاحتفاظ بسجله. اكتب السبب في الملاحظة. استخدم التصفية «ex» للعثور عليهم.", ex_toast:"تم تحويل العضو إلى EX: اكتب السبب في الملاحظة."});
+Object.assign(I18N.id,{k_ex:"Mantan anggota", ex_note_ph:"Alasan? (keluar, dikeluarkan, aliansi lain, tanggal…)", ex_hint:"Pangkat EX = mantan anggota: dikeluarkan dari kereta, VS, dan Desert Storm, riwayat tetap disimpan. Tulis alasannya di catatan. Saring “ex” untuk menemukannya.", ex_toast:"Anggota diubah ke EX: tulis alasannya di catatan."});
+Object.assign(I18N.de,{k_ex:"Ehemalige", ex_note_ph:"Warum? (verlassen, gekickt, andere Allianz, Datum…)", ex_hint:"Rang EX = ehemaliges Mitglied: aus Zügen, VS und Desert Storm entfernt, Historie bleibt erhalten. Grund in die Notiz schreiben. Mit Filter „ex“ wiederfinden.", ex_toast:"Mitglied auf EX gesetzt: Grund in der Notiz angeben."});
+Object.assign(I18N.fr,{tab_week:"🗓️ Vue d'ensemble",tab_trains:"🚂 Désignations",tab_results:"📊 Résultats",tab_fc:"🔮 Prévisions S+1",wb_prev:"Semaine précédente",wb_nextbtn:"Semaine suivante",wb_cur:"Semaine en cours",wb_past:"Semaine passée",wb_next:"Semaine à venir",wb_week:"semaine {n}",wb_back:"Retour à la semaine",
+ fc_title:"🔮 Prévisions — semaine du {next}",fc_help:"Construites à partir des résultats de la semaine {cur} : trains, VIP et exclusions de la semaine suivante.",fc_partial:"Projection : {n}/{t} jours de VS saisis",fc_final:"Semaine VS complète : planning définitif",
+ fc_projected:"Planning projeté",fc_validated:"Planning validé",fc_validate:"✔ Valider ce planning",fc_regen:"⚡ Régénérer",fc_see:"Voir / ajuster",fc_warn:"Saisie incomplète : ce planning bouge encore. La validation n'est possible que quand le VS du lundi au vendredi est saisi.",fc_teaser:"Trains, VIP et exclusions de la semaine suivante, calculés en direct.",fc_open:"Voir les prévisions →"});
+Object.assign(I18N.en,{tab_week:"🗓️ Overview",tab_trains:"🚂 Assignments",tab_results:"📊 Results",tab_fc:"🔮 Next week",wb_prev:"Previous week",wb_nextbtn:"Next week",wb_cur:"Current week",wb_past:"Past week",wb_next:"Upcoming week",wb_week:"week {n}",wb_back:"Back to the week",
+ fc_title:"🔮 Forecast — week {next}",fc_help:"Built from the results of week {cur}: next week's trains, VIPs and exclusions.",fc_partial:"Projection: {n}/{t} VS days entered",fc_final:"VS week complete: final schedule",
+ fc_projected:"Projected schedule",fc_validated:"Validated schedule",fc_validate:"✔ Validate this schedule",fc_regen:"⚡ Regenerate",fc_see:"View / adjust",fc_warn:"Entry incomplete: this schedule can still change. Validation is possible once Monday to Friday VS is entered.",fc_teaser:"Next week's trains, VIPs and exclusions, computed live.",fc_open:"See forecast →"});
+Object.assign(I18N.ar,{tab_week:"🗓️ نظرة عامة",tab_trains:"🚂 التعيينات",tab_results:"📊 النتائج",tab_fc:"🔮 الأسبوع القادم",wb_prev:"الأسبوع السابق",wb_nextbtn:"الأسبوع التالي",wb_cur:"الأسبوع الحالي",wb_past:"أسبوع منتهٍ",wb_next:"الأسبوع القادم",wb_week:"الأسبوع {n}",wb_back:"العودة إلى الأسبوع",
+ fc_title:"🔮 التوقعات — أسبوع {next}",fc_help:"مبنية على نتائج أسبوع {cur}: قطارات وVIP واستبعادات الأسبوع التالي.",fc_partial:"توقّع: {n}/{t} أيام VS مُدخلة",fc_final:"أسبوع VS مكتمل: الجدول نهائي",
+ fc_projected:"الجدول المتوقع",fc_validated:"الجدول المعتمد",fc_validate:"✔ اعتماد هذا الجدول",fc_regen:"⚡ إعادة الإنشاء",fc_see:"عرض / تعديل",fc_warn:"الإدخال غير مكتمل: قد يتغير الجدول. الاعتماد ممكن بعد إدخال VS من الاثنين إلى الجمعة.",fc_teaser:"قطارات وVIP واستبعادات الأسبوع التالي، محسوبة مباشرة.",fc_open:"عرض التوقعات ←"});
+Object.assign(I18N.id,{tab_week:"🗓️ Ringkasan",tab_trains:"🚂 Penunjukan",tab_results:"📊 Hasil",tab_fc:"🔮 Minggu depan",wb_prev:"Minggu sebelumnya",wb_nextbtn:"Minggu berikutnya",wb_cur:"Minggu berjalan",wb_past:"Minggu lalu",wb_next:"Minggu mendatang",wb_week:"minggu {n}",wb_back:"Kembali ke minggu",
+ fc_title:"🔮 Prakiraan — minggu {next}",fc_help:"Dibangun dari hasil minggu {cur}: kereta, VIP, dan pengecualian minggu berikutnya.",fc_partial:"Proyeksi: {n}/{t} hari VS terisi",fc_final:"Minggu VS lengkap: jadwal final",
+ fc_projected:"Jadwal proyeksi",fc_validated:"Jadwal disahkan",fc_validate:"✔ Sahkan jadwal ini",fc_regen:"⚡ Buat ulang",fc_see:"Lihat / sesuaikan",fc_warn:"Isian belum lengkap: jadwal ini masih bisa berubah. Pengesahan bisa dilakukan setelah VS Senin–Jumat terisi.",fc_teaser:"Kereta, VIP, dan pengecualian minggu depan, dihitung langsung.",fc_open:"Lihat prakiraan →"});
+Object.assign(I18N.de,{tab_week:"🗓️ Übersicht",tab_trains:"🚂 Einteilung",tab_results:"📊 Ergebnisse",tab_fc:"🔮 Nächste Woche",wb_prev:"Vorige Woche",wb_nextbtn:"Nächste Woche",wb_cur:"Laufende Woche",wb_past:"Vergangene Woche",wb_next:"Kommende Woche",wb_week:"Woche {n}",wb_back:"Zurück zur Woche",
+ fc_title:"🔮 Prognose — Woche {next}",fc_help:"Aus den Ergebnissen der Woche {cur}: Züge, VIP und Ausschlüsse der Folgewoche.",fc_partial:"Prognose: {n}/{t} VS-Tage eingetragen",fc_final:"VS-Woche vollständig: endgültiger Plan",
+ fc_projected:"Voraussichtlicher Plan",fc_validated:"Freigegebener Plan",fc_validate:"✔ Diesen Plan freigeben",fc_regen:"⚡ Neu erstellen",fc_see:"Ansehen / anpassen",fc_warn:"Eingabe unvollständig: Der Plan kann sich noch ändern. Freigabe möglich, sobald VS Montag bis Freitag eingetragen ist.",fc_teaser:"Züge, VIP und Ausschlüsse der Folgewoche, live berechnet.",fc_open:"Zur Prognose →"});
+Object.assign(I18N.fr,{lbl_don:"Dons",rule_vs:"VS {req} % de {min}/jour",rule_don:"dons {req} % de {dt}/semaine",rule_line:"Objectif : {parts} = {total} points requis (chaque critère plafonné à 100 %, un surplus compense l'autre ; planchers VS {fv} %, dons {fd} %).",ov_under:"Sous les objectifs",ex_basis:"calculé sur la semaine {w}",tm_rule2:"📐 {rule}",rq_under:"Sous les objectifs",rq_ok:"Objectifs atteints",obj_title:"Objectifs de la semaine",obj_help:"Règle utilisée partout (vue d'ensemble, exclusions trains/VIP, prévisions, message). Un critère n'est compté que si ses données sont saisies.",obj_crit:"Critère",obj_target:"Objectif",obj_req:"% visé",obj_floor:"Plancher",obj_vs_hint:"(lun. → ven., jours plafonnés)",obj_don_hint:"(total de la semaine)",obj_day:"jour",obj_week:"semaine",obj_example:"Exemple de compensation : VS {vs} % + dons {d} % passe aussi.",obj_see:"Les objectifs et le seuil d'exclusion se règlent dans ⚙️ Configuration › VS & dons.",ex_inactive:"Pas encore de résultats pour la semaine précédente : la règle s'appliquera dès leur saisie."});
+Object.assign(I18N.fr,{who_title:"Qui suis-je ?",who_help:"Choisis ton pseudo dans le jeu : l'outil mettra en avant tes résultats, tes jours de conducteur/VIP et ton poste au Desert Storm.",who_search:"Rechercher mon pseudo",who_skip:"Plus tard",who_unlink:"Je ne suis pas dans la liste",who_none:"Qui suis-je ?",who_note:"Le lien est enregistré avec ton compte claude.ai si ton accès le permet, sinon dans ce navigateur. Cela ne donne aucun droit supplémentaire.",me_title:"Ma semaine — {name}",me_nodata:"Pas encore de résultats",me_below:"Sous les objectifs",me_ok:"Objectifs atteints",me_days:"jours",me_score:"Score",me_this:"Mes trains cette semaine :",me_next:"Semaine prochaine :",me_none:"aucun",lk_title:"Compte(s) claude.ai lié(s) à ce pseudo",lk_unlink:"Délier ce compte",lk_confirm:"Délier ce compte claude.ai de ce pseudo ?",lk_hint:"🔗 = pseudo lié à un compte claude.ai ({n} lien(s) enregistré(s)). Les Lecteurs ne peuvent lier qu'en local, dans leur navigateur."});
+Object.assign(I18N.fr,{ov_drivers:"Conducteurs & VIP jour par jour",ov_under_title:"Sous les objectifs ({pct} %)",ov_basis:"Calculé sur :",ov_basis_vs:"VS des jours saisis ({days}), chaque jour plafonné à 100 %",ov_basis_don:"dons de la semaine",ov_no_don:"dons non saisis : non pris en compte",ov_nodata:"Aucun résultat saisi pour cette semaine : la liste apparaîtra dès la première saisie."});
+Object.assign(I18N.en,{lbl_don:"Donations",rule_vs:"VS {req} % of {min}/day",rule_don:"donations {req} % of {dt}/week",rule_line:"Target: {parts} = {total} points required (each criterion capped at 100 %, a surplus offsets the other; floors VS {fv} %, donations {fd} %).",ov_under:"Below targets",ex_basis:"based on week {w}",tm_rule2:"📐 {rule}",rq_under:"Below targets",rq_ok:"Targets met",obj_title:"Weekly targets",obj_help:"Rule used everywhere (overview, train/VIP exclusions, forecast, message). A criterion only counts once its data is entered.",obj_crit:"Criterion",obj_target:"Target",obj_req:"% required",obj_floor:"Floor",obj_vs_hint:"(Mon → Fri, days capped)",obj_don_hint:"(weekly total)",obj_day:"day",obj_week:"week",obj_example:"Offset example: VS {vs} % + donations {d} % also passes.",obj_see:"Targets and the exclusion threshold are set in ⚙️ Configuration › VS & donations."});
+Object.assign(I18N.en,{who_title:"Who am I?",who_help:"Pick your in-game name: the tool will highlight your results, your conductor/VIP days and your Desert Storm post.",who_search:"Search my name",who_skip:"Later",who_unlink:"I'm not in the list",who_none:"Who am I?",who_note:"The link is saved with your claude.ai account if your access allows it, otherwise in this browser. It grants no extra rights.",me_title:"My week — {name}",me_nodata:"No results yet",me_below:"Below targets",me_ok:"Targets met",me_days:"days",me_score:"Score",me_this:"My trains this week:",me_next:"Next week:",me_none:"none",lk_title:"claude.ai account(s) linked to this name",lk_unlink:"Unlink this account",lk_confirm:"Unlink this claude.ai account from this name?",lk_hint:"🔗 = name linked to a claude.ai account ({n} link(s) saved). Viewers can only link locally, in their browser."});
+Object.assign(I18N.en,{ov_drivers:"Drivers & VIP day by day",ov_under_title:"Below targets ({pct} %)",ov_basis:"Based on:",ov_basis_vs:"VS of the days entered ({days}), each day capped at 100 %",ov_basis_don:"weekly donations",ov_no_don:"donations not entered: not counted",ov_nodata:"No results entered for this week yet: the list appears with the first entry."});
+Object.assign(I18N.ar,{lbl_don:"التبرعات",rule_vs:"VS ‏{req} % من {min}/يوم",rule_don:"التبرعات {req} % من {dt}/أسبوع",rule_line:"الهدف: {parts} = {total} نقطة مطلوبة (كل معيار بحد أقصى 100 %، والفائض يعوّض الآخر؛ الحد الأدنى VS ‏{fv} %، التبرعات {fd} %).",ov_under:"دون الأهداف",ex_basis:"محسوب على أسبوع {w}",tm_rule2:"📐 {rule}",rq_under:"دون الأهداف",rq_ok:"الأهداف محققة",obj_title:"أهداف الأسبوع",obj_help:"قاعدة مستخدمة في كل مكان. لا يُحتسب المعيار إلا بعد إدخال بياناته.",obj_crit:"المعيار",obj_target:"الهدف",obj_req:"% المطلوب",obj_floor:"الحد الأدنى",obj_vs_hint:"(الاثنين ← الجمعة)",obj_don_hint:"(مجموع الأسبوع)",obj_day:"يوم",obj_week:"أسبوع",obj_example:"مثال تعويض: VS ‏{vs} % + تبرعات {d} % مقبول أيضًا.",obj_see:"تُضبط الأهداف في ⚙️ الإعدادات › VS والتبرعات."});
+Object.assign(I18N.ar,{who_title:"من أنا؟",who_help:"اختر اسمك في اللعبة: ستُبرز الأداة نتائجك وأيام القيادة/VIP وموقعك في Desert Storm.",who_search:"ابحث عن اسمي",who_skip:"لاحقًا",who_unlink:"لست في القائمة",who_none:"من أنا؟",who_note:"يُحفظ الربط مع حساب claude.ai إن سمحت صلاحيتك، وإلا في هذا المتصفح. لا يمنح أي صلاحية إضافية.",me_title:"أسبوعي — {name}",me_nodata:"لا نتائج بعد",me_below:"دون الأهداف",me_ok:"الأهداف محققة",me_days:"أيام",me_score:"النقاط",me_this:"قطاراتي هذا الأسبوع:",me_next:"الأسبوع القادم:",me_none:"لا شيء",lk_title:"حسابات claude.ai المرتبطة بهذا الاسم",lk_unlink:"فك ربط هذا الحساب",lk_confirm:"فك ربط حساب claude.ai هذا من الاسم؟",lk_hint:"🔗 = اسم مرتبط بحساب claude.ai ({n} ربط). المشاهدون يربطون محليًا فقط."});
+Object.assign(I18N.ar,{ov_drivers:"السائقون وVIP يومًا بيوم",ov_under_title:"دون الأهداف ({pct} %)",ov_basis:"محسوب على:",ov_basis_vs:"VS للأيام المُدخلة ({days})، كل يوم بحد أقصى 100 %",ov_basis_don:"تبرعات الأسبوع",ov_no_don:"التبرعات غير مُدخلة: لا تُحتسب",ov_nodata:"لا توجد نتائج لهذا الأسبوع بعد: ستظهر القائمة مع أول إدخال."});
+Object.assign(I18N.id,{lbl_don:"Donasi",rule_vs:"VS {req} % dari {min}/hari",rule_don:"donasi {req} % dari {dt}/minggu",rule_line:"Target: {parts} = {total} poin dibutuhkan (tiap kriteria maks 100 %, kelebihan menutupi yang lain; batas bawah VS {fv} %, donasi {fd} %).",ov_under:"Di bawah target",ex_basis:"dihitung dari minggu {w}",tm_rule2:"📐 {rule}",rq_under:"Di bawah target",rq_ok:"Target tercapai",obj_title:"Target mingguan",obj_help:"Aturan dipakai di semua tempat. Kriteria hanya dihitung jika datanya sudah diisi.",obj_crit:"Kriteria",obj_target:"Target",obj_req:"% dibutuhkan",obj_floor:"Batas bawah",obj_vs_hint:"(Sen → Jum, per hari maks)",obj_don_hint:"(total mingguan)",obj_day:"hari",obj_week:"minggu",obj_example:"Contoh kompensasi: VS {vs} % + donasi {d} % juga lolos.",obj_see:"Target diatur di ⚙️ Konfigurasi › VS & donasi."});
+Object.assign(I18N.id,{who_title:"Siapa saya?",who_help:"Pilih nama di game: alat ini akan menyorot hasilmu, hari masinis/VIP, dan posisimu di Desert Storm.",who_search:"Cari namaku",who_skip:"Nanti",who_unlink:"Saya tidak ada di daftar",who_none:"Siapa saya?",who_note:"Tautan disimpan di akun claude.ai jika aksesmu mengizinkan, jika tidak di browser ini. Tidak memberi hak tambahan.",me_title:"Mingguku — {name}",me_nodata:"Belum ada hasil",me_below:"Di bawah target",me_ok:"Target tercapai",me_days:"hari",me_score:"Skor",me_this:"Keretaku minggu ini:",me_next:"Minggu depan:",me_none:"tidak ada",lk_title:"Akun claude.ai yang tertaut ke nama ini",lk_unlink:"Lepas tautan akun ini",lk_confirm:"Lepas tautan akun claude.ai ini dari nama ini?",lk_hint:"🔗 = nama tertaut ke akun claude.ai ({n} tautan). Pemirsa hanya bisa menautkan secara lokal."});
+Object.assign(I18N.id,{ov_drivers:"Masinis & VIP per hari",ov_under_title:"Di bawah target ({pct} %)",ov_basis:"Dihitung dari:",ov_basis_vs:"VS hari yang terisi ({days}), tiap hari maksimal 100 %",ov_basis_don:"donasi mingguan",ov_no_don:"donasi belum diisi: tidak dihitung",ov_nodata:"Belum ada hasil minggu ini: daftar muncul setelah isian pertama."});
+Object.assign(I18N.de,{lbl_don:"Spenden",rule_vs:"VS {req} % von {min}/Tag",rule_don:"Spenden {req} % von {dt}/Woche",rule_line:"Ziel: {parts} = {total} Punkte nötig (jedes Kriterium max. 100 %, ein Überschuss gleicht das andere aus; Untergrenzen VS {fv} %, Spenden {fd} %).",ov_under:"Unter den Zielen",ex_basis:"berechnet auf Woche {w}",tm_rule2:"📐 {rule}",rq_under:"Unter den Zielen",rq_ok:"Ziele erreicht",obj_title:"Wochenziele",obj_help:"Regel gilt überall (Übersicht, Zug-/VIP-Ausschluss, Prognose, Nachricht). Ein Kriterium zählt erst, wenn Daten eingetragen sind.",obj_crit:"Kriterium",obj_target:"Ziel",obj_req:"% verlangt",obj_floor:"Untergrenze",obj_vs_hint:"(Mo → Fr, Tage gedeckelt)",obj_don_hint:"(Wochensumme)",obj_day:"Tag",obj_week:"Woche",obj_example:"Ausgleichsbeispiel: VS {vs} % + Spenden {d} % besteht auch.",obj_see:"Ziele werden unter ⚙️ Konfiguration › VS & Spenden eingestellt."});
+Object.assign(I18N.de,{who_title:"Wer bin ich?",who_help:"Wähle deinen Spielnamen: Das Tool hebt deine Ergebnisse, Zugführer-/VIP-Tage und deinen Desert-Storm-Posten hervor.",who_search:"Meinen Namen suchen",who_skip:"Später",who_unlink:"Ich stehe nicht in der Liste",who_none:"Wer bin ich?",who_note:"Die Verknüpfung wird mit deinem claude.ai-Konto gespeichert, sofern dein Zugriff es erlaubt, sonst in diesem Browser. Sie gibt keine zusätzlichen Rechte.",me_title:"Meine Woche — {name}",me_nodata:"Noch keine Ergebnisse",me_below:"Unter den Zielen",me_ok:"Ziele erreicht",me_days:"Tage",me_score:"Punkte",me_this:"Meine Züge diese Woche:",me_next:"Nächste Woche:",me_none:"keine",lk_title:"Mit diesem Namen verknüpfte claude.ai-Konten",lk_unlink:"Konto trennen",lk_confirm:"Dieses claude.ai-Konto vom Namen trennen?",lk_hint:"🔗 = Name mit claude.ai-Konto verknüpft ({n} Verknüpfung(en)). Betrachter können nur lokal verknüpfen."});
+Object.assign(I18N.de,{ov_drivers:"Zugführer & VIP Tag für Tag",ov_under_title:"Unter den Zielen ({pct} %)",ov_basis:"Berechnet aus:",ov_basis_vs:"VS der eingetragenen Tage ({days}), jeder Tag auf 100 % begrenzt",ov_basis_don:"Wochenspenden",ov_no_don:"Spenden nicht eingetragen: nicht berücksichtigt",ov_nodata:"Für diese Woche noch keine Ergebnisse: Die Liste erscheint mit der ersten Eingabe."});
+Object.assign(I18N.fr,{cfg_title:"Configuration",cfg_only:"visible uniquement par le propriétaire et les R4/R5 (Éditeurs)",cfg_members:"👥 Membres",cfg_alliance:"🏳️ Alliance & accès",cfg_vs:"📊 VS & dons",cfg_trains:"🚂 Trains & VIP",cfg_ds:"⚔️ Desert Storm",no_members_admin:"Aucun membre enregistré. Commencez par <b>⚙️ Configuration › Membres</b> (ajout en masse possible)."});
+Object.assign(I18N.en,{cfg_title:"Configuration",cfg_only:"visible only to the owner and R4/R5 (Editors)",cfg_members:"👥 Members",cfg_alliance:"🏳️ Alliance & access",cfg_vs:"📊 VS & donations",cfg_trains:"🚂 Trains & VIP",cfg_ds:"⚔️ Desert Storm",no_members_admin:"No members yet. Start with <b>⚙️ Configuration › Members</b> (bulk add available)."});
+Object.assign(I18N.ar,{cfg_title:"الإعدادات",cfg_only:"مرئية فقط للمالك وR4/R5 (المحررين)",cfg_members:"👥 الأعضاء",cfg_alliance:"🏳️ التحالف والوصول",cfg_vs:"📊 VS والتبرعات",cfg_trains:"🚂 القطارات وVIP",cfg_ds:"⚔️ Desert Storm",no_members_admin:"لا يوجد أعضاء بعد. ابدأ من <b>⚙️ الإعدادات › الأعضاء</b> (الإضافة الجماعية متاحة)."});
+Object.assign(I18N.id,{cfg_title:"Konfigurasi",cfg_only:"hanya terlihat oleh pemilik dan R4/R5 (Editor)",cfg_members:"👥 Anggota",cfg_alliance:"🏳️ Aliansi & akses",cfg_vs:"📊 VS & donasi",cfg_trains:"🚂 Kereta & VIP",cfg_ds:"⚔️ Desert Storm",no_members_admin:"Belum ada anggota. Mulai dari <b>⚙️ Konfigurasi › Anggota</b> (bisa tambah massal)."});
+Object.assign(I18N.de,{cfg_title:"Konfiguration",cfg_only:"nur für den Eigentümer und R4/R5 (Editoren) sichtbar",cfg_members:"👥 Mitglieder",cfg_alliance:"🏳️ Allianz & Zugriff",cfg_vs:"📊 VS & Spenden",cfg_trains:"🚂 Züge & VIP",cfg_ds:"⚔️ Desert Storm",no_members_admin:"Noch keine Mitglieder. Beginne mit <b>⚙️ Konfiguration › Mitglieder</b> (Massenimport möglich)."});
+Object.assign(I18N.fr,{rq_all:"Tous",rq_under:"Sous {pct} %",rq_ok:"Objectif atteint (≥ {pct} %)",rq_zero:"Au moins un jour sous l'objectif",rq_missing:"Au moins un jour non saisi",rq_r45:"R4 / R5",rq_reset:"Réinitialiser"});
+Object.assign(I18N.en,{rq_all:"All",rq_under:"Below {pct} %",rq_ok:"Target met (≥ {pct} %)",rq_zero:"At least one day below target",rq_missing:"At least one day not entered",rq_r45:"R4 / R5",rq_reset:"Reset"});
+Object.assign(I18N.ar,{rq_all:"الكل",rq_under:"دون {pct} %",rq_ok:"الهدف محقق (≥ {pct} %)",rq_zero:"يوم واحد على الأقل دون الهدف",rq_missing:"يوم واحد على الأقل غير مُدخل",rq_r45:"R4 / R5",rq_reset:"إعادة تعيين"});
+Object.assign(I18N.id,{rq_all:"Semua",rq_under:"Di bawah {pct} %",rq_ok:"Target tercapai (≥ {pct} %)",rq_zero:"Minimal satu hari di bawah target",rq_missing:"Minimal satu hari belum diisi",rq_r45:"R4 / R5",rq_reset:"Atur ulang"});
+Object.assign(I18N.de,{rq_all:"Alle",rq_under:"Unter {pct} %",rq_ok:"Ziel erreicht (≥ {pct} %)",rq_zero:"Mind. ein Tag unter dem Ziel",rq_missing:"Mind. ein Tag nicht eingetragen",rq_r45:"R4 / R5",rq_reset:"Zurücksetzen"});
+Object.assign(I18N.fr,{mem_filter_ph:"🔍 Filtrer (pseudo, rang, note…)", mem_no_match:"Aucun membre ne correspond au filtre."});
+Object.assign(I18N.en,{mem_filter_ph:"🔍 Filter (name, rank, note…)", mem_no_match:"No member matches the filter."});
+Object.assign(I18N.ar,{mem_filter_ph:"🔍 تصفية (الاسم، الرتبة، الملاحظة…)", mem_no_match:"لا يوجد عضو يطابق التصفية."});
+Object.assign(I18N.id,{mem_filter_ph:"🔍 Saring (nama, pangkat, catatan…)", mem_no_match:"Tidak ada anggota yang cocok."});
+Object.assign(I18N.de,{mem_filter_ph:"🔍 Filtern (Name, Rang, Notiz…)", mem_no_match:"Kein Mitglied passt zum Filter."});
+Object.assign(I18N.fr,{gen_allbanned:"Tous les joueurs classés sont sous le seuil : termine d'abord la saisie de la semaine (VS lun. → ven., dons)."});
+Object.assign(I18N.en,{gen_allbanned:"Every ranked player is below the threshold: finish entering the week first (VS Mon → Fri, donations)."});
+Object.assign(I18N.ar,{gen_allbanned:"كل اللاعبين المصنّفين دون الحد: أكمل إدخال نتائج الأسبوع أولًا (VS من الاثنين إلى الجمعة، التبرعات)."});
+Object.assign(I18N.id,{gen_allbanned:"Semua pemain di peringkat di bawah batas: selesaikan dulu isian minggu ini (VS Sen → Jum, donasi)."});
+Object.assign(I18N.de,{gen_allbanned:"Alle gewerteten Spieler liegen unter der Schwelle: zuerst die Woche fertig eintragen (VS Mo → Fr, Spenden)."});
+Object.assign(I18N.fr,{week_mvp:"🏆 MVP de la semaine (désigné par le jeu)"});
+Object.assign(I18N.en,{week_mvp:"🏆 MVP of the week (set by the game)"});
+Object.assign(I18N.ar,{week_mvp:"🏆 أفضل لاعب في الأسبوع (تحدده اللعبة)"});
+Object.assign(I18N.id,{week_mvp:"🏆 MVP minggu ini (ditentukan oleh game)"});
+Object.assign(I18N.de,{week_mvp:"🏆 MVP der Woche (vom Spiel bestimmt)"});
+
+/* ================= langue ================= */
+const LANG_CODES = LANGS.map(l=>l[0]);
+let LANG = "fr";
+try{ const sv=localStorage.getItem("lw_lang"); if(sv&&LANG_CODES.includes(sv)) LANG=sv; else { const nl=(navigator.language||"fr").slice(0,2); if(LANG_CODES.includes(nl)) LANG=nl; } }catch(e){}
+function t(k, v={}, lang){ const d=I18N[lang||LANG]||I18N.fr; const s=(d[k]!=null?d[k]:(I18N.fr[k]!=null?I18N.fr[k]:k)); return String(s).replace(/\{(\w+)\}/g,(m,x)=>v[x]!=null?v[x]:""); }
+const locOf = lang => (LANGS.find(l=>l[0]===(lang||LANG))||LANGS[0])[2];
+const cap1 = s => s ? s.charAt(0).toLocaleUpperCase(locOf())+s.slice(1) : s;
+function dayName(date, lang, style="long"){ try{ return cap1(new Intl.DateTimeFormat(locOf(lang),{weekday:style,timeZone:"UTC"}).format(date)); }catch(e){ return ""; } }
+// nom de bâtiment / phase par défaut (stocké en français) traduit à l'affichage
+function tb(name, lang){
+  lang=lang||LANG; if(!name || lang==="fr") return name;
+  if(BLD_T[name]&&BLD_T[name][lang]) return BLD_T[name][lang];
+  const m=name.match(/^(.*?)( [IVX]+)$/); if(m&&BLD_T[m[1]]&&BLD_T[m[1]][lang]) return BLD_T[m[1]][lang]+m[2];
+  return name;
+}
+
+/* ================= utilitaires ================= */
+const DK = ["d1","d2","d3","d4","d5","d6","d7"];       // VS : d1 = lundi …
+const VS_DAYS = 5;                                      // VS compté du lundi au vendredi
+// Semaine de l'alliance : du dimanche au samedi. Clé = semaine ISO du lundi qui suit le dimanche.
+const TK = ["d0","d1","d2","d3","d4","d5","d6"];       // trains : d0 = dimanche … d6 = samedi
+const DEFAULT_SETTINGS = {
+  name:"Mon alliance", tag:"", vsMin:7200000, dsMain:20, dsSubs:10,
+  vipMode:"next7", avoidRepeat:true, eligPct:80, donMin:50000, vsReq:90, donReq:90, vsFloor:70, donFloor:50,
+  buildings:[
+    {n:"Raffinerie de pétrole I",c:2},{n:"Raffinerie de pétrole II",c:2},
+    {n:"Hôpital de campagne I",c:2},{n:"Hôpital de campagne II",c:2},
+    {n:"Hôpital de campagne III",c:2},{n:"Hôpital de campagne IV",c:2},
+    {n:"Centre d'information",c:2},{n:"Hub scientifique",c:2},
+    {n:"Arsenal",c:2},{n:"Usine de mercenaires",c:2},
+    {n:"Silo nucléaire (fin de partie)",c:0}
+  ],
+  phases:["Phase 1 — Ouverture","Phase 2 — Milieu de partie","Phase 3 — Fin de partie"]
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uidGen = () => "m" + Math.random().toString(36).slice(2,9);
+function fmt(n){
+  n = Number(n)||0; if(!n) return "—";
+  const a=Math.abs(n);
+  // toujours 2 décimales pour un affichage aligné (9.10M, 81.18M, 16.00K)
+  if(a>=1e9) return (n/1e9).toFixed(2)+"G";
+  if(a>=1e6) return (n/1e6).toFixed(2)+"M";
+  if(a>=1e3) return (n/1e3).toFixed(2)+"K";
+  return String(Math.round(n));
+}
+function parseNum(s){
+  if(s==null) return 0;
+  s = String(s).trim().replace(/\s/g,"").replace(/,/g,".");
+  if(!s) return 0;
+  const m = s.match(/^(-?[\d.]+)([kKmMgGbB]?)$/);
+  if(!m){ const d = s.replace(/[^\d]/g,""); return d?Number(d):0; }
+  let v = parseFloat(m[1]);
+  if((m[1].match(/\./g)||[]).length>1) v = Number(m[1].replace(/\./g,""));
+  const mul = {k:1e3,K:1e3,m:1e6,M:1e6,g:1e9,G:1e9,b:1e9,B:1e9}[m[2]]||1;
+  return Math.round(v*mul);
+}
+// scores et puissances : un nombre seul < 1000 est lu en millions (« 7.2 » = 7,2M)
+function parseBig(s){ const x=String(s||"").trim().replace(",","."); if(/^\d+(\.\d+)?$/.test(x) && parseFloat(x)<1000) return Math.round(parseFloat(x)*1e6); return parseNum(s); }
+function isoWeek(d){
+  const x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  const day=x.getUTCDay()||7; x.setUTCDate(x.getUTCDate()+4-day);
+  const y=x.getUTCFullYear(); const w=Math.ceil(((x-Date.UTC(y,0,1))/864e5+1)/7);
+  return y+"-W"+String(w).padStart(2,"0");
+}
+function mondayOf(wk){
+  const [y,w]=wk.split("-W").map(Number);
+  const j4=new Date(Date.UTC(y,0,4)); const dow=j4.getUTCDay()||7;
+  const mon=new Date(j4); mon.setUTCDate(j4.getUTCDate()-dow+1+(w-1)*7);
+  return mon;
+}
+function weekShift(wk,n){ const m=mondayOf(wk); m.setUTCDate(m.getUTCDate()+7*n+3); return isoWeek(new Date(m.getUTCFullYear(),m.getUTCMonth(),m.getUTCDate())); }
+function weekKey(d){ const x=new Date(d); if(x.getDay()===0) x.setDate(x.getDate()+1); return isoWeek(x); }
+function tDate(wk,i){ const m=mondayOf(wk); m.setUTCDate(m.getUTCDate()+i-1); return m; } // 0 = dimanche … 6 = samedi
+function dayDate(wk,i){ const m=mondayOf(wk); m.setUTCDate(m.getUTCDate()+i); return m; }   // 0 = lundi
+const ddmm = d => String(d.getUTCDate()).padStart(2,"0")+"/"+String(d.getUTCMonth()+1).padStart(2,"0");
+const dayLbl = (d,lang) => dayName(d,lang)+" "+ddmm(d);
+function weekLabel(wk,lang){ const a=tDate(wk,0), b=tDate(wk,6); return t("week_label",{a:dayName(a,lang,"short")+" "+ddmm(a), b:dayName(b,lang,"short")+" "+ddmm(b)},lang); }
+const THIS_WEEK = weekKey(new Date());
+function todayIdx(wk){ if(wk!==THIS_WEEK) return -1; return new Date().getDay(); }
+function dsDate(iso,lang){ if(!iso) return ""; const [y,m,d]=iso.split("-"); return dayLbl(new Date(Date.UTC(+y,+m-1,+d)),lang); }
+
+/* ================= état ================= */
+const S = {
+  ready:false, err:null, stale:false,
+  settings:{...DEFAULT_SETTINGS}, members:{}, weeks:{}, ds:{}, dssign:[],
+  isAdmin:false, uid:null, canSelf:false,
+  ui:{ tab:"semaine", week:THIS_WEEK, dsId:null, bulkDay:"d1", msgLang:null }
+};
+let db=null;
+try{ const lw=localStorage.getItem("lw_ui"); if(lw){ const o=JSON.parse(lw); if(o.myMid) S.ui.myMid=o.myMid; if(o.msgLang&&LANG_CODES.includes(o.msgLang)) S.ui.msgLang=o.msgLang; } }catch(e){}
+// Identité du visiteur : lien compte claude.ai -> pseudo (base, si autorisé) + secours local (navigateur)
+try{ S.ui.meLocal=localStorage.getItem("lw_me")||""; S.ui.meSkip=localStorage.getItem("lw_me_skip")==="1"; }catch(e){}
+S.links={}; S.myLink=null;
+const meId = () => { const id=(S.myLink&&S.myLink.mid)||S.ui.meLocal||""; return S.members[id]?id:""; };
+async function setMe(mid){
+  S.ui.meLocal=mid; try{ localStorage.setItem("lw_me",mid); localStorage.removeItem("lw_me_skip"); }catch(e){}
+  S.ui.meSkip=false; S.ui.whoOpen=false; render();
+  if(S.uid && db){ try{ if(mid) await db.doc("links/"+S.uid).set({mid,at:Date.now()}); else await db.doc("links/"+S.uid).delete(); }catch(e){ /* Lecteur : lien gardé dans ce navigateur uniquement */ } }
+}
+function saveLocal(){ try{ localStorage.setItem("lw_ui",JSON.stringify({myMid:S.ui.myMid||"",msgLang:S.ui.msgLang||""})); localStorage.setItem("lw_lang",LANG); }catch(e){} }
+const msgLang = () => S.ui.msgLang || LANG;
+
+/* ================= écriture (une à la fois par document) ================= */
+const chains = {};
+function queue(path, fn){
+  chains[path] = (chains[path]||Promise.resolve()).then(fn).catch(e=>{
+    console.error(e);
+    if(e && e.code==="invalid_argument") toast(t("w_denied"));
+    else if(e && e.code==="quota_exceeded") toast(t("w_quota"));
+    else toast(t("w_err"));
+  });
+  return chains[path];
+}
+function patch(path, obj){
+  return queue(path, async()=>{
+    const ref=db.doc(path); const s=await ref.get();
+    if(s.exists) await ref.update(obj); else await ref.set(obj);
+  });
+}
+function replace(path, obj){ return queue(path, ()=>db.doc(path).set(obj)); }
+function remove(path){ return queue(path, ()=>db.doc(path).delete()); }
+
+/* ================= UI helpers ================= */
+function toast(msg){ document.querySelectorAll(".toast").forEach(x=>x.remove()); const el=document.createElement("div"); el.className="toast"; el.textContent=msg; document.body.appendChild(el); setTimeout(()=>el.remove(),2600); }
+function confirmBox(msg){
+  return new Promise(res=>{
+    const bg=document.createElement("div"); bg.className="modal-bg";
+    bg.innerHTML=`<div class="modal"><p style="margin-top:0">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-x="0">${t("cancel")}</button><button class="btn pri" data-x="1">${t("confirm")}</button></div></div>`;
+    bg.addEventListener("click",e=>{ const b=e.target.closest("[data-x]"); if(b||e.target===bg){ bg.remove(); res(b?b.dataset.x==="1":false); } });
+    document.body.appendChild(bg);
+  });
+}
+async function copyText(txt){
+  try{ await navigator.clipboard.writeText(txt); toast(t("copied")); }
+  catch(e){ toast(t("copy_blocked")); }
+}
+const dis = () => S.isAdmin ? "" : "disabled";
+const isAct = m => !!m && m.active!==false && m.rank!=="EX";   // un EX n'est jamais actif
+const membersList = (activeOnly) => Object.entries(S.members).map(([id,m])=>({id,...m})).filter(m=>!activeOnly||isAct(m)).sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{sensitivity:"base"}));
+const mname = (id,lang) => (S.members[id]&&S.members[id].name) || (id?t("deleted",{},lang):"");
+function memberOptions(sel, allowEmpty=true, banned=null){
+  let h = allowEmpty?`<option value="">—</option>`:"";
+  for(const m of membersList(true)){ const b=banned&&banned.has(m.id); h+=`<option value="${esc(m.id)}" ${m.id===sel?"selected":""} ${b&&m.id!==sel?"disabled":""}>${b?"⛔ ":""}${esc(m.name)}${b?t("banned_opt"):""}</option>`; }
+  if(sel && !isAct(S.members[sel])) h+=`<option value="${esc(sel)}" selected>${esc(mname(sel))}</option>`;
+  return h;
+}
+function langSelect(id, cur){ return `<select id="${id}" data-act="${id}">${LANGS.map(([c,n])=>`<option value="${c}" ${c===cur?"selected":""}>${n}</option>`).join("")}</select>`; }
+const allianceName = () => (S.settings.name && S.settings.name!=="Mon alliance") ? S.settings.name : t("default_name");
+
+/* ================= calculs ================= */
+const vsDay = (wk,mid,i) => Number(((S.weeks[wk]||{}).vs||{})[mid]?.[DK[i]])||0;
+// score saisi (0 compris) ou case vide ?
+const vsHas = (wk,mid,i) => { const v=((S.weeks[wk]||{}).vs||{})[mid]?.[DK[i]]; return v!==undefined && v!==null && v!==""; };
+function vsTotals(wk){
+  const vs=(S.weeks[wk]&&S.weeks[wk].vs)||{}; const out={};
+  for(const [mid,row] of Object.entries(vs)){ if(!row) continue; let s=0; for(let i=0;i<VS_DAYS;i++) s+=Number(row[DK[i]])||0; out[mid]=s; }
+  return out;
+}
+// % VS : moyenne des 5 jours, chaque jour plafonné à 100 % de l'objectif journalier
+function vsPct(wk,mid){
+  const min=Number(S.settings.vsMin)||0; if(!min) return 0;
+  let s=0; for(let i=0;i<VS_DAYS;i++) s+=Math.min(vsDay(wk,mid,i),min)/min;
+  return Math.floor(s/VS_DAYS*100);
+}
+function ranking(wk){
+  const tot=vsTotals(wk);
+  return Object.entries(tot).filter(([id,v])=>v>0 && S.members[id]).sort((a,b)=>b[1]-a[1]).map(([id,v],i)=>({id,total:v,rank:i+1}));
+}
+function donTotals(wk){ const d=(S.weeks[wk]&&S.weeks[wk].don)||{}; const o={}; for(const [k,v] of Object.entries(d)) if(v) o[k]=Number(v)||0; return o; }
+// Sous le % requis en VS OU en dons pendant la semaine S-1 => interdit de conducteur/VIP en S.
+// ===== Règle « sous les objectifs » : score global avec compensation =====
+// Chaque critère actif donne un % d'atteinte plafonné à 100. Score = somme. Requis = somme des % visés.
+// Sous l'objectif si score < requis OU si un critère passe sous son plancher.
+// Un critère n'est actif que si des données sont saisies pour la semaine (et si son objectif est défini).
+function rules(){ const st=S.settings; const n=(v,d)=>{ const x=Number(v); return isFinite(x)&&v!==""&&v!=null?x:d; };
+  return {min:n(st.vsMin,0), dT:n(st.donMin,0), vsReq:n(st.vsReq,90), donReq:n(st.donReq,90), vsFloor:n(st.vsFloor,70), donFloor:n(st.donFloor,50)}; }
+function assess(wk, partial){
+  const R=rules(), act=membersList(true), don=((S.weeks[wk]||{}).don)||{};
+  const entered=[]; for(let i=0;i<VS_DAYS;i++) if(act.some(m=>vsHas(wk,m.id,i))) entered.push(i);
+  const days = partial ? entered : (entered.length? Array.from({length:VS_DAYS},(_,i)=>i) : []);
+  const vsOn=!!(days.length && R.min), donOn=!!(R.dT && Object.values(don).some(v=>Number(v)>0));
+  const req=(vsOn?R.vsReq:0)+(donOn?R.donReq:0);
+  const out={R,days,vsOn,donOn,req,active:vsOn||donOn,rows:[],set:new Set(),banned:null,info:{}};
+  if(out.active) for(const m of act){
+    let vp=null, dp=null, score=0; const floor=[];
+    if(vsOn){ let sc=0; for(const i of days) sc+=Math.min(vsDay(wk,m.id,i),R.min)/R.min; vp=Math.floor(sc/days.length*100); score+=Math.min(vp,100); if(vp<R.vsFloor) floor.push("vs"); }
+    if(donOn){ dp=Math.floor((Number(don[m.id])||0)/R.dT*100); score+=Math.min(dp,100); if(dp<R.donFloor) floor.push("don"); }
+    const below = score<req || floor.length>0;
+    out.info[m.id]={vp,dp,score,below,floor};
+    if(below){
+      const why=[]; if(vsOn) why.push(`VS ${vp} %`+(floor.includes("vs")?" ⚠":"")); if(donOn) why.push(`${t("lbl_don")} ${dp} %`+(floor.includes("don")?" ⚠":""));
+      out.rows.push({id:m.id,vp,dp,score,floor,why,whyTxt:why.join(" · ")+` — ${score}/${req}`});
+      out.set.add(m.id);
+    }
+  }
+  out.rows.sort((x,y)=>x.score-y.score); out.banned=out.set;
+  return out;
+}
+function ruleText(L){ const R=rules(); const p=[];
+  if(R.min) p.push(t("rule_vs",{req:R.vsReq,min:fmt(R.min)},L)); if(R.dT) p.push(t("rule_don",{req:R.donReq,dt:fmt(R.dT)},L));
+  return t("rule_line",{parts:p.join(" + "),total:(R.min?R.vsReq:0)+(R.dT?R.donReq:0),fv:R.vsFloor,fd:R.donFloor},L); }
+// exclus de conducteur/VIP pour la semaine wk = évaluation complète de la semaine wk-1
+function eligibility(wk){ return assess(weekShift(wk,-1), false); }
+function underBox(r){ return `<div class="ubox ${r.id===meId()?"isme":""}"><div class="uname">${esc(mname(r.id))}</div><div class="uwhy">${esc(r.whyTxt)}</div></div>`; }
+function conductorCount(mid, upto, n=8){
+  let c=0,v=0; let wk=upto;
+  for(let i=0;i<n;i++){ wk=weekShift(wk,-1); const tr=S.weeks[wk]&&S.weeks[wk].train; if(tr) for(const d of TK){ if(tr[d]&&tr[d].conductor===mid)c++; if(tr[d]&&tr[d].vip===mid)v++; } }
+  return {c,v};
+}
+
+/* ================= rendu ================= */
+const TABS=[["semaine","tab_week"],["trains","tab_trains"],["resultats","tab_results"],["desert-storm","tab_ds"],["prevision","tab_fc"]];
+function whoModal(){
+  let el=document.getElementById("whoModal");
+  const need = S.ready && Object.keys(S.members).length && (S.ui.whoOpen || (!meId() && !S.ui.meSkip && !S.isAdmin));
+  if(!need){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement("div"); el.id="whoModal"; el.className="modal-bg"; document.body.appendChild(el); }
+  const q=(S.ui.whoQ||"").toLowerCase();
+  const list=membersList(true).filter(m=>!q||m.name.toLowerCase().includes(q));
+  const keep=document.activeElement&&document.activeElement.id==="whoQ";
+  el.innerHTML=`<div class="modal" style="max-width:460px"><h2 style="margin:0 0 6px;color:var(--sand2);font-family:Rajdhani;text-transform:uppercase">👤 ${t("who_title")}</h2>
+    <p class="small muted" style="margin-top:0">${t("who_help")}</p>
+    <input id="whoQ" type="search" value="${esc(S.ui.whoQ||"")}" placeholder="🔍 ${esc(t("who_search"))}" style="width:100%;margin-bottom:8px">
+    <div class="wholist">${list.map(m=>`<button class="whoitem ${m.id===meId()?"on":""}" data-act="whoPick" data-m="${esc(m.id)}">${esc(m.name)} ${m.rank==="R4"||m.rank==="R5"?`<span class="chip ${m.rank}">${m.rank}</span>`:""}</button>`).join("")||`<div class="muted small">—</div>`}</div>
+    <div class="row" style="justify-content:space-between;margin-top:10px">${meId()?`<button class="btn sm danger" data-act="whoPick" data-m="">${t("who_unlink")}</button>`:"<span></span>"}<button class="btn sm" data-act="whoSkip">${meId()?t("cancel"):t("who_skip")}</button></div>
+    <p class="small muted" style="margin-bottom:0">${t("who_note")}</p></div>`;
+  if(keep){ const i=document.getElementById("whoQ"); i.focus(); i.setSelectionRange(i.value.length,i.value.length); }
+}
+function renderChrome(){
+  document.documentElement.lang=LANG; document.documentElement.dir = LANG==="ar"?"rtl":"ltr";
+  document.title = allianceName()+" — Last War";
+  document.getElementById("allianceName").textContent = (S.settings.tag?`[${S.settings.tag}] `:"")+allianceName();
+  document.getElementById("subtitle").textContent = t("subtitle");
+  const rb=document.getElementById("roleBadge");
+  rb.textContent = S.isAdmin?t("role_admin"):(S.canSelf?t("role_member"):t("role_ro")); rb.className="role"+(S.isAdmin?" admin":"");
+  document.getElementById("weekbar").innerHTML = S.ui.tab==="config" ? `<div class="wmid"><div class="wlbl">⚙️ ${t("cfg_title")}</div></div><button class="btn sm" data-act="go" data-tab="semaine">← ${t("wb_back")}</button>` : weekBar();
+  document.getElementById("tabs").innerHTML = TABS.map(([k,l])=>`<button class="tab ${S.ui.tab===k?"on":""}" data-tab="${k}">${t(l)}</button>`).join("")
+    + (S.isAdmin?`<span class="navsp"></span><button class="tab cfgtab ${S.ui.tab==="config"?"on":""}" data-tab="config-${S.ui.cfg||"membres"}">⚙️ ${t("cfg_title")}</button>`:"");
+  const ls=document.getElementById("langSel"); if(ls){ ls.value=LANG; ls.title=t("lang_label"); }
+  const mc=document.getElementById("meChip"); if(mc){ const me=meId(); mc.innerHTML = S.ready&&Object.keys(S.members).length ? `<button class="mebtn" data-act="whoOpen" title="${esc(t("who_title"))}">👤 ${me?esc(mname(me)):t("who_none")}</button>` : ""; }
+}
+function render(){
+  const a=document.activeElement; const fid=a&&a.id; const sel=(a&&a.selectionStart!=null)?[a.selectionStart,a.selectionEnd]:null;
+  renderChrome();
+  const app=document.getElementById("app");
+  let h="";
+  if(S.err) h+=`<div class="banner">${esc(t(S.err))}</div>`;
+  else if(S.stale) h+=`<div class="banner">${t("stale")}</div>`;
+  if(!S.ready && !S.err){ app.innerHTML=h+`<div class="empty">${t("loading_data")}</div>`; return; }
+  if(S.ui.tab==="config" && !S.isAdmin) S.ui.tab="semaine";   // réservé aux Éditeurs (R4/R5) et au propriétaire
+  const tab=S.ui.tab;
+  h += tab==="semaine"?vWeek(): tab==="trains"?vTrains(): tab==="resultats"?vResults(): tab==="desert-storm"?vDS(): tab==="prevision"?vForecast(): vConfig();
+  app.innerHTML=h;
+  whoModal();
+  if(fid && fid!=="langSel"){ const el=document.getElementById(fid); if(el){ el.focus(); if(sel&&el.setSelectionRange) try{el.setSelectionRange(sel[0],sel[1]);}catch(e){} } }
+}
+function weekNav(key){ return ""; }
+function weekStatus(wk){ return wk===THIS_WEEK?"cur":(wk<THIS_WEEK?"past":"next"); }
+function weekBar(){
+  const wk=S.ui.week, st=weekStatus(wk), rtl=LANG==="ar";
+  const n=Number(wk.split("-W")[1]);
+  return `<button class="wbtn" data-act="wk" data-k="week" data-n="-1" title="${esc(t("wb_prev"))}">${rtl?"▶":"◀"}</button>
+    <div class="wmid"><div class="wlbl">${esc(rangeLbl(wk))}</div><div class="wsub"><span class="wst ${st}">${t("wb_"+st)}</span> · ${t("wb_week",{n})}</div></div>
+    <button class="wbtn" data-act="wk" data-k="week" data-n="1" title="${esc(t("wb_nextbtn"))}">${rtl?"◀":"▶"}</button>
+    ${st!=="cur"?`<button class="btn sm" data-act="wk0" data-k="week">${t("this_week")}</button>`:""}`;
+}
+function weekNavOld(key){
+  const wk=S.ui[key]; const rtl=LANG==="ar";
+  return `<div class="row"><button class="btn sm" data-act="wk" data-k="${key}" data-n="-1">${rtl?"▶":"◀"}</button><span class="wk">${weekLabel(wk)}</span><button class="btn sm" data-act="wk" data-k="${key}" data-n="1">${rtl?"◀":"▶"}</button>${wk!==THIS_WEEK?`<button class="btn sm" data-act="wk0" data-k="${key}">${t("this_week")}</button>`:""}</div>`;
+}
+function noMembersHint(){
+  return Object.keys(S.members).length?"":`<div class="banner info">${S.isAdmin?t("no_members_admin"):t("no_members_ro")}</div>`;
+}
+function msgCard(titleKey, id, text, rows){
+  return `<div class="card"><h2>${t(titleKey)}<span class="spacer"></span><span class="small muted" style="font-family:Inter,sans-serif;text-transform:none">${t("msg_lang")}</span>${langSelect("msgLangSel",msgLang())}<button class="btn sm" data-act="copy" data-src="${id}">${t("copy")}</button></h2><textarea id="${id}" rows="${rows}" readonly dir="${msgLang()==="ar"?"rtl":"ltr"}">${esc(text)}</textarea></div>`;
+}
+
+/* ---------- SEMAINE (feuille de route) ---------- */
+function rangeLbl(wk,L){ const a=tDate(wk,0), b=tDate(wk,6); return dayName(a,L,"short")+" "+ddmm(a)+" – "+dayName(b,L,"short")+" "+ddmm(b); }
+const okChip = (ok,txt) => `<span class="chip ${ok?"ok":""}" style="${ok?"":"color:var(--sand2);border-color:var(--sand)"}">${ok?"✔ ":"⏳ "}${txt}</span>`;
+function annList(wk){ const a=(S.weeks[wk]&&S.weeks[wk].ann)||{}; return Object.entries(a).filter(([id,x])=>x&&x.text).map(([id,x])=>({id,...x})).sort((p,q)=>(q.imp?1:0)-(p.imp?1:0)||(p.day??9)-(q.day??9)||(p.at||0)-(q.at||0)); }
+function annItem(x,wk){
+  return `<div class="ann ${x.imp?"imp":""}"><div class="row" style="gap:6px">${x.imp?`<span class="chip bad">❗ ${t("ann_imp")}</span>`:""}<span class="chip">${x.day!=null&&x.day!==""?esc(dayLbl(tDate(wk,Number(x.day)))):t("ann_all_week")}</span><span class="spacer"></span>${S.isAdmin?`<button class="btn sm" data-act="annImp" data-id="${esc(x.id)}" title="${esc(t("ann_imp"))}">❗</button><button class="btn sm danger" data-act="annDel" data-id="${esc(x.id)}" title="${esc(t("delete"))}">✕</button>`:""}</div><div class="anntext">${esc(x.text)}</div></div>`;
+}
+function vMine(wk){
+  const me=meId(); if(!me) return "";
+  const A=assess(wk,true), inf=A.info[me]||{}, R=rules();
+  const tr=((S.weeks[wk]||{}).train)||{}, nx=weekShift(wk,1), ntr=((S.weeks[nx]||{}).train)||{};
+  const roles=(T,w)=>TK.map((k,i)=>{ const d=T[k]||{}; const r=[]; if(d.conductor===me) r.push("🚂 "+t("conductor")); if(d.vip===me) r.push("💺 VIP"); return r.length?`<span class="chip ok">${dayName(tDate(w,i),LANG,"short")} ${ddmm(tDate(w,i))} · ${r.join(" + ")}</span>`:""; }).join("");
+  const r1=roles(tr,wk), r2=roles(ntr,nx);
+  const w0=tDate(wk,0).toISOString().slice(0,10), w6=tDate(wk,6).toISOString().slice(0,10);
+  const ds=dsList().filter(e=>e.date>=w0&&e.date<=w6).map(e=>{ const a=(e.assign||{})[me]; return a&&a.team?`<span class="chip ${a.team}">⚔️ ${esc(dsDate(e.date))} · ${t("team",{t:a.team})}${a.role==="sub"?" ("+t("subs")+")":""}${a.zone?" · "+esc(tb(a.zone)):""}</span>`:""; }).join("");
+  const st = !A.active ? `<span class="chip">${t("me_nodata")}</span>` : inf.below ? `<span class="chip bad">⛔ ${t("me_below")}</span>` : `<span class="chip ok">✔ ${t("me_ok")}</span>`;
+  let h=`<div class="card mine"><h2>👤 ${t("me_title",{name:esc(mname(me))})}<span class="spacer"></span>${st}</h2><div class="kpis" style="margin-bottom:8px">`;
+  if(A.vsOn) h+=`<div class="kpi"><div class="v ${inf.vp<R.vsReq?"over":""}">${inf.vp} %</div><div class="l">VS (${A.days.length}/${VS_DAYS} ${t("me_days")})</div></div>`;
+  if(A.donOn) h+=`<div class="kpi"><div class="v ${inf.dp<R.donReq?"over":""}">${inf.dp} %</div><div class="l">${t("lbl_don")}</div></div>`;
+  if(A.active) h+=`<div class="kpi"><div class="v">${inf.score}/${A.req}</div><div class="l">${t("me_score")}</div></div>`;
+  h+=`</div><div class="small"><b>${t("me_this")}</b> ${r1||`<span class="muted">${t("me_none")}</span>`}</div>`;
+  if(TK.some(k=>ntr[k]&&ntr[k].conductor)) h+=`<div class="small" style="margin-top:4px"><b>${t("me_next")}</b> ${r2||`<span class="muted">${t("me_none")}</span>`}</div>`;
+  if(ds) h+=`<div class="small" style="margin-top:4px"><b>Desert Storm :</b> ${ds}</div>`;
+  return h+`</div>`;
+}
+function vWeek(){
+  const wk=S.ui.week;
+  let h=noMembersHint()+vMine(wk);
+  // 1. Annonces
+  const anns=annList(wk);
+  h+=`<div class="card"><h2>${t("ann_week_title")}</h2>`;
+  if(S.isAdmin) h+=`<div class="row" style="margin-bottom:10px"><input id="annText" placeholder="${esc(t("ann_ph"))}" style="flex:1;min-width:220px" maxlength="400">
+    <select id="annDay"><option value="">${t("ann_all_week")}</option>${TK.map((k,i)=>`<option value="${i}">${esc(dayLbl(tDate(wk,i)))}</option>`).join("")}</select>
+    <label class="small"><input type="checkbox" id="annImp"> ❗ ${t("ann_imp")}</label><button class="btn pri" data-act="annAdd">${t("ann_add")}</button></div>`;
+  h+= anns.length?anns.map(x=>annItem(x,wk)).join(""):`<p class="muted small" style="margin:0">${t("ann_none")}</p>`;
+  h+=`</div>`;
+  // 2. Conducteurs & VIP jour par jour
+  const tr=((S.weeks[wk]||{}).train)||{}, ti=todayIdx(wk);
+  h+=`<div class="card"><h2>🚂 ${t("ov_drivers")}</h2><div class="drivers">${TK.map((k,i)=>{ const d=tr[k]||{}, dt=tDate(wk,i);
+    return `<div class="drv ${i===ti?"today":""} ${meId()&&(d.conductor===meId()||d.vip===meId())?"isme":""}"><div class="drvd">${dayName(dt,LANG,"short")} <span class="muted">${ddmm(dt)}</span>${i===ti?` <span class="chip ok">${t("today")}</span>`:""}</div>
+      <div class="drvc">🚂 ${d.conductor?esc(mname(d.conductor)):"<span class='muted'>—</span>"}</div><div class="drvv">💺 ${d.vip?esc(mname(d.vip)):"<span class='muted'>—</span>"}</div></div>`; }).join("")}</div></div>`;
+  // 3. Sous les objectifs — calculé uniquement sur ce qui est saisi
+  const pb=projBanned(wk);
+  const basis=[];
+  if(pb.vsOn) basis.push(t("ov_basis_vs",{days:pb.days.map(i=>dayName(dayDate(wk,i),LANG,"short")).join(", ")}));
+  if(pb.donOn) basis.push(t("ov_basis_don"));
+  h+=`<div class="card"><h2>⛔ ${t("ov_under")} <span class="chip">${pb.rows.length}</span></h2>`;
+  if(!pb.active) h+=`<p class="muted small" style="margin:0">${t("ov_nodata")}</p>`;
+  else{
+    h+=`<p class="muted small" style="margin-top:0">${esc(ruleText())}<br>${t("ov_basis")} ${basis.join(" · ")}${pb.donOn?"":` · <i>${t("ov_no_don")}</i>`}</p>`;
+    h+= pb.rows.length?`<div class="under">${pb.rows.map(underBox).join("")}</div>`:`<p class="muted small" style="margin:0">${t("rm_risk_none")}</p>`;
+  }
+  h+=`</div>`;
+  return h;
+}
+
+/* ---------- PRÉVISIONS S+1 ---------- */
+function projBanned(wk){ return assess(wk,true); }
+function vForecast(){
+  const wk=S.ui.week, nx=weekShift(wk,1);
+  const act=membersList(true), nAct=act.length;
+  const pb=projBanned(wk), complete=pb.days.length===VS_DAYS;
+  const plan=planTrain(nx, complete?undefined:pb.set);
+  const rows = complete ? plan.el.rows : pb.rows;
+  const nTr=(S.weeks[nx]||{}).train||{}; const validated=TK.some(k=>nTr[k]&&(nTr[k].conductor||nTr[k].vip));
+  let h=noMembersHint();
+  h+=`<div class="card"><h2>${t("fc_title",{next:esc(rangeLbl(nx))})}</h2>
+    <p class="small" style="margin-top:0">${t("fc_help",{cur:`<b>${esc(rangeLbl(wk))}</b>`})}</p>
+    <div class="row">${Array.from({length:VS_DAYS},(_,i)=>{ const c=act.filter(m=>vsHas(wk,m.id,i)).length; return `<span class="chip ${nAct&&c>=nAct?"ok":c?"":"bad"}">VS ${dayName(dayDate(wk,i),LANG,"short")} ${c}/${nAct}</span>`; }).join("")}
+    <span class="chip ${complete?"ok":""}" style="${complete?"":"color:var(--sand2);border-color:var(--sand)"}">${complete?t("fc_final"):t("fc_partial",{n:pb.days.length,t:VS_DAYS})}</span></div></div>`;
+  // planning projeté / validé
+  h+=`<div class="card"><h2>🚂 ${validated?t("fc_validated"):t("fc_projected")}<span class="spacer"></span>
+    ${S.isAdmin?`<button class="btn ${validated?"":"pri"}" data-act="genNext">${validated?t("fc_regen"):t("fc_validate")}</button>`:""}
+    ${validated?`<button class="btn" data-act="goWeek" data-tab="trains" data-n="1">${t("fc_see")}</button>`:""}</h2>`;
+  if(!complete && !validated) h+=`<p class="muted small" style="margin-top:0">${t("fc_warn")}</p>`;
+  h+=`<div class="days">`;
+  for(let i=0;i<7;i++){
+    const dt=tDate(nx,i), d=validated?(nTr[TK[i]]||{}):{conductor:plan.cond[i],vip:plan.vip[i]};
+    h+=`<div class="day"><div class="dname">${dayName(dt)} <span class="muted small">${ddmm(dt)}</span></div>
+      <div class="small" style="margin-top:6px">🚂 ${t("conductor")} : <b>${d.conductor?esc(mname(d.conductor)):"—"}</b></div>
+      <div class="small">💺 VIP : <b>${d.vip?esc(mname(d.vip)):"—"}</b></div></div>`;
+  }
+  h+=`</div></div>`;
+  // exclusions
+  h+=`<div class="card"><h2>⛔ ${t("ov_under")} <span class="chip">${rows.length}</span></h2><p class="muted small" style="margin-top:0">${esc(ruleText())}</p>${rows.length?`<div class="under">${rows.map(underBox).join("")}</div>`:`<div class="muted small">${t("rm_risk_none")}</div>`}</div>`;
+  // message
+  if(validated) h+=msgCard("msg_title","trainMsg",trainMessage(nx,msgLang()),11);
+  return h;
+}
+
+/* ---------- TRAINS ---------- */
+function vTrains(){
+  const wk=S.ui.week, prev=weekShift(wk,-1);
+  const tr=(S.weeks[wk]&&S.weeks[wk].train)||{};
+  const ti=todayIdx(wk);
+  const el=eligibility(wk);
+  let h=noMembersHint();
+  h+=`<div class="card"><h2>${t("tr_title")}<span class="spacer"></span>${weekNav("week")}</h2>`;
+  if(S.isAdmin){
+    const rk=ranking(prev);
+    h+=`<div class="row" style="margin-bottom:10px"><button class="btn pri" data-act="genTrain">${t("tr_gen")}</button>
+      <span class="muted small">${rk.length?t("tr_ranked",{n:rk.length}):t("tr_noresults")} · ${t("tr_rule_cond")}${S.settings.avoidRepeat?t("tr_rule_norepeat"):""} · ${S.settings.vipMode==="next7"?t("tr_rule_vip_next"):t("tr_rule_vip_rot")}</span></div>`;
+  }
+  h+=`<div class="days">`;
+  for(let i=0;i<7;i++){
+    const d=tr[TK[i]]||{}; const dt=tDate(wk,i);
+    h+=`<div class="day ${i===ti?"today":""}"><div class="dname">${dayName(dt)} <span class="muted small">${ddmm(dt)}</span>${i===ti?` <span class="chip ok">${t("today")}</span>`:""}</div>
+      <label>${t("conductor")} ${el.banned.has(d.conductor)?`<span class="chip bad">${t("not_reached")}</span>`:""}</label><select id="tc_${i}" data-act="train" data-d="${TK[i]}" data-f="conductor" ${dis()}>${memberOptions(d.conductor,true,el.banned)}</select>
+      <label>${t("vip_seat")} ${el.banned.has(d.vip)?`<span class="chip bad">${t("not_reached")}</span>`:""}</label><select id="tv_${i}" data-act="train" data-d="${TK[i]}" data-f="vip" ${dis()}>${memberOptions(d.vip,true,el.banned)}</select>
+      <label>${t("note")}</label><input id="tn_${i}" data-act="train" data-d="${TK[i]}" data-f="note" value="${esc(d.note||"")}" placeholder="${S.isAdmin?esc(t("note_ph")):""}" ${dis()}></div>`;
+  }
+  h+=`</div></div>`;
+  { const er=el;
+    h+=`<div class="card"><h2>${t("ex_title")} <span class="chip">${er.rows.length}</span></h2><p class="muted small" style="margin-top:0">${esc(ruleText())} — ${t("ex_basis",{w:esc(rangeLbl(weekShift(wk,-1)))})}</p>`;
+    if(!er.active) h+=`<p class="muted small" style="margin:0">${t("ex_inactive")}</p>`;
+    else h+= er.rows.length?`<div class="under">${er.rows.map(underBox).join("")}</div>`:`<p class="muted small" style="margin:0">${t("ex_all_ok")}</p>`;
+    h+=`</div>`;
+  }
+  h+=msgCard("msg_title","trainMsg",trainMessage(wk,msgLang()),11);
+  const list=membersList(true);
+  if(list.length){
+    const rows=list.map(m=>({m,...conductorCount(m.id,weekShift(wk,1))})).sort((a,b)=>(b.c+b.v)-(a.c+a.v));
+    h+=`<div class="card"><details><summary>${t("fair_title")}</summary><div class="tbl-wrap"><table><tr><th>${t("member")}</th><th class="n">${t("conductor")}</th><th class="n">VIP</th></tr>${rows.map(r=>`<tr><td>${esc(r.m.name)}</td><td class="n">${r.c||"—"}</td><td class="n">${r.v||"—"}</td></tr>`).join("")}</table></div></details></div>`;
+  }
+  return h;
+}
+function trainMessage(wk,L){
+  const tr=(S.weeks[wk]&&S.weeks[wk].train)||{};
+  let s=t("tm_head",{week:weekLabel(wk,L)},L)+"\n\n";
+  for(let i=0;i<7;i++){ const d=tr[TK[i]]||{}; s+=t("tm_line",{day:dayLbl(tDate(wk,i),L),c:mname(d.conductor,L)||t("tbd",{},L),v:mname(d.vip,L)||t("tbd",{},L)},L)+(d.note?` (${d.note})`:"")+"\n"; }
+  s+="\n"+t("tm_basis",{},L);
+  s+="\n"+t("tm_rule2",{rule:ruleText(L)},L);
+  s+=" "+t("tm_thanks",{},L);
+  return s;
+}
+// Planning trains de la semaine wk à partir du VS de wk-1. banned : exclus (par défaut règle officielle)
+function planTrain(wk, banned){
+  const prev=weekShift(wk,-1);
+  const el=eligibility(wk); const ban=banned||el.banned;
+  const rk=ranking(prev).filter(r=>isAct(S.members[r.id])&&!ban.has(r.id));
+  const prevTr=(S.weeks[prev]&&S.weeks[prev].train)||{};
+  const avoid=new Set(S.settings.avoidRepeat?Object.values(prevTr).map(d=>d&&d.conductor).filter(Boolean):[]);
+  let cond=rk.filter(r=>!avoid.has(r.id)).slice(0,7).map(r=>r.id);
+  if(cond.length<7) cond=cond.concat(rk.filter(r=>!cond.includes(r.id)).slice(0,7-cond.length).map(r=>r.id));
+  let vip;
+  if(S.settings.vipMode==="next7"){ vip=rk.filter(r=>!cond.includes(r.id)).slice(0,7).map(r=>r.id); }
+  else { const tot=vsTotals(prev);
+    vip=membersList(true).filter(m=>!cond.includes(m.id)&&!ban.has(m.id)).map(m=>({id:m.id,v:conductorCount(m.id,wk).v,t:tot[m.id]||0})).sort((a,b)=>a.v-b.v||b.t-a.t).slice(0,7).map(x=>x.id); }
+  return {cond,vip,rk,ban,el};
+}
+async function genTrain(wk=S.ui.week){
+  const prev=weekShift(wk,-1);
+  const p=planTrain(wk);
+  if(!p.rk.length){ toast(ranking(prev).length?t("gen_allbanned"):t("gen_nores")); return; }
+  const cur=(S.weeks[wk]&&S.weeks[wk].train)||{};
+  if(Object.values(cur).some(d=>d&&(d.conductor||d.vip)) && !(await confirmBox(t("gen_replace")))) return;
+  const train={}; for(let i=0;i<7;i++) train[TK[i]]={conductor:p.cond[i]||"",vip:p.vip[i]||"",note:(cur[TK[i]]&&cur[TK[i]].note)||""};
+  await patch("weeks/"+wk,{train});
+  toast(t("gen_ok")+(p.ban.size?t("gen_ok_ex",{n:p.ban.size}):""));
+}
+
+/* ---------- RÉSULTATS ---------- */
+function vResults(){
+  const wk=S.ui.week; const don=(S.weeks[wk]&&S.weeks[wk].don)||{};
+  const tot=vsTotals(wk); const rk=ranking(wk); const rmap={}; rk.forEach(r=>rmap[r.id]=r.rank);
+  const min=Number(S.settings.vsMin)||0, RR=rules(), AS=assess(wk,true);
+  const list=membersList(false).filter(m=>isAct(m) || tot[m.id]>0);
+  list.sort((a,b)=>(tot[b.id]||0)-(tot[a.id]||0) || (a.name||"").localeCompare(b.name||""));
+  // --- tri et filtre du tableau
+  const dT=Number(S.settings.donMin)||0;
+  const sortVal=(m,k)=>{ if(k==="name") return (m.name||"").toLowerCase(); if(k==="rank") return rmap[m.id]||9999;
+    if(k[0]==="d"&&k.length===2) return vsHas(wk,m.id,+k[1])?vsDay(wk,m.id,+k[1]):-1;
+    if(k==="tot") return tot[m.id]||0; if(k==="pct") return (AS.info[m.id]||{}).vp??-1; if(k==="don") return Number(don[m.id])||0;
+    if(k==="dpct") return dT?(Number(don[m.id])||0)/dT:0; return 0; };
+  const so=S.ui.rSort||{k:"rank",dir:1};
+  const nrm=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const q=nrm(S.ui.rFilter||"").trim(), qf=S.ui.rQuick||"all";
+  const RK=["r1","r2","r3","r4","r5","ex"];
+  const fullList=list;
+  const view=fullList.filter(m=>{
+    if(q && !q.split(/\s+/).every(w=>RK.includes(w)?nrm(m.rank||"R1")===w:nrm(m.name).includes(w))) return false;
+    if(qf==="under") return AS.active && AS.set.has(m.id);
+    if(qf==="ok") return AS.active && isAct(m) && !AS.set.has(m.id);
+    if(qf==="missing") return Array.from({length:VS_DAYS},(_,i)=>i).some(i=>!vsHas(wk,m.id,i));
+    if(qf==="zero") return Array.from({length:VS_DAYS},(_,i)=>i).some(i=>vsHas(wk,m.id,i)&&min&&vsDay(wk,m.id,i)<min);
+    if(qf==="r45") return m.rank==="R4"||m.rank==="R5";
+    return true; });
+  view.sort((a,b)=>{ const x=sortVal(a,so.k), y=sortVal(b,so.k); const c = typeof x==="string"? x.localeCompare(y) : x-y; return c*so.dir || (rmap[a.id]||9999)-(rmap[b.id]||9999); });
+  const sum=Object.values(tot).reduce((a,b)=>a+b,0);
+  let under=0;
+  for(const m of list){ for(let i=0;i<VS_DAYS;i++){ const v=vsDay(wk,m.id,i); if(vsHas(wk,m.id,i)&&min&&v<min) under++; } }
+  let h=noMembersHint();
+  h+=`<div class="kpis"><div class="kpi"><div class="v">${fmt(sum)}</div><div class="l">${t("k_total_vs")}</div></div><div class="kpi"><div class="v">${fmt(Object.values(don).reduce((a,b)=>a+(Number(b)||0),0))}</div><div class="l">${t("k_don")}</div></div><div class="kpi"><div class="v">${rk.length}/${membersList(true).length}</div><div class="l">${t("k_filled")}</div></div><div class="kpi"><div class="v">${(S.weeks[wk]&&S.weeks[wk].weekMvp&&S.members[S.weeks[wk].weekMvp])?esc(mname(S.weeks[wk].weekMvp)):"—"}</div><div class="l">${t("k_mvp")}</div></div><div class="kpi"><div class="v">${under}</div><div class="l">${t("k_under",{min:fmt(min)})}</div></div></div>`;
+  h+=`<div class="card"><h2>${t("res_title")}<span class="spacer"></span>${weekNav("week")}</h2>`;
+  h+=`<p class="muted small" style="margin-top:0">${S.isAdmin?t("res_help_admin"):""}${t("res_help",{min:fmt(min),don:Number(S.settings.donMin)?t("res_don_obj",{v:fmt(S.settings.donMin)}):t("res_don_none")})}</p>`;
+  if(!list.length) h+=`<div class="empty">${t("no_member")}</div>`;
+  else{
+    const th=(k,lab,n=true)=>`<th class="${n?"n":""} sortable ${so.k===k?"sorted":""}" data-act="rSort" data-k="${k}">${lab}${so.k===k?(so.dir>0?" ▲":" ▼"):""}</th>`;
+    const QF=[["all","rq_all"],["under","rq_under"],["ok","rq_ok"],["zero","rq_zero"],["missing","rq_missing"],["r45","rq_r45"]];
+    h+=`<div class="row" style="margin-bottom:8px"><input id="rFilter" type="search" value="${esc(S.ui.rFilter||"")}" placeholder="${esc(t("mem_filter_ph"))}" style="min-width:220px">
+      <select id="rQuick" data-act="rQuick">${QF.map(([k,l])=>`<option value="${k}" ${qf===k?"selected":""}>${t(l)}</option>`).join("")}</select>
+      <span class="chip">${view.length} / ${fullList.length}</span>${(q||qf!=="all"||so.k!=="rank")?`<button class="btn sm" data-act="rReset">${t("rq_reset")}</button>`:""}</div>`;
+    h+=`<div class="tbl-wrap"><table><tr>${th("rank","#")}${th("name",t("member"),false)}${Array.from({length:VS_DAYS},(_,i)=>th("d"+i,dayName(dayDate(wk,i),LANG,"short"))).join("")}${th("tot",t("th_total_vs"))}${th("pct",t("th_pct_vs"))}${th("don",t("th_don"))}${th("dpct",t("th_pct_don"))}</tr>`;
+    if(!view.length) h+=`<tr><td colspan="${VS_DAYS+6}" class="empty">${t("mem_no_match")}</td></tr>`;
+    for(const m of view){
+      const r=rmap[m.id];
+      h+=`<tr class="${m.id===meId()?"merow":""}"><td class="n"><span class="rank ${r<=3?"r"+r:""}">${r||"—"}</span></td><td>${esc(m.name)} ${m.rank==="R4"||m.rank==="R5"||m.rank==="EX"?`<span class="chip ${m.rank}">${m.rank}</span>`:""}</td>`;
+      for(let i=0;i<VS_DAYS;i++){
+        const v=vsDay(wk,m.id,i), has=vsHas(wk,m.id,i);
+        const cls=has?(min&&v<min?"low":"good"):"";
+        const shown=has?(v?fmt(v):"0"):"";
+        h+= S.isAdmin
+          ? `<td class="n"><input class="cell ${cls}" id="vs_${esc(m.id)}_${i}" data-act="vs" data-m="${esc(m.id)}" data-d="${DK[i]}" value="${shown}" inputmode="decimal"></td>`
+          : `<td class="n ${cls==="low"?"over":""}">${shown||"—"}</td>`;
+      }
+      const inf=AS.info[m.id]||{}, pc=inf.vp, ok=pc!=null&&pc>=RR.vsReq;
+      const dv=Number(don[m.id])||0, dt=RR.dT, dpc=dt?Math.floor(dv/dt*100):0, dok=dpc>=RR.donReq;
+      h+=`<td class="n"><b>${fmt(tot[m.id])}</b></td><td class="n">${pc!=null?`<span class="chip ${ok?"ok":"bad"}">${pc} %</span>`:"—"}</td>`;
+      h+= S.isAdmin?`<td class="n"><input class="cell ${dv&&dt?(dok?"good":"low"):""}" id="don_${esc(m.id)}" data-act="don" data-m="${esc(m.id)}" value="${dv?fmt(dv):""}" inputmode="decimal"></td>`:`<td class="n">${fmt(dv)}</td>`;
+      h+=`<td class="n">${dt&&dv?`<span class="chip ${dok?"ok":"bad"}">${dpc} %</span>`:"—"}</td></tr>`;
+    }
+    h+=`</table></div>`;
+  }
+  h+=`</div>`;
+  h+=vBook(wk);
+  if(S.isAdmin){
+    if(!DK.slice(0,VS_DAYS).includes(S.ui.bulkDay) && S.ui.bulkDay!=="don") S.ui.bulkDay="d1";
+    h+=`<div class="card"><h2>${t("imp_title")}</h2>
+      <p class="muted small" style="margin-top:0">${t("imp_help")}</p>
+      <div class="row" style="margin-bottom:8px"><label>${t("imp_day")}</label><select id="bulkDay">${Array.from({length:VS_DAYS},(_,i)=>`<option value="${DK[i]}" ${S.ui.bulkDay===DK[i]?"selected":""}>VS · ${dayLbl(dayDate(wk,i))}</option>`).join("")}<option value="don" ${S.ui.bulkDay==="don"?"selected":""}>${t("imp_don_opt")}</option></select></div>
+      <textarea id="bulkVs" rows="6" dir="ltr" placeholder="1. DarkWolf 9.8M&#10;2. Lyra 8 450 000&#10;Kraken	7.1M"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn pri" data-act="bulkVs">${t("import")}</button><span id="bulkMsg" class="muted small"></span></div></div>`;
+  }
+  return h;
+}
+/* ---------- LIVRE D'ALLIANCE ---------- */
+const BOOK_CATS=[["mvp","cat_mvp","🏆"],["don","cat_don","💰"],["ex","cat_ex","🎯"],["grind","cat_grind","⚡"]];
+const bookOf = wk => (S.weeks[wk]&&S.weeks[wk].book)||{};
+function vBook(wk){
+  const book=bookOf(wk);
+  if(S.ui.bookDay==null){ const ti=todayIdx(wk); S.ui.bookDay = ti>=0?ti:1; }
+  const di=S.ui.bookDay, dk=TK[di], day=book[dk]||{};
+  const wm=(S.weeks[wk]&&S.weeks[wk].weekMvp)||"";
+  let h=`<div class="card"><h2>${t("book_title")}</h2>`;
+  h+=`<div class="row" style="margin-bottom:12px"><label><b>${t("week_mvp")}</b></label>${S.isAdmin?`<select id="weekMvp" data-act="weekMvp" style="min-width:200px">${memberOptions(wm)}</select>`:`<span class="chip ok" style="font-size:14px">${wm?esc(mname(wm)):"—"}</span>`}</div>`;
+  h+=`<p class="muted small" style="margin-top:0">${t("book_help")}</p>`;
+  h+=`<div class="pill-set" style="margin-bottom:12px;flex-wrap:wrap">${TK.map((k,i)=>{ const dt=tDate(wk,i); const filled=book[k]&&Object.values(book[k]).some(a=>a&&a.some(Boolean)); return `<button data-act="bookDay" data-i="${i}" class="${i===di?"on":""}">${dayName(dt,LANG,"short")} ${ddmm(dt)}${filled?" •":""}</button>`; }).join("")}</div>`;
+  h+=`<div class="bookgrid">`;
+  for(const [c,lab,ico] of BOOK_CATS){
+    const arr=day[c]||[];
+    h+=`<div class="day"><div class="dname">${ico} ${t(lab)}</div>`;
+    for(let i=0;i<3;i++){
+      h+= S.isAdmin
+        ? `<label>#${i+1}</label><select id="bk_${c}_${i}" data-act="book" data-c="${c}" data-i="${i}">${memberOptions(arr[i]||"")}</select>`
+        : `<div class="mrow"><span class="rank ${"r"+(i+1)}">${i+1}</span><span class="nm">${arr[i]?esc(mname(arr[i])):"<span class='muted'>—</span>"}</span></div>`;
+    }
+    h+=`</div>`;
+  }
+  h+=`</div>`;
+  // palmarès
+  const tally={};
+  for(const k of TK){ const d=book[k]||{}; for(const [c] of BOOK_CATS){ for(const mid of (d[c]||[])){ if(!mid||!S.members[mid]) continue; tally[mid]=tally[mid]||{mvp:0,don:0,ex:0,grind:0,tot:0}; tally[mid][c]++; tally[mid].tot++; } } }
+  const rows=Object.entries(tally).sort((a,b)=>b[1].tot-a[1].tot||b[1].mvp-a[1].mvp);
+  h+=`<h3>${t("book_tally")}</h3><p class="muted small" style="margin-top:0">${t("book_tally_help")}</p>`;
+  if(!rows.length) h+=`<div class="muted small">${t("book_none")}</div>`;
+  else h+=`<div class="tbl-wrap"><table style="min-width:480px"><tr><th>${t("member")}</th>${BOOK_CATS.map(([c,lab,ico])=>`<th class="n">${ico} ${t(lab)}</th>`).join("")}<th class="n">${t("th_total")}</th></tr>${rows.map(([mid,v])=>`<tr><td>${esc(mname(mid))}</td>${BOOK_CATS.map(([c])=>`<td class="n">${v[c]||"—"}</td>`).join("")}<td class="n"><b>${v.tot}</b></td></tr>`).join("")}</table></div>`;
+  h+=`</div>`;
+  return h;
+}
+function parseLines(txt, raw){
+  const out=[];
+  for(let line of txt.split(/\r?\n/)){
+    line=line.trim(); if(!line) continue;
+    line=line.replace(/^#?\d+\s*[.)\-–]\s*/,"");
+    let name,val;
+    if(line.includes("\t")){ const p=line.split("\t").filter(Boolean); name=p[0]; val=p.slice(1).join(""); }
+    else{ const m=line.match(/^(.*?)[\s:;]+([\d][\d\s.,]*[kKmMgGbB]?)$/); if(!m) continue; name=m[1]; val=m[2]; }
+    name=(name||"").trim(); if(!name) continue;
+    out.push({name,val:raw?parseNum(val):parseBig(val)});
+  }
+  return out;
+}
+const findMember = name => { const n=name.toLowerCase().replace(/^\[.*?\]\s*/,""); return Object.entries(S.members).find(([id,m])=>(m.name||"").toLowerCase()===n); };
+
+/* ---------- CONFIGURATION (R4/R5 + propriétaire) ---------- */
+const CFG=[["membres","cfg_members"],["alliance","cfg_alliance"],["vs","cfg_vs"],["trains","cfg_trains"],["ds","cfg_ds"]];
+function vConfig(){
+  const c=S.ui.cfg||"membres";
+  let h=`<div class="cfghead"><div class="cfgtitle">🔒 ${t("cfg_title")} <span class="muted small">— ${t("cfg_only")}</span></div>
+    <div class="subnav">${CFG.map(([k,l])=>`<button class="${c===k?"on":""}" data-act="cfgGo" data-c="${k}">${t(l)}</button>`).join("")}</div></div>`;
+  h += c==="membres" ? vMembers() : vSettings(c);
+  return h;
+}
+
+/* ---------- MEMBRES ---------- */
+function vMembers(){
+  const list=membersList(false);
+  const prev=weekShift(THIS_WEEK,-1); const tot=vsTotals(prev);
+  let h="";
+  const act=list.filter(isAct); const exN=list.filter(m=>m.rank==="EX").length;
+  const pw=act.reduce((a,m)=>a+(Number(m.power)||0),0);
+  h+=`<div class="kpis"><div class="kpi"><div class="v">${act.length}</div><div class="l">${t("k_active")}</div></div><div class="kpi"><div class="v">${act.filter(m=>m.rank==="R4"||m.rank==="R5").length}</div><div class="l">${t("k_r45")}</div></div><div class="kpi"><div class="v">${fmt(pw)}</div><div class="l">${t("k_power")}</div></div><div class="kpi"><div class="v">${exN}</div><div class="l">${t("k_ex")}</div></div></div>`;
+  // filtre libre : pseudo, rang ou note (sans tenir compte des majuscules ni des accents)
+  const norm = x => String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const q=norm(S.ui.memFilter||"").trim();
+  // un mot égal à un rang (r1…r5, ex) filtre sur le rang exact ; sinon recherche dans pseudo + note
+  const RANKS=["r1","r2","r3","r4","r5","ex"];
+  const shown = q ? list.filter(m=>q.split(/\s+/).every(w=> RANKS.includes(w) ? norm(m.rank||"R1")===w : norm(`${m.name} ${m.note||""}`).includes(w))) : list;
+  h+=`<div class="card"><h2>${t("mem_title")}<span class="spacer"></span><input id="memFilter" type="search" value="${esc(S.ui.memFilter||"")}" placeholder="${esc(t("mem_filter_ph"))}" style="min-width:240px;font-family:Inter,sans-serif;text-transform:none;font-size:14px"><span class="chip">${shown.length} / ${list.length}</span></h2>`;
+  if(!list.length) h+=`<div class="empty">${t("mem_empty")}</div>`;
+  else if(!shown.length) h+=`<div class="empty">${t("mem_no_match")}</div>`;
+  else{
+    const list2=[...shown].sort((a,b)=>(a.rank==="EX")-(b.rank==="EX"));
+    h+=`<div class="tbl-wrap"><table><tr><th>${t("th_name")}</th><th>${t("th_rank")}</th><th class="n">${t("th_power")}</th><th>${t("th_active")}</th><th>${t("th_note")}</th><th class="n">${t("th_vs_prev")}</th>${S.isAdmin?"<th></th>":""}</tr>`;
+    for(const m of list2){
+      const isEx=m.rank==="EX"; const lk=Object.entries(S.links).filter(([u,l])=>l&&l.mid===m.id).map(([u])=>u);
+      h+=`<tr class="${isEx?"exrow":""}" style="${!isAct(m)?"opacity:.6":""}"><td>${S.isAdmin?`<input id="mn_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="name" value="${esc(m.name)}" style="width:140px">`:esc(m.name)}${lk.length?` <span class="chip ok" title="${esc(t("lk_title"))}">🔗${lk.length>1?" ×"+lk.length:""}</span>${S.isAdmin?lk.map(u=>`<button class="btn sm" data-act="unlink" data-u="${esc(u)}" title="${esc(t("lk_unlink"))}">⛓️‍💥</button>`).join(""):""}`:""}</td>
+        <td>${S.isAdmin?`<select id="mr_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="rank">${["R1","R2","R3","R4","R5","EX"].map(r=>`<option ${m.rank===r?"selected":""}>${r}</option>`).join("")}</select>`:`<span class="chip ${m.rank||""}">${m.rank||"R1"}</span>`}</td>
+        <td class="n">${S.isAdmin?`<input class="cell" id="mp_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="power" value="${m.power?fmt(m.power):""}" placeholder="85M">`:fmt(m.power)}</td>
+        <td>${S.isAdmin?`<input type="checkbox" id="ma_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="active" ${m.active!==false?"checked":""}>`:(m.active!==false?"✔":"—")}</td>
+        <td>${S.isAdmin?`<input id="mo_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="note" value="${esc(m.note||"")}" placeholder="${isEx?esc(t("ex_note_ph")):""}" style="width:${isEx?260:150}px;${isEx&&!m.note?"border-color:var(--red)":""}">`:esc(m.note||"")}</td>
+        <td class="n">${fmt(tot[m.id])}</td>
+        ${S.isAdmin?`<td><button class="btn sm danger" data-act="delMem" data-m="${esc(m.id)}" title="${esc(t("delete"))}">✕</button></td>`:""}</tr>`;
+    }
+    h+=`</table></div><p class="muted small">${t("mem_hint")}<br>${t("ex_hint")}<br>${t("lk_hint",{n:Object.keys(S.links).length})}</p>`;
+  }
+  h+=`</div>`;
+  if(S.isAdmin){
+    h+=`<div class="card"><h2>${t("add_title")}</h2>
+      <p class="muted small" style="margin-top:0">${t("add_help")}</p>
+      <textarea id="bulkMem" rows="5" dir="ltr" placeholder="DarkWolf ; R5 ; 140M&#10;Lyra ; R4 ; 98M&#10;Kraken"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn pri" data-act="addMem">${t("add")}</button></div></div>`;
+  }
+  return h;
+}
+
+/* ---------- DESERT STORM ---------- */
+function dsList(){ return Object.entries(S.ds).map(([id,e])=>({id,...e})).sort((a,b)=>(b.date||"").localeCompare(a.date||"")); }
+function effSignups(ev){
+  const out={};
+  // Auto-inscription : "pending" tant qu'un R4/R5 ne l'a pas validée pour CE choix
+  const rv=ev.review||{};
+  for(const s of S.dssign){ if(s.event===ev.id && s.mid && S.members[s.mid] && s.pref){
+    const r=rv[s.mid]; const st = r&&r.pref===s.pref ? r.st : "pending";
+    out[s.mid]={pref:s.pref,note:s.note||"",self:true,status:st};
+  } }
+  // Saisie directe par un R4/R5 : validée d'office
+  for(const [mid,s] of Object.entries(ev.signups||{})){ if(s&&s.pref) out[mid]={...(out[mid]||{}),pref:s.pref,note:(s.note ?? (out[mid]&&out[mid].note)) || "",self:false,status:"ok"}; }
+  return out;
+}
+const isIn = s => s && s.status==="ok" && ["A","B","AB"].includes(s.pref);
+const stChip = st => ({pending:`<span class="chip" style="color:var(--sand2);border-color:var(--sand)">${t("chip_pending")}</span>`, ok:`<span class="chip ok">${t("chip_ok")}</span>`, no:`<span class="chip bad">${t("chip_no")}</span>`}[st]||"");
+const PREFS=["A","B","AB","X"];
+const prefLabel = (p,lang) => p==="A"||p==="B"?p : p==="AB"?t("pref_AB",{},lang) : p==="X"?t("pref_X",{},lang) : "—";
+function prefButtons(cur, who){
+  const self=who==="self"; const can=self?S.canSelf:S.isAdmin;
+  return PREFS.map(k=>`<button data-act="${self?"selfPref":"pref"}" data-m="${esc(who)}" data-p="${k}" class="${cur===k?"on":""} ${k==="B"?"pB":k==="X"?"pX":""}" ${can?"":"disabled"}>${prefLabel(k)}</button>`).join("");
+}
+function nextFriday(){ const d=new Date(); const add=(5-d.getDay()+7)%7; d.setDate(d.getDate()+add); return d.toISOString().slice(0,10); }
+function vDS(){
+  const iso=d=>d.toISOString().slice(0,10);
+  const w0=iso(tDate(S.ui.week,0)), w6=iso(tDate(S.ui.week,6));
+  const evs=dsList().filter(e=>e.date>=w0&&e.date<=w6);
+  if(!S.ui.dsId || !evs.some(e=>e.id===S.ui.dsId)) S.ui.dsId = (evs[evs.length-1]||{}).id || null;
+  let h=noMembersHint();
+  h+=`<div class="card"><h2>⚔️ Desert Storm<span class="spacer"></span>
+    ${evs.length?`<select id="dsSel" data-act="dsSel">${evs.map(e=>`<option value="${esc(e.id)}" ${e.id===S.ui.dsId?"selected":""}>${esc(dsDate(e.date))}</option>`).join("")}</select>`:""}
+    ${S.isAdmin?`<input type="date" id="dsNewDate" value="${iso(tDate(S.ui.week,5))}" min="${w0}" max="${w6}"><button class="btn pri" data-act="dsNew">${t("ds_new")}</button>`:""}</h2>`;
+  if(!S.ui.dsId){ h+=`<div class="empty">${S.isAdmin?t("ds_create_hint"):t("ds_none")}</div></div>`; return h; }
+  const ev={id:S.ui.dsId,...S.ds[S.ui.dsId]};
+  h+=`<div class="row">
+    <label class="small muted">${t("slot_team",{t:"A"})}</label><input id="dsTA" data-act="dsF" data-f="timeA" value="${esc(ev.timeA||"")}" placeholder="14:00" style="width:90px" ${dis()}>
+    <label class="small muted">${t("slot_team",{t:"B"})}</label><input id="dsTB" data-act="dsF" data-f="timeB" value="${esc(ev.timeB||"")}" placeholder="21:00" style="width:90px" ${dis()}>
+    <label class="small muted">${t("opp_team",{t:"A"})}</label><input id="dsOA" data-act="dsF" data-f="oppA" value="${esc(ev.oppA||"")}" style="width:110px" ${dis()}>
+    <label class="small muted">${t("opp_team",{t:"B"})}</label><input id="dsOB" data-act="dsF" data-f="oppB" value="${esc(ev.oppB||"")}" style="width:110px" ${dis()}>
+    <span class="spacer"></span>${S.isAdmin?`<button class="btn sm danger" data-act="dsDel">${t("ds_delete")}</button>`:""}</div></div>`;
+
+  const su=effSignups(ev);
+  if(!S.isAdmin && S.canSelf){
+    const mine=S.dssign.find(s=>s.uid===S.uid && s.event===ev.id);
+    const mid=(mine&&mine.mid)||S.ui.myMid||"";
+    h+=`<div class="card"><h2>${t("my_title")}</h2><div class="row">
+      <label>${t("i_am")}</label><select id="myMid" data-act="myMid">${memberOptions(mid)}</select>
+      <div class="pill-set">${prefButtons(mine?mine.pref:"","self")}</div>
+      <input id="myNote" placeholder="${esc(t("my_note_ph"))}" value="${esc((mine&&mine.note)||"")}" style="flex:1;min-width:160px">
+      <button class="btn pri" data-act="selfSave">${t("save")}</button></div>
+      ${mine?(()=>{ const st=(su[mine.mid]&&su[mine.mid].self)?su[mine.mid].status:(su[mine.mid]?"ok":"pending");
+        return `<p class="small">${t("my_status",{pref:esc(prefLabel(mine.pref))})} ${stChip(st)} <span class="muted">${t("st_txt_"+st)}</span></p><p class="small muted">${t("my_change")}</p>`; })():""}</div>`;
+  }
+
+  const pend=Object.entries(su).filter(([mid,s])=>s.self&&s.status==="pending");
+  if(S.isAdmin){
+    h+=`<div class="card" style="border-top:3px solid var(--sand)"><h2>${t("rv_title")} <span class="chip">${pend.length}</span><span class="spacer"></span>${pend.length>1?`<button class="btn sm pri" data-act="revAll">${t("rv_all")}</button>`:""}</h2>`;
+    if(!pend.length) h+=`<p class="muted small" style="margin:0">${t("rv_none")}</p>`;
+    for(const [mid,s] of pend.sort((a,b)=>(Number(S.members[b[0]].power)||0)-(Number(S.members[a[0]].power)||0))){
+      h+=`<div class="mrow"><span class="nm">${esc(mname(mid))} <span class="muted small">${fmt(S.members[mid].power)}</span></span>
+        <span class="chip ${s.pref==="A"||s.pref==="B"?s.pref:""}">${esc(prefLabel(s.pref))}</span>${s.note?`<span class="muted small">« ${esc(s.note)} »</span>`:""}
+        <button class="btn sm pri" data-act="rev" data-m="${esc(mid)}" data-st="ok">${t("validate")}</button>
+        <button class="btn sm danger" data-act="rev" data-m="${esc(mid)}" data-st="no">${t("refuse")}</button></div>`;
+    }
+    h+=`</div>`;
+  }
+
+  const all=membersList(true);
+  const c={A:0,B:0,AB:0,X:0,pend:0,none:0};
+  for(const m of all){ const s=su[m.id]; const k=!s?"none":s.status==="ok"?s.pref:s.status==="pending"?"pend":"none"; c[k]=(c[k]||0)+1; }
+  h+=`<div class="card"><details ${S.isAdmin?"open":""}><summary><b class="sumtitle">${t("su_title")}</b> — ${t("su_counts",{a:c.A,b:c.B,ab:c.AB,x:c.X,p:c.pend,n:c.none})}</summary><p class="muted small">${t("su_help")}</p>`;
+  if(all.length){
+    h+=`<div class="tbl-wrap"><table><tr><th>${t("member")}</th><th class="n">${t("th_power")}</th><th>${t("th_avail")}</th><th>${t("th_remark")}</th></tr>`;
+    for(const m of [...all].sort((a,b)=>(Number(b.power)||0)-(Number(a.power)||0))){
+      const s=su[m.id]||{};
+      h+=`<tr><td>${esc(m.name)} ${s.self?stChip(s.status):""}</td><td class="n">${fmt(m.power)}</td>
+        <td><div class="pill-set">${prefButtons(s.pref||"",m.id)}</div></td>
+        <td>${S.isAdmin?`<input id="sn_${esc(m.id)}" data-act="suNote" data-m="${esc(m.id)}" value="${esc(s.note||"")}" style="width:170px">`:esc(s.note||"")}</td></tr>`;
+    }
+    h+=`</table></div>`;
+  }
+  h+=`</details></div>`;
+
+  const as=ev.assign||{};
+  const team=(T)=>Object.entries(as).filter(([mid,a])=>a&&a.team===T&&S.members[mid]).map(([mid,a])=>({mid,...a,power:Number(S.members[mid].power)||0})).sort((a,b)=>(a.role==="sub")-(b.role==="sub")||b.power-a.power);
+  const pool=Object.entries(su).filter(([mid,s])=>isIn(s) && S.members[mid] && !(as[mid]&&as[mid].team)).map(([mid,s])=>({mid,pref:s.pref,power:Number(S.members[mid].power)||0})).sort((a,b)=>b.power-a.power);
+  h+=`<div class="card"><h2>${t("comp_title")}<span class="spacer"></span>${S.isAdmin?`<button class="btn pri" data-act="autoDispatch">${t("auto_dispatch")}</button><button class="btn" data-act="autoZones">${t("auto_zones")}</button>`:""}</h2>
+    <p class="muted small" style="margin-top:0">${S.isAdmin?t("comp_help_admin",{m:S.settings.dsMain,s:S.settings.dsSubs}):t("comp_help_ro")}</p>`;
+  if(pool.length) h+=`<h3>${t("pool_title",{n:pool.length})}</h3>${pool.map(x=>`<div class="mrow"><span class="nm">${esc(mname(x.mid))} <span class="chip ${x.pref==="AB"?"":x.pref}">${esc(prefLabel(x.pref))}</span></span><span class="muted small">${fmt(x.power)}</span>${S.isAdmin?`<button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="A">→ A</button><button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="B">→ B</button>`:""}</div>`).join("")}`;
+  h+=`<div class="grid2" style="margin-top:10px">`;
+  for(const T of ["A","B"]){
+    const tm=team(T); const main=tm.filter(x=>x.role!=="sub"), subs=tm.filter(x=>x.role==="sub");
+    const pw=main.reduce((a,x)=>a+x.power,0);
+    h+=`<div class="card team ${T}" style="margin:0"><h2>${t("team",{t:T})} <span class="cnt">${esc(ev["time"+T]||"")}${ev["opp"+T]?" · vs "+esc(ev["opp"+T]):""}</span><span class="spacer"></span><span class="cnt ${main.length>S.settings.dsMain?"over":""}">${main.length}/${S.settings.dsMain} ${t("tit_short")}</span><span class="cnt ${subs.length>S.settings.dsSubs?"over":""}">${subs.length}/${S.settings.dsSubs} ${t("sub_short")}</span></h2>
+      <div class="muted small">${t("main_power")} <b>${fmt(pw)}</b></div>`;
+    for(const [lab,arr] of [[t("mains"),main],[t("subs"),subs]]){
+      h+=`<h3>${lab}</h3>`;
+      if(!arr.length) h+=`<div class="muted small">—</div>`;
+      for(const x of arr){
+        h+=`<div class="mrow"><span class="nm">${esc(mname(x.mid))} <span class="muted small">${fmt(x.power)}</span></span>`;
+        if(S.isAdmin){
+          h+=`<select id="z_${esc(x.mid)}" data-act="zone" data-m="${esc(x.mid)}"><option value="">${t("post_ph")}</option>${S.settings.buildings.map(b=>`<option value="${esc(b.n)}" ${x.zone===b.n?"selected":""}>${esc(tb(b.n))}</option>`).join("")}</select>
+            <button class="btn sm" data-act="role" data-m="${esc(x.mid)}" title="${esc(t("role_tt"))}">${x.role==="sub"?t("to_main"):t("to_sub")}</button>
+            <button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="${T==="A"?"B":"A"}" title="${esc(t("swap_tt"))}">⇄</button>
+            <button class="btn sm danger" data-act="put" data-m="${esc(x.mid)}" data-t="" title="${esc(t("remove_tt"))}">✕</button>`;
+        } else if(x.zone) h+=`<span class="chip">${esc(tb(x.zone))}</span>`;
+        h+=`</div>`;
+      }
+    }
+    h+=`</div>`;
+  }
+  h+=`</div></div>`;
+
+  h+=`<div class="card"><h2>${t("strat_title")}</h2><div class="grid2">`;
+  for(const T of ["A","B"]){
+    const tm=team(T).filter(x=>x.role!=="sub");
+    h+=`<div><h3 style="color:var(--${T})">${t("team_posts",{t:T})}</h3><div class="bld">`;
+    for(const b of S.settings.buildings){
+      const who=tm.filter(x=>x.zone===b.n);
+      if(!who.length && !b.c) continue;
+      h+=`<div><span class="need ${b.c&&who.length<b.c?"over":"muted"}">${who.length}/${b.c||0}</span><div class="bn">${esc(tb(b.n))}</div>${who.map(x=>esc(mname(x.mid))).join(", ")||`<span class="muted small">${t("nobody")}</span>`}</div>`;
+    }
+    const free=tm.filter(x=>!x.zone);
+    if(free.length) h+=`<div><div class="bn">${t("no_post")}</div>${free.map(x=>esc(mname(x.mid))).join(", ")}</div>`;
+    h+=`</div>`;
+    const plan=(ev.plan&&ev.plan[T])||{};
+    S.settings.phases.forEach((ph,i)=>{
+      h+=`<label class="small muted" style="display:block;margin-top:8px">${esc(tb(ph))}</label><textarea id="pl_${T}_${i}" data-act="plan" data-t="${T}" data-i="${i}" rows="2" ${dis()} placeholder="${S.isAdmin?esc(t("plan_ph")):""}">${esc(plan["p"+i]||"")}</textarea>`;
+    });
+    h+=`<label class="small muted" style="display:block;margin-top:8px">${t("result")}</label><input id="res_${T}" data-act="dsRes" data-t="${T}" value="${esc((ev.result&&ev.result[T])||"")}" placeholder="${S.isAdmin?esc(t("result_ph")):""}" style="width:100%" ${dis()}></div>`;
+  }
+  h+=`</div></div>`;
+  h+=msgCard("ann_title","dsMsg",dsMessage(ev,msgLang()),14);
+  return h;
+}
+function dsMessage(ev,L){
+  const as=ev.assign||{};
+  let s=`⚔️ DESERT STORM — ${dsDate(ev.date,L)}\n`;
+  for(const T of ["A","B"]){
+    const tm=Object.entries(as).filter(([mid,a])=>a&&a.team===T&&S.members[mid]).map(([mid,a])=>({mid,...a,power:Number(S.members[mid].power)||0})).sort((a,b)=>b.power-a.power);
+    const main=tm.filter(x=>x.role!=="sub"), subs=tm.filter(x=>x.role==="sub");
+    s+=`\n━━ ${t("dm_team",{t:T},L)}${ev["time"+T]?" — "+ev["time"+T]:""}${ev["opp"+T]?" (vs "+ev["opp"+T]+")":""} ━━\n`;
+    if(!tm.length){ s+=t("dm_tbd",{},L)+"\n"; continue; }
+    const NP="__none__"; const byZ={}; for(const x of main){ const z=x.zone||NP; (byZ[z]=byZ[z]||[]).push(mname(x.mid,L)); }
+    for(const b of [...S.settings.buildings.map(b=>b.n),NP]) if(byZ[b]) s+=`• ${b===NP?t("no_post",{},L):tb(b,L)} : ${byZ[b].join(", ")}\n`;
+    if(subs.length) s+=`${t("dm_subs",{},L)} : ${subs.map(x=>mname(x.mid,L)).join(", ")}\n`;
+    const plan=(ev.plan&&ev.plan[T])||{};
+    S.settings.phases.forEach((ph,i)=>{ if(plan["p"+i]) s+=`${tb(ph,L)} : ${plan["p"+i]}\n`; });
+  }
+  s+="\n"+t("dm_end",{},L);
+  return s;
+}
+async function autoDispatch(){
+  const ev=S.ds[S.ui.dsId]; if(!ev) return;
+  const su=effSignups({id:S.ui.dsId,...ev});
+  const cand=Object.entries(su).filter(([mid,s])=>isIn(s)&&isAct(S.members[mid])).map(([mid,s])=>({mid,pref:s.pref,power:Number(S.members[mid].power)||0})).sort((a,b)=>b.power-a.power);
+  if(!cand.length){ toast(t("disp_none")); return; }
+  if(Object.values(ev.assign||{}).some(a=>a&&a.team) && !(await confirmBox(t("disp_confirm")))) return;
+  const capN=(Number(S.settings.dsMain)||20)+(Number(S.settings.dsSubs)||10);
+  const T={A:[],B:[]}, pw={A:0,B:0};
+  const add=(x,k)=>{ T[k].push(x); pw[k]+=x.power; };
+  for(const x of cand.filter(c=>c.pref!=="AB")){ if(T[x.pref].length<capN) add(x,x.pref); }
+  for(const x of cand.filter(c=>c.pref==="AB")){
+    const best = T.A.length>=capN ? "B" : T.B.length>=capN ? "A" : (T.A.length!==T.B.length ? (T.A.length<T.B.length?"A":"B") : (pw.A<=pw.B?"A":"B"));
+    if(T[best].length<capN) add(x,best);
+  }
+  const assign={};
+  for(const mid of Object.keys(ev.assign||{})) assign[mid]=null;
+  for(const k of ["A","B"]){ T[k].sort((a,b)=>b.power-a.power).forEach((x,i)=>{ assign[x.mid]={team:k,role:i<(Number(S.settings.dsMain)||20)?"main":"sub",zone:""}; }); }
+  await patch("ds/"+S.ui.dsId,{assign});
+  toast(t("disp_done",{a:T.A.length,b:T.B.length}));
+}
+async function autoZones(){
+  const ev=S.ds[S.ui.dsId]; if(!ev) return;
+  const as=ev.assign||{}; const upd={};
+  for(const k of ["A","B"]){
+    const main=Object.entries(as).filter(([mid,a])=>a&&a.team===k&&a.role!=="sub"&&S.members[mid]).map(([mid])=>({mid,power:Number(S.members[mid].power)||0})).sort((a,b)=>b.power-a.power);
+    const slots=[]; S.settings.buildings.forEach(b=>{ for(let i=0;i<(Number(b.c)||0);i++) slots.push(b.n); });
+    main.forEach((x,i)=>{ upd[x.mid]={zone:slots[i]||""}; });
+  }
+  if(!Object.keys(upd).length){ toast(t("zones_none")); return; }
+  await patch("ds/"+S.ui.dsId,{assign:upd});
+  toast(t("zones_done"));
+}
+
+/* ---------- RÉGLAGES ---------- */
+function vSettings(sec){
+  const st=S.settings; const pct=Number(st.eligPct)||0;
+  const lab=(x)=>`<label class="small muted" style="display:block;margin:10px 0 4px">${x}</label>`;
+  let h = S.isAdmin?"":`<div class="banner info">${t("set_ro")}</div>`;
+  if(sec==="alliance") h+=`<div class="card"><h2>${t("set_general")}</h2>
+    <div class="row"><label>${t("set_name")}</label><input id="stName" data-act="set" data-f="name" value="${esc(st.name==="Mon alliance"?"":st.name)}" placeholder="${esc(t("default_name"))}" ${dis()}>
+    <label>${t("set_tag")}</label><input id="stTag" data-act="set" data-f="tag" value="${esc(st.tag)}" style="width:80px" ${dis()}></div></div>`;
+  if(sec==="vs"){ const R=rules(); const num=(id,f,v,w=80)=>`<input id="${id}" data-act="set" data-f="${f}" data-num="1" value="${v}" style="width:${w}px" ${dis()}>`;
+    h+=`<div class="card" style="border-top:3px solid var(--olive)"><h2>🎯 ${t("obj_title")}</h2>
+    <p class="small" style="margin-top:0">${t("obj_help")}</p>
+    <div class="tbl-wrap"><table style="min-width:520px"><tr><th>${t("obj_crit")}</th><th>${t("obj_target")}</th><th class="n">${t("obj_req")}</th><th class="n">${t("obj_floor")}</th></tr>
+      <tr><td><b>VS</b> <span class="muted small">${t("obj_vs_hint")}</span></td><td><input id="stMin" data-act="set" data-f="vsMin" data-num="1" value="${fmt(R.min)}" style="width:110px" ${dis()}> <span class="muted small">/ ${t("obj_day")}</span></td><td class="n">${num("stVsReq","vsReq",R.vsReq,60)} %</td><td class="n">${num("stVsFl","vsFloor",R.vsFloor,60)} %</td></tr>
+      <tr><td><b>${t("lbl_don")}</b> <span class="muted small">${t("obj_don_hint")}</span></td><td><input id="stDon" data-act="set" data-f="donMin" data-num="1" value="${R.dT?fmt(R.dT):""}" placeholder="50K" style="width:110px" ${dis()}> <span class="muted small">/ ${t("obj_week")}</span></td><td class="n">${num("stDonReq","donReq",R.donReq,60)} %</td><td class="n">${num("stDonFl","donFloor",R.donFloor,60)} %</td></tr>
+    </table></div>
+    <div class="banner info" style="margin-top:10px;margin-bottom:0">📐 ${esc(ruleText())}<br><span class="small">${t("obj_example",{vs:Math.min(100,R.vsReq+(100-R.donReq)),d:R.donReq-(100-R.vsReq)>0?Math.max(0,R.donReq-(100-R.vsReq)):0})}</span></div></div>`; }
+  if(sec==="trains") h+=`<div class="card" style="border-top:3px solid var(--sand)"><h2>${t("set_trains")}</h2>
+    ${lab(t("set_vipmode"))}
+    <select id="stVip" data-act="set" data-f="vipMode" ${dis()}><option value="next7" ${st.vipMode==="next7"?"selected":""}>${t("vip_next")}</option><option value="rotation" ${st.vipMode==="rotation"?"selected":""}>${t("vip_rot")}</option></select>
+    ${lab(t("set_cond"))}
+    <label><input type="checkbox" id="stAvoid" data-act="set" data-f="avoidRepeat" ${st.avoidRepeat?"checked":""} ${dis()}> ${t("set_avoid")}</label>
+    <p class="muted small">${t("set_cond_help")}</p>
+    <p class="muted small">${t("obj_see")}</p></div>`;
+  if(sec==="ds") h+=`<div class="card" style="border-top:3px solid var(--B)"><h2>${t("set_ds")}</h2>
+    <div class="row"><label>${t("set_main")}</label><input id="stMain" data-act="set" data-f="dsMain" data-num="1" value="${st.dsMain}" style="width:60px" ${dis()}>
+    <label>${t("set_subs")}</label><input id="stSubs" data-act="set" data-f="dsSubs" data-num="1" value="${st.dsSubs}" style="width:60px" ${dis()}></div>
+    <div class="grid2"><div>${lab(t("set_bld"))}
+    <textarea id="stBld" rows="11" ${dis()}>${esc(st.buildings.map(b=>`${tb(b.n)} ; ${b.c}`).join("\n"))}</textarea></div>
+    <div>${lab(t("set_ph"))}
+    <textarea id="stPh" rows="4" ${dis()}>${esc(st.phases.map(p=>tb(p)).join("\n"))}</textarea></div></div>
+    ${S.isAdmin?`<div class="row" style="margin-top:8px"><button class="btn pri" data-act="saveLists">${t("set_save_lists")}</button></div>`:""}</div>`;
+  if(sec==="alliance") h+=`<div class="card"><h2>${t("set_access")}</h2><p class="small" style="margin:0">${t("set_access_txt")}</p></div>`;
+  return h;
+}
+// à l'enregistrement : un nom affiché traduit qui correspond à un nom par défaut garde sa clé française
+function untb(name){
+  for(const base of Object.keys(BLD_T)){
+    for(const tr of [base,...Object.values(BLD_T[base])]){
+      if(name===tr) return base;
+      if(name.startsWith(tr+" ") && /^ [IVX]+$/.test(name.slice(tr.length))) return base+name.slice(tr.length);
+    }
+  }
+  return name;
+}
+
+/* ================= événements ================= */
+document.getElementById("tabs").addEventListener("click",e=>{ const b=e.target.closest(".tab"); if(!b) return; location.hash=b.dataset.tab; });
+function fromHash(){
+  let h=location.hash.slice(1);
+  if(h==="membres") h="config-membres"; if(h==="reglages") h="config-alliance";
+  if(TABS.some(x=>x[0]===h)) S.ui.tab=h;
+  else if(h.startsWith("config")){ S.ui.tab="config"; const c=h.slice(7); if(CFG.some(x=>x[0]===c)) S.ui.cfg=c; }
+  render();
+}
+window.addEventListener("hashchange",fromHash);
+
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-act]"); if(!b||b.tagName==="SELECT"||b.tagName==="INPUT"||b.tagName==="TEXTAREA") return;
+  const a=b.dataset.act;
+  if(a==="wk"){ S.ui[b.dataset.k]=weekShift(S.ui[b.dataset.k],Number(b.dataset.n)); S.ui.bookDay=null; render(); }
+  else if(a==="wk0"){ S.ui[b.dataset.k]=THIS_WEEK; S.ui.bookDay=null; render(); }
+  else if(a==="copy"){ copyText(document.getElementById(b.dataset.src).value); }
+  else if(a==="go"){ if(b.dataset.day!=null) S.ui.bookDay=Number(b.dataset.day); location.hash=b.dataset.tab; if(b.dataset.book||b.dataset.day!=null) setTimeout(()=>{ const g=document.querySelector(".bookgrid"); if(g) g.closest(".card").scrollIntoView({behavior:"smooth"}); },80); }
+  else if(a==="goWeek"){ S.ui.week=weekShift(S.ui.week,Number(b.dataset.n)); S.ui.bookDay=null; if(location.hash==="#"+b.dataset.tab) render(); else location.hash=b.dataset.tab; }
+  else if(a==="rSort"){ const k=b.dataset.k, cur=S.ui.rSort||{k:"rank",dir:1}; S.ui.rSort = cur.k===k?{k,dir:-cur.dir}:{k,dir:(k==="name"||k==="rank")?1:-1}; render(); }
+  else if(a==="rReset"){ S.ui.rSort=null; S.ui.rFilter=""; S.ui.rQuick="all"; render(); }
+  else if(a==="whoOpen"){ S.ui.whoOpen=true; S.ui.whoQ=""; whoModal(); return; }
+  else if(a==="whoPick"){ setMe(b.dataset.m); return; }
+  else if(a==="whoSkip"){ S.ui.whoOpen=false; if(!meId()){ S.ui.meSkip=true; try{ localStorage.setItem("lw_me_skip","1"); }catch(e){} } whoModal(); return; }
+  else if(a==="cfgGo"){ location.hash="config-"+b.dataset.c; }
+  else if(a==="bookDay"){ S.ui.bookDay=Number(b.dataset.i); render(); }
+  else if(a==="whoOpen"||a==="whoPick"||a==="whoSkip"){ if(a==="whoOpen"){ S.ui.whoOpen=true; S.ui.whoQ=""; whoModal(); } else if(a==="whoPick"){ setMe(b.dataset.m); } else { S.ui.whoOpen=false; if(!meId()){ S.ui.meSkip=true; try{ localStorage.setItem("lw_me_skip","1"); }catch(e){} } whoModal(); } return; }
+  else if(!S.isAdmin && !["selfPref","selfSave"].includes(a)) return;
+  else if(a==="unlink"){ if(await confirmBox(t("lk_confirm"))) await remove("links/"+b.dataset.u); }
+  else if(a==="genTrain") genTrain();
+  else if(a==="genNext") genTrain(weekShift(S.ui.week,1));
+  else if(a==="annAdd"){
+    const txt=document.getElementById("annText").value.trim(); if(!txt){ toast(t("ann_empty")); return; }
+    const day=document.getElementById("annDay").value; const id="a"+Date.now().toString(36);
+    await patch("weeks/"+S.ui.week,{ann:{[id]:{text:txt.slice(0,400),imp:document.getElementById("annImp").checked,day:day===""?null:Number(day),at:Date.now()}}});
+  }
+  else if(a==="annImp"){ const x=((S.weeks[S.ui.week]||{}).ann||{})[b.dataset.id]; if(x) await patch("weeks/"+S.ui.week,{ann:{[b.dataset.id]:{imp:!x.imp}}}); }
+  else if(a==="annDel"){ if(await confirmBox(t("ann_del_confirm"))) await patch("weeks/"+S.ui.week,{ann:{[b.dataset.id]:null}}); }
+  else if(a==="bulkVs"){
+    const day=document.getElementById("bulkDay").value; S.ui.bulkDay=day;
+    const rows=parseLines(document.getElementById("bulkVs").value, day==="don");
+    const vs={}, unknown=[];
+    for(const r of rows){ const f=findMember(r.name); if(f) vs[f[0]]= day==="don"?r.val:{[day]:r.val}; else unknown.push(r.name); }
+    if(Object.keys(vs).length) await patch("weeks/"+S.ui.week, day==="don"?{don:vs}:{vs});
+    const msg=t("imp_done",{n:Object.keys(vs).length})+(unknown.length?t("imp_unknown",{list:unknown.join(", ")}):"");
+    toast(msg); const el=document.getElementById("bulkMsg"); if(el) el.textContent=msg;
+  }
+  else if(a==="addMem"){
+    const lines=document.getElementById("bulkMem").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const members={}; let n=0;
+    for(const l of lines){
+      const [name,rank,power]=l.split(/\s*[;|\t]\s*/);
+      if(!name || findMember(name)) continue;
+      const r=(rank||"").toUpperCase(); members[uidGen()]={name,rank:["R1","R2","R3","R4","R5","EX"].includes(r)?r:"R1",power:parseBig(power),active:true,note:""}; n++;
+    }
+    if(n){ await patch("alliance/roster",{members}); toast(t("add_done",{n})); } else toast(t("add_none"));
+  }
+  else if(a==="delMem"){
+    const id=b.dataset.m; if(!(await confirmBox(t("del_confirm",{name:mname(id)})))) return;
+    const members={...S.members}; delete members[id]; await replace("alliance/roster",{members});
+  }
+  else if(a==="dsNew"){
+    const d=document.getElementById("dsNewDate").value; if(!d){ toast(t("ds_choose_date")); return; }
+    let id=d, k=2; while(S.ds[id]) id=d+"-"+(k++);
+    const last=dsList()[0]||{};
+    await replace("ds/"+id,{date:d,timeA:last.timeA||"",timeB:last.timeB||"",oppA:"",oppB:"",signups:{},assign:{},plan:{},result:{}});
+    S.ui.dsId=id; render();
+  }
+  else if(a==="dsDel"){ if(await confirmBox(t("ds_del_confirm"))){ const id=S.ui.dsId; S.ui.dsId=null; await remove("ds/"+id); } }
+  else if(a==="pref"){
+    const mid=b.dataset.m, p=b.dataset.p; const ev=S.ds[S.ui.dsId]; const cur=effSignups({id:S.ui.dsId,...ev})[mid];
+    const np = cur&&cur.pref===p ? "" : p;
+    const upd={signups:{[mid]:{pref:np}}};
+    if((np==="X"||np==="") && ev.assign&&ev.assign[mid]) upd.assign={[mid]:null};
+    await patch("ds/"+S.ui.dsId,upd);
+  }
+  else if(a==="rev"||a==="revAll"){
+    const ev=S.ds[S.ui.dsId]; const su=effSignups({id:S.ui.dsId,...ev});
+    const ids = a==="rev"?[b.dataset.m]:Object.entries(su).filter(([m,s])=>s.self&&s.status==="pending").map(([m])=>m);
+    const st = a==="rev"?b.dataset.st:"ok";
+    const review={}; const upd={};
+    for(const mid of ids){ if(!su[mid]) continue; review[mid]={st,pref:su[mid].pref,at:Date.now()}; if(st==="no"&&ev.assign&&ev.assign[mid]) (upd.assign=upd.assign||{})[mid]=null; }
+    await patch("ds/"+S.ui.dsId,{review,...upd});
+    toast(st==="ok"?t("rv_ok",{n:ids.length}):t("rv_no"));
+  }
+  else if(a==="put"){
+    const mid=b.dataset.m, tt=b.dataset.t; const cur=(S.ds[S.ui.dsId].assign||{})[mid];
+    await patch("ds/"+S.ui.dsId,{assign:{[mid]: tt?{team:tt,role:(cur&&cur.role)||"main",zone:(cur&&cur.team===tt&&cur.zone)||""}:null}});
+  }
+  else if(a==="role"){ const mid=b.dataset.m; const cur=S.ds[S.ui.dsId].assign[mid]; await patch("ds/"+S.ui.dsId,{assign:{[mid]:{role:cur.role==="sub"?"main":"sub"}}}); }
+  else if(a==="autoDispatch") autoDispatch();
+  else if(a==="autoZones") autoZones();
+  else if(a==="saveLists"){
+    const buildings=document.getElementById("stBld").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{ const [n,c]=l.split(/\s*;\s*/); return {n:untb(n.trim()),c:Math.max(0,parseInt(c)||0)}; });
+    const phases=document.getElementById("stPh").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(untb);
+    await patch("alliance/settings",{buildings,phases:phases.length?phases:DEFAULT_SETTINGS.phases}); toast(t("saved_settings"));
+  }
+  else if(a==="selfPref"){ S.ui.selfPref=b.dataset.p; b.parentElement.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); }
+  else if(a==="selfSave"){
+    const mid=document.getElementById("myMid").value; if(!mid){ toast(t("pick_name")); return; }
+    const mine=S.dssign.find(s=>s.uid===S.uid&&s.event===S.ui.dsId);
+    const pref=S.ui.selfPref||(mine&&mine.pref); if(!pref){ toast(t("pick_pref")); return; }
+    S.ui.myMid=mid; saveLocal();
+    await queue("dssign/"+S.uid, ()=>db.doc("dssign/"+S.uid).set({event:S.ui.dsId,mid,pref,note:document.getElementById("myNote").value.slice(0,200),at:Date.now()}));
+    S.ui.selfPref=null; toast(t("signup_saved"));
+  }
+});
+
+document.addEventListener("change",async e=>{
+  const el=e.target; const a=el.dataset&&el.dataset.act;
+  if(el.id==="langSel"){ LANG=el.value; saveLocal(); render(); return; }
+  if(!a) return;
+  if(a==="msgLangSel"){ S.ui.msgLang=el.value; saveLocal(); render(); return; }
+  if(a==="rQuick"){ S.ui.rQuick=el.value; render(); return; }
+  if(a==="dsSel"){ S.ui.dsId=el.value; render(); return; }
+  if(a==="myMid"){ S.ui.myMid=el.value; saveLocal(); return; }
+  if(!S.isAdmin) return;
+  if(a==="weekMvp"){ await patch("weeks/"+S.ui.week,{weekMvp:el.value}); return; }
+  if(a==="book"){
+    const dk=TK[S.ui.bookDay], c=el.dataset.c, i=Number(el.dataset.i);
+    const arr=[...(((bookOf(S.ui.week)[dk]||{})[c])||[])]; while(arr.length<3) arr.push("");
+    if(el.value && arr.some((x,j)=>j!==i&&x===el.value)){ toast(t("book_dup")); render(); return; }
+    arr[i]=el.value;
+    await patch("weeks/"+S.ui.week,{book:{[dk]:{[c]:arr.slice(0,3)}}});
+    return;
+  }
+  if(a==="train") await patch("weeks/"+S.ui.week,{train:{[el.dataset.d]:{[el.dataset.f]:el.value}}});
+  else if(a==="vs"){ const v=el.value.trim()===""?null:parseBig(el.value); await patch("weeks/"+S.ui.week,{vs:{[el.dataset.m]:{[el.dataset.d]:v}}}); }
+  else if(a==="don"){ await patch("weeks/"+S.ui.week,{don:{[el.dataset.m]:parseNum(el.value)}}); }
+  else if(a==="mem"){
+    const f=el.dataset.f; let v = f==="active"?el.checked : f==="power"?parseBig(el.value) : el.value.trim();
+    if(f==="name"&&!v){ render(); return; }
+    await patch("alliance/roster",{members:{[el.dataset.m]:{[f]:v}}});
+    if(f==="rank" && v==="EX"){ toast(t("ex_toast")); setTimeout(()=>{ const n=document.getElementById("mo_"+el.dataset.m); if(n) n.focus(); },150); }
+  }
+  else if(a==="dsF") await patch("ds/"+S.ui.dsId,{[el.dataset.f]:el.value.trim()});
+  else if(a==="suNote") await patch("ds/"+S.ui.dsId,{signups:{[el.dataset.m]:{note:el.value}}});
+  else if(a==="zone") await patch("ds/"+S.ui.dsId,{assign:{[el.dataset.m]:{zone:el.value}}});
+  else if(a==="plan") await patch("ds/"+S.ui.dsId,{plan:{[el.dataset.t]:{["p"+el.dataset.i]:el.value}}});
+  else if(a==="dsRes") await patch("ds/"+S.ui.dsId,{result:{[el.dataset.t]:el.value}});
+  else if(a==="set"){
+    const f=el.dataset.f; let v = el.type==="checkbox"?el.checked : el.dataset.num?(f==="vsMin"?parseBig(el.value):parseNum(el.value)) : el.value.trim();
+    if(f==="name"&&!v) v="Mon alliance";
+    await patch("alliance/settings",{[f]:v});
+  }
+});
+document.addEventListener("input",e=>{ if(e.target.id==="memFilter"){ S.ui.memFilter=e.target.value; render(); } if(e.target.id==="rFilter"){ S.ui.rFilter=e.target.value; render(); } if(e.target.id==="whoQ"){ S.ui.whoQ=e.target.value; whoModal(); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Enter" && e.target.classList && e.target.classList.contains("cell")){ e.preventDefault(); e.target.blur(); } });
+
+/* ================= démarrage ================= */
+document.getElementById("langBox").innerHTML = `🌐 ${langSelect("langSel",LANG)}`;
+fromHash();
+(async()=>{
+  const user = await claude.use("user");
+  if(user){
+    try{ S.isAdmin = !!(await user.canEdit()); }catch(e){}
+    try{ S.uid = await user.id(); }catch(e){}
+  }
+  db = await claude.use("db");
+  if(!db){ S.err="err_signin"; render(); return; }
+  S.canSelf = !!S.uid;
+  const seen=new Set(), confirmed=new Set();
+  const timer=setTimeout(()=>{ if(confirmed.size<5){ S.stale=true; S.ready=true; render(); } },10000);
+  let raf=0;
+  const done=(k,meta)=>{
+    seen.add(k); if(!meta.fromCache) confirmed.add(k);
+    if(seen.size>=5) S.ready=true;
+    if(confirmed.size>=5){ S.stale=false; clearTimeout(timer); }
+    if(!raf) raf=requestAnimationFrame(()=>{ raf=0; render(); });
+  };
+  const fail=(e)=>{ clearTimeout(timer); S.ready=true; if(e&&e.code!=="revoked") S.err="err_unavail"; render(); };
+  db.doc("alliance/settings").onSnapshot(s=>{ S.settings={...DEFAULT_SETTINGS,...(s.exists?s.data():{})}; done("set",s.metadata); },fail);
+  db.doc("alliance/roster").onSnapshot(s=>{ S.members=(s.exists&&s.data().members)||{}; done("ros",s.metadata); },fail);
+  db.collection("weeks").onSnapshot(q=>{ const w={}; q.docs.forEach(d=>w[d.id]=d.data()); S.weeks=w; done("wk",q.metadata); },fail);
+  db.collection("ds").onSnapshot(q=>{ const w={}; q.docs.forEach(d=>w[d.id]=d.data()); S.ds=w; done("ds",q.metadata); },fail);
+  db.collection("dssign").onSnapshot(q=>{ S.dssign=q.docs.map(d=>({uid:d.id,...d.data()})); done("sg",q.metadata); },fail);
+  // liens compte -> pseudo : un Éditeur les voit tous, les autres seulement le leur
+  if(S.isAdmin) db.collection("links").onSnapshot(q=>{ const o={}; q.docs.forEach(d=>o[d.id]=d.data()); S.links=o; S.myLink=S.uid?o[S.uid]||null:null; render(); },()=>{});
+  else if(S.uid) db.doc("links/"+S.uid).onSnapshot(d=>{ S.myLink=d.exists?d.data():null; render(); },()=>{});
+})();
+
+</script>
+</body>
+</html>

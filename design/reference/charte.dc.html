@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>MRC3 — Charte graphique et règles UX</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F2A33A}a:hover{color:#FFC06B}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1180px; box-sizing: border-box; background: #12161B; color: #E8ECF1; font-family: Inter, system-ui, sans-serif; padding: 56px 64px; display: flex; flex-direction: column; gap: 44px">
+
+  <div style="display: flex; justify-content: space-between; align-items: flex-end">
+    <div style="font-family: 'Saira Condensed', sans-serif; font-weight: 700; font-size: 44px; letter-spacing: 2px; text-transform: uppercase; line-height: 1">Charte · Les Mercenaires</div>
+    <div style="font-size: 14px; color: #9AA4B2">Thème sombre par défaut — lisible en jeu, la nuit, sur mobile</div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 16px">
+    <div style="font-size: 12px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: #9AA4B2">Couleurs</div>
+    <div style="display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{swatches}}" as="s" hint-placeholder-count="9">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="height: 88px; border-radius: 10px; border: 1px solid #2A323D; background: {{s.hex}}"></div>
+          <div style="font-size: 13px; font-weight: 600">{{s.name}}</div>
+          <div style="font-size: 12px; color: #9AA4B2; font-family: ui-monospace, monospace">{{s.hex}}</div>
+          <div style="font-size: 12px; color: #9AA4B2">{{s.use}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px">
+
+    <div style="display: flex; flex-direction: column; gap: 16px">
+      <div style="font-size: 12px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: #9AA4B2">Typographie</div>
+      <div style="background: #1B2129; border: 1px solid #2A323D; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <div style="font-family: 'Saira Condensed', sans-serif; font-weight: 700; font-size: 40px; line-height: 1; text-transform: uppercase; letter-spacing: 1px">Titres — Saira Condensed</div>
+          <div style="font-size: 13px; color: #9AA4B2">700, majuscules, 22–40 px. Titres d'écran et chiffres clés.</div>
+        </div>
+        <div style="display: flex; align-items: baseline; gap: 12px">
+          <div style="font-family: 'Saira Condensed', sans-serif; font-weight: 700; font-size: 48px; line-height: 1; color: #F2A33A">7,2 M</div>
+          <div style="font-size: 13px; color: #9AA4B2">Chiffres : Saira, chiffres tabulaires</div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <div style="font-size: 16px; line-height: 1.5">Texte courant — Inter 16 px. Couvre le français, l'anglais, l'indonésien et l'allemand.</div>
+          <div style="font-size: 13px; color: #9AA4B2">Arabe : Noto Kufi Arabic, même tailles, mise en page miroir (RTL).</div>
+        </div>
+        <div style="display: flex; gap: 24px; font-size: 13px; color: #9AA4B2">
+          <div>Titre écran 28</div><div>Titre carte 20</div><div>Texte 16</div><div>Libellé 13</div><div>Mini 12</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 16px">
+      <div style="font-size: 12px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: #9AA4B2">Composants</div>
+      <div style="background: #1B2129; border: 1px solid #2A323D; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 22px">
+        <div style="display: flex; gap: 12px; flex-wrap: wrap">
+          <button type="button" style="height: 48px; padding: 0 24px; border: 0; border-radius: 10px; background: #F2A33A; color: #12161B; font: 700 16px Inter, sans-serif">Action principale</button>
+          <button type="button" style="height: 48px; padding: 0 24px; border: 1px solid #3A4452; border-radius: 10px; background: transparent; color: #E8ECF1; font: 600 16px Inter, sans-serif">Secondaire</button>
+          <button type="button" style="height: 48px; padding: 0 20px; border: 0; border-radius: 10px; background: transparent; color: #F2A33A; font: 600 16px Inter, sans-serif">Lien</button>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: rgba(61,214,140,0.14); color: #3DD68C; font-size: 13px; font-weight: 600">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Validé</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: rgba(90,169,255,0.14); color: #5AA9FF; font-size: 13px; font-weight: 600">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg>En attente R4</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: rgba(255,107,91,0.14); color: #FF7A6B; font-size: 13px; font-weight: 600">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 7v6M12 17v.5"></path></svg>Sous l'objectif</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: #2A323D; color: #9AA4B2; font-size: 13px; font-weight: 600">EX</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #9AA4B2">Barre de progression</span><span style="font-weight: 600">75 %</span></div>
+          <div style="height: 10px; border-radius: 999px; background: #2A323D"><div style="width: 75%; height: 10px; border-radius: 999px; background: #F2A33A"></div></div>
+        </div>
+        <div style="display: flex; gap: 6px">
+          <sc-for list="{{langs}}" as="l" hint-placeholder-count="5">
+            <span style="min-width: 44px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 13px; font-weight: 700; {{l.style}}">{{l.code}}</span>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 16px">
+    <div style="font-size: 12px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: #9AA4B2">Règles UX</div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{rules}}" as="r" hint-placeholder-count="6">
+        <div style="background: #1B2129; border: 1px solid #2A323D; border-radius: 12px; padding: 18px 20px; display: flex; gap: 14px">
+          <div style="font-family: 'Saira Condensed', sans-serif; font-weight: 700; font-size: 28px; line-height: 1; color: #F2A33A">{{r.n}}</div>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="font-size: 15px; font-weight: 700">{{r.t}}</div>
+            <div style="font-size: 13px; line-height: 1.5; color: #9AA4B2">{{r.d}}</div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const langs = ['FR', 'EN', 'AR', 'ID', 'DE'].map((code, i) => ({
+      code,
+      style: i === 0 ? 'background:#F2A33A;color:#12161B' : 'background:#12161B;color:#9AA4B2;border:1px solid #2A323D'
+    }));
+    return {
+      langs,
+      swatches: [
+        { name: 'Fond', hex: '#12161B', use: 'Arrière-plan' },
+        { name: 'Surface', hex: '#1B2129', use: 'Cartes, barres' },
+        { name: 'Bordure', hex: '#2A323D', use: 'Séparateurs' },
+        { name: 'Texte', hex: '#E8ECF1', use: 'Texte principal' },
+        { name: 'Texte 2', hex: '#9AA4B2', use: 'Libellés' },
+        { name: 'Ambre', hex: '#F2A33A', use: 'Action, marque' },
+        { name: 'Validé', hex: '#3DD68C', use: 'Objectif atteint' },
+        { name: 'Info', hex: '#5AA9FF', use: 'En attente' },
+        { name: 'Alerte', hex: '#FF7A6B', use: 'Sous l’objectif' }
+      ],
+      rules: [
+        { n: '01', t: 'Une action principale par écran', d: 'Un seul bouton ambre : ce que le membre doit faire maintenant.' },
+        { n: '02', t: 'Les chiffres d’abord', d: 'Score et objectif en grand, explication en petit dessous.' },
+        { n: '03', t: 'Statut = couleur + mot + icône', d: 'Jamais la couleur seule : lisible pour tous, même en plein soleil.' },
+        { n: '04', t: '4 onglets en bas, au pouce', d: 'Accueil, VS, Train, Desert Storm. Cibles de 44 px minimum.' },
+        { n: '05', t: 'Cinq langues, une mise en page', d: 'Textes 30 % plus longs en allemand : pas de largeur fixe. Arabe en miroir.' },
+        { n: '06', t: 'Les règles visibles', d: 'Chaque seuil (80 %, 90 %, plafond 100 %/jour) rappelé là où il compte.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

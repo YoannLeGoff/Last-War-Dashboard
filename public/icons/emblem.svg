@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 224" width="200" height="224" role="img" aria-label="MRC3 — Les Mercenaires">
+  <style>@import url('https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700&amp;display=swap');</style>
+  <path d="M100 8 L186 38 V114 C186 164 150 198 100 216 C50 198 14 164 14 114 V38 Z" fill="#1B2129" stroke="#F2A33A" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M100 24 L172 49 V112 C172 154 142 183 100 199 C58 183 28 154 28 112 V49 Z" fill="none" stroke="#2A323D" stroke-width="2"/>
+  <text x="100" y="92" text-anchor="middle" font-family="'Saira Condensed', 'Arial Narrow', sans-serif" font-weight="700" font-size="50" fill="#E8ECF1" letter-spacing="1">MRC<tspan fill="#F2A33A">3</tspan></text>
+  <path d="M62 128 L100 109 L138 128" fill="none" stroke="#F2A33A" stroke-width="11"/>
+  <path d="M62 152 L100 133 L138 152" fill="none" stroke="#F2A33A" stroke-width="11"/>
+  <path d="M62 176 L100 157 L138 176" fill="none" stroke="#F2A33A" stroke-width="11"/>
+</svg>

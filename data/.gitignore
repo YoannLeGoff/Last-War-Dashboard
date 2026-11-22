@@ -1,0 +1,4 @@
+# Protection si data/ est placé dans la racine web
+*
+!.htaccess
+!.gitignore
