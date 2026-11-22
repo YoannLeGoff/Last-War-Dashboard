@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * API JSON, point d'entrée unique : /api/?r=<route>
- *   GET  me | state | brand | logo | manifest | invite&token=… | export[&week=…]
+ *   GET  me | state | audit (propriétaire) | brand | logo | manifest | invite&token=… | export[&week=…]
  *   POST login | logout | accept-invite | op   (écritures : en-tête X-CSRF-Token obligatoire)
  */
 // src/ à côté du dossier web (normal) ou dedans (hébergeur sans accès au-dessus de la racine web)
@@ -48,10 +48,14 @@ try {
         }
         case 'POST login': {
             $b = body();
-            $u = $auth->login((string)($b['login'] ?? ''), (string)($b['password'] ?? ''));
+            $store = new Store($db);
+            try { $u = $auth->login((string)($b['login'] ?? ''), (string)($b['password'] ?? '')); }
+            catch (ApiError $e) { $store->audit(null, 'login.fail', ['login' => mb_substr((string)($b['login'] ?? ''), 0, 40), 'why' => $e->key]); throw $e; }
+            $store->audit((int)$u['id'], 'login', ['login' => $u['login']]);
             out(['me' => $u, 'csrf' => Auth::csrf()]);
         }
         case 'POST logout':
+            if ($cur = $auth->user()) (new Store($db))->audit((int)$cur['id'], 'logout', []);
             $auth->logout();
             out(['ok' => true]);
         case 'GET brand':   // nom, devise, couleur, logo : affichés aussi sur la page de connexion
@@ -69,6 +73,7 @@ try {
             $b = body();
             $lang = in_array($b['lang'] ?? '', Api::LANGS, true) ? $b['lang'] : 'fr';
             $u = $auth->acceptInvite((string)($b['token'] ?? ''), (string)($b['login'] ?? ''), (string)($b['password'] ?? ''), $lang);
+            (new Store($db))->audit((int)$u['id'], 'invite.accept', ['login' => $u['login'], 'member' => (string)($u['member_id'] ?? '')]);
             out(['me' => $u, 'csrf' => Auth::csrf()]);
         }
         case 'GET export': {
@@ -78,6 +83,8 @@ try {
             $byKey = $key !== '' && strlen($key) >= 24 && hash_equals($key, $sent);
             if (!$byKey && !Auth::isOfficer($auth->user())) out(['error' => 'w_denied'], 403);
             $wk = isset($_GET['week']) && Rules::isValidWeek((string)$_GET['week']) ? (string)$_GET['week'] : null;
+            $who = $auth->user();
+            (new Store($db))->audit($who ? (int)$who['id'] : null, 'export', ['week' => $wk ?? 'tout', 'byKey' => $byKey]);
             header('Content-Disposition: attachment; filename="lastwar-data-' . ($wk ?? date('Y-m-d')) . '.json"');
             out((new Store($db))->export($wk));
         }
@@ -89,6 +96,13 @@ try {
     switch ("$method $route") {
         case 'GET state':
             out($api->state($u));
+        case 'GET audit': {
+            // journal d'audit : propriétaire uniquement (même pendant un « voir comme »)
+            if (($u['role'] ?? '') !== 'owner') out(['error' => 'w_denied'], 403);
+            $before = isset($_GET['before']) && ctype_digit((string)$_GET['before']) ? (int)$_GET['before'] : null;
+            $cat = in_array($_GET['cat'] ?? '', ['access', 'entry', 'admin', 'denied'], true) ? (string)$_GET['cat'] : '';
+            out((new Store($db))->auditList($before, 100, $cat, mb_substr(trim((string)($_GET['q'] ?? '')), 0, 60)));
+        }
         case 'POST op': {
             $b = body();
             out($api->op($u, (string)($b['op'] ?? ''), $b));

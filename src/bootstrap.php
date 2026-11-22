@@ -61,6 +61,7 @@ function default_settings(): array
         'vipMode' => 'next7', 'avoidRepeat' => true, 'dsMain' => 20, 'dsSubs' => 10,
         'startWeek' => '',
         'dsCloseDay' => 3, 'dsCloseTime' => '20:00',
+        'serverUtcOffset' => -2,   // heure du serveur de jeu (ST) : UTC-2
         'rampageAnchor' => '',   // dimanche d'un Rampage Boss (AAAA-MM-JJ) ; l'événement revient tous les 14 jours ; vide = désactivé   // clôture du vote Desert Storm : mercredi 20:00 (0 = dimanche)   // première semaine affichée (« 2026-W47 ») ; vide = pas de limite
         // ordre = priorité du placement automatique (guide : les Hôpitaux d'abord) ; 20 titulaires sur les postes ouverts au début,
         // Silo nucléaire (ouvert à 10 min) et Puits de pétrole (20 min) renforcés en cours de partie

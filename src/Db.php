@@ -76,7 +76,14 @@ final class Db
         $done = [];
         foreach (glob($dir . '/*.' . $this->driver . '.sql') as $f) {
             $sql = file_get_contents($f);
-            foreach (array_filter(array_map('trim', explode(';', preg_replace('/^--.*$/m', '', $sql)))) as $stmt) $this->pdo->exec($stmt);
+            foreach (array_filter(array_map('trim', explode(';', preg_replace('/^--.*$/m', '', $sql)))) as $stmt) {
+                // ALTER TABLE … ADD COLUMN est rejoué à chaque mise à jour du schéma : colonne déjà là = rien à faire
+                if (preg_match('/^ALTER\s+TABLE\s+\w+\s+ADD\s+COLUMN/i', $stmt)) {
+                    try { $this->pdo->exec($stmt); } catch (Throwable $e) { if (!preg_match('/duplicate/i', $e->getMessage())) throw $e; }
+                    continue;
+                }
+                $this->pdo->exec($stmt);
+            }
             $done[] = basename($f);
         }
         return $done;

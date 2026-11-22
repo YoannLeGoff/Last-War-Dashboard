@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 final class Store
 {
-    public const BOOK_CATS = ['mvp', 'don', 'ex', 'grind'];
+    public const BOOK_CATS = ['mvp', 'don', 'ex', 'grind', 'dsA', 'dsB', 'doom', 'crush', 'destroy', 'exmvp'];
     public const PREFS = ['A', 'B', 'AB', 'X'];
 
     public function __construct(private Db $db) {}
@@ -34,7 +34,7 @@ final class Store
     public function weeks(): array
     {
         $W = [];
-        $w = function (string $k) use (&$W) { if (!isset($W[$k])) $W[$k] = ['vs' => [], 'don' => [], 'donAt' => [], 'rampage' => [], 'rampageAlliance' => null, 'train' => [], 'trainPub' => null, 'book' => [], 'weekMvp' => '', 'ann' => []]; return $k; };
+        $w = function (string $k) use (&$W) { if (!isset($W[$k])) $W[$k] = ['vs' => [], 'don' => [], 'donAt' => [], 'locks' => [], 'rampage' => [], 'rampageAlliance' => null, 'rampageRank' => null, 'train' => [], 'trainPub' => null, 'book' => [], 'bookVal' => [], 'weekMvp' => '', 'ann' => []]; return $k; };
         foreach ($this->db->all('SELECT week, member_id, day, points FROM vs_scores WHERE points IS NOT NULL') as $r)
             $W[$w($r['week'])]['vs'][$r['member_id']]['d' . $r['day']] = (int)$r['points'];
         foreach ($this->db->all('SELECT week, member_id, amount, measured_on FROM donations') as $r) {
@@ -44,7 +44,10 @@ final class Store
         // Rampage Boss : rampage[membre][boss 1..3][attaque 1..3] = dégâts
         foreach ($this->db->all('SELECT week, member_id, boss, attempt, damage FROM rampage_scores') as $r)
             $W[$w($r['week'])]['rampage'][$r['member_id']][(string)$r['boss']][(string)$r['attempt']] = (int)$r['damage'];
+        foreach ($this->db->all('SELECT l.week, l.slot, l.locked_at, u.login FROM results_lock l LEFT JOIN users u ON u.id = l.locked_by') as $r)
+            $W[$w($r['week'])]['locks'][$r['slot']] = ['at' => strtotime($r['locked_at']) * 1000, 'by' => (string)($r['login'] ?? '')];
         foreach ($this->db->all('SELECT week, total FROM rampage_alliance') as $r) $W[$w($r['week'])]['rampageAlliance'] = (int)$r['total'];
+        foreach ($this->db->all('SELECT week, server_rank FROM rampage_server_rank') as $r) $W[$w($r['week'])]['rampageRank'] = (int)$r['server_rank'];
         foreach ($this->db->all('SELECT * FROM trains') as $r)
             $W[$w($r['week'])]['train']['d' . $r['day']] = ['conductor' => (string)$r['conductor_id'], 'vip' => (string)$r['vip_id'], 'note' => (string)$r['note']];
         foreach ($this->db->all('SELECT * FROM book ORDER BY position') as $r) {
@@ -52,6 +55,7 @@ final class Store
             $arr = $arr ?? ['', '', ''];
             $arr[(int)$r['position'] - 1] = $r['member_id'];
             unset($arr);
+            if ($r['score'] !== null && $r['score'] !== '') $W[$w($r['week'])]['bookVal']['d' . $r['day']][$r['category']][(int)$r['position'] - 1] = (int)$r['score'];
         }
         foreach ($this->db->all('SELECT m.*, u.login AS pub_login FROM week_meta m LEFT JOIN users u ON u.id = m.trains_pub_by') as $r) {
             $k = $w($r['week']);
@@ -104,10 +108,50 @@ final class Store
 
     /* ======================= écriture ======================= */
 
+    /**
+     * Journal d'audit (accès et modifications). Jamais de mot de passe ni de jeton ; valeurs longues tronquées
+     * (ex. logo envoyé) ; l'adresse IP est ajoutée dans les détails (_ip).
+     */
     public function audit(?int $uid, string $action, array $payload): void
     {
+        unset($payload['password'], $payload['token'], $payload['csrf'], $payload['op']);
+        array_walk_recursive($payload, function (&$v) { if (is_string($v) && mb_strlen($v) > 300) $v = mb_substr($v, 0, 120) . '… (' . mb_strlen($v) . ' car.)'; });
+        if (!empty($_SERVER['REMOTE_ADDR'])) $payload['_ip'] = (string)$_SERVER['REMOTE_ADDR'];
         $this->db->run('INSERT INTO audit_log (user_id, action, payload, at) VALUES (?,?,?,?)',
-            [$uid, $action, json_encode($payload, JSON_UNESCAPED_UNICODE), now_iso()]);
+            [$uid, mb_substr($action, 0, 40), json_encode($payload, JSON_UNESCAPED_UNICODE), now_iso()]);
+    }
+
+    /** Catégories du journal : accès, saisies, gestion, refus. */
+    public const AUDIT_CATS = [
+        'access' => ['login', 'login.fail', 'logout', 'invite.accept', 'export', 'impersonate.start', 'impersonate.stop', 'install'],
+        'denied' => ['denied'],
+        'entry'  => ['vs.', 'don.', 'book.', 'mvp.', 'train.set', 'train.generate', 'forecast.', 'ds.', 'rampage.'],
+    ];
+
+    /** Lecture du journal, du plus récent au plus ancien (pagination par id). */
+    public function auditList(?int $before, int $limit, string $cat, string $q): array
+    {
+        $w = []; $p = [];
+        if ($before) { $w[] = 'a.id < ?'; $p[] = $before; }
+        // « vs. » = toutes les actions qui commencent par « vs. » ; sinon égalité stricte
+        $match = function (array $acts) use (&$p): string {
+            $parts = [];
+            foreach ($acts as $x) {
+                if (str_ends_with($x, '.')) { $parts[] = 'a.action LIKE ?'; $p[] = $x . '%'; }
+                else { $parts[] = 'a.action = ?'; $p[] = $x; }
+            }
+            return '(' . implode(' OR ', $parts) . ')';
+        };
+        if ($cat === 'access' || $cat === 'denied' || $cat === 'entry') $w[] = $match(self::AUDIT_CATS[$cat]);
+        if ($cat === 'admin') $w[] = 'NOT ' . $match(array_merge(...array_values(self::AUDIT_CATS)));
+        if ($q !== '') { $w[] = '(a.payload LIKE ? OR a.action LIKE ? OR u.login LIKE ?)'; array_push($p, "%$q%", "%$q%", "%$q%"); }
+        $rows = $this->db->all('SELECT a.id, a.user_id, a.action, a.payload, a.at, u.login, u.member_id FROM audit_log a LEFT JOIN users u ON u.id = a.user_id'
+            . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY a.id DESC LIMIT ' . ($limit + 1), $p);
+        $more = count($rows) > $limit;
+        $rows = array_slice($rows, 0, $limit);
+        return ['rows' => array_map(fn($r) => ['id' => (int)$r['id'], 'at' => $r['at'], 'action' => $r['action'], 'login' => (string)($r['login'] ?? ''),
+            'member' => (string)($r['member_id'] ?? ''), 'uid' => $r['user_id'] === null ? null : (int)$r['user_id'], 'p' => json_decode((string)$r['payload'], true) ?: new stdClass()], $rows),
+            'more' => $more];
     }
 
     public function setSetting(string $k, $v): void
@@ -163,6 +207,13 @@ final class Store
         $this->db->upsert('book', ['week' => $wk, 'day' => $day, 'category' => $cat, 'position' => $pos, 'member_id' => $mid], ['week', 'day', 'category', 'position']);
     }
 
+    /** Résultat obtenu à une place du livre (la place doit avoir un joueur). */
+    public function setBookValue(string $wk, int $day, string $cat, int $pos, ?int $v): void
+    {
+        if (!$this->db->value('SELECT 1 FROM book WHERE week=? AND day=? AND category=? AND position=?', [$wk, $day, $cat, $pos])) throw new ApiError('err_book_noname', 409);
+        $this->db->run('UPDATE book SET score=? WHERE week=? AND day=? AND category=? AND position=?', [$v, $wk, $day, $cat, $pos]);
+    }
+
     /** Publie (ou retire) le planning des trains de la semaine. Renvoie l'état précédent. */
     public function setTrainPublished(string $wk, bool $on, ?int $uid): bool
     {
@@ -179,10 +230,29 @@ final class Store
     }
 
     /** Total de l'alliance au Rampage Boss (relevé dans le jeu) ; null = efface. */
+    /** Rang de l'alliance au classement serveur « Total Damage Ranking » (null = effacé). */
+    public function setRampageRank(string $wk, ?int $rank, ?int $uid): void
+    {
+        if ($rank === null) $this->db->run('DELETE FROM rampage_server_rank WHERE week=?', [$wk]);
+        else $this->db->upsert('rampage_server_rank', ['week' => $wk, 'server_rank' => $rank, 'updated_by' => $uid, 'updated_at' => now_iso()], ['week']);
+    }
+
     public function setRampageAlliance(string $wk, ?int $total, ?int $uid): void
     {
         if ($total === null) $this->db->run('DELETE FROM rampage_alliance WHERE week=?', [$wk]);
         else $this->db->upsert('rampage_alliance', ['week' => $wk, 'total' => $total, 'updated_by' => $uid, 'updated_at' => now_iso()], ['week']);
+    }
+
+    /** Verrouillage des résultats : $slot = d1..d5 (jour VS) ou don. */
+    public function isLocked(string $wk, string $slot): bool
+    {
+        return (bool)$this->db->value('SELECT 1 FROM results_lock WHERE week=? AND slot=?', [$wk, $slot]);
+    }
+
+    public function setLock(string $wk, string $slot, bool $on, ?int $uid): void
+    {
+        if ($on) $this->db->upsert('results_lock', ['week' => $wk, 'slot' => $slot, 'locked_by' => $uid, 'locked_at' => now_iso()], ['week', 'slot']);
+        else $this->db->run('DELETE FROM results_lock WHERE week=? AND slot=?', [$wk, $slot]);
     }
 
     public function setMvp(string $wk, string $mid): void
@@ -404,8 +474,10 @@ final class Store
                 }
                 foreach (($w['book'] ?? []) as $dk => $cats) foreach ((array)$cats as $cat => $arr) {
                     if (!in_array($cat, self::BOOK_CATS, true)) continue;
-                    foreach (array_slice((array)$arr, 0, 3) as $i => $mid) if ($mid)
-                        $this->db->upsert('book', ['week' => $wk, 'day' => (int)substr((string)$dk, 1), 'category' => $cat, 'position' => $i + 1, 'member_id' => (string)$mid], ['week', 'day', 'category', 'position']);
+                    foreach (array_slice((array)$arr, 0, 3) as $i => $mid) if ($mid) {
+                        $sc = $w['bookVal'][$dk][$cat][$i] ?? null;
+                        $this->db->upsert('book', ['week' => $wk, 'day' => (int)substr((string)$dk, 1), 'category' => $cat, 'position' => $i + 1, 'member_id' => (string)$mid, 'score' => is_numeric($sc) ? (int)$sc : null], ['week', 'day', 'category', 'position']);
+                    }
                 }
                 if (!empty($w['weekMvp'])) $this->setMvp($wk, (string)$w['weekMvp']);
                 if (isset($w['rampageAlliance']) && is_numeric($w['rampageAlliance'])) $this->setRampageAlliance($wk, (int)$w['rampageAlliance'], null);

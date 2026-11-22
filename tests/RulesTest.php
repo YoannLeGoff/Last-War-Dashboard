@@ -229,6 +229,15 @@ function test_rampage(): void
     T::ok(!Rules::isRampageWeek('2026-W48', ''), 'désactivé si pas de date');
 }
 
+function test_parse_damage_eu(): void
+{
+    // virgule européenne, G = B, Md/Mds = milliard ; ce qui est ambigu ou illisible est refusé (null), jamais deviné
+    T::eq(1500000000, Rules::parseDamage('1,5B')); T::eq(1500000000, Rules::parseDamage('1,5G')); T::eq(1500000000, Rules::parseDamage('1,5 Md'));
+    T::eq(850300000, Rules::parseDamage('850,3M')); T::eq(5080000000, Rules::parseDamage('5,08 B'));
+    T::eq(1234567890, Rules::parseDamage('1.234.567.890')); T::eq(1234567890, Rules::parseDamage('1,234,567,890')); T::eq(0, Rules::parseDamage('0'));
+    T::eq(null, Rules::parseDamage('12,5')); T::eq(null, Rules::parseDamage('1.5.3B')); T::eq(null, Rules::parseDamage('abc'));
+}
+
 function test_ds_zones(): void
 {
     $z = Rules::zones([['mid' => 'p', 'power' => 1], ['mid' => 'q', 'power' => 3], ['mid' => 'r', 'power' => 2]],

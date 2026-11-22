@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#12161B">
+<title>Guide R4/R5 — QG Alliance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="icon" href="../icons/icon-small.svg" type="image/svg+xml">
+<style>
+/* Guide d'utilisation pour les R4/R5 : même charte que l'application (tokens.css), lecture sur téléphone d'abord */
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--mrc-bg);color:var(--mrc-text);font:400 16px/1.6 var(--mrc-font-body)}
+a{color:var(--mrc-accent)}
+.top{position:sticky;top:0;z-index:5;background:var(--mrc-bg);border-bottom:1px solid var(--mrc-border);padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.top .in{max-width:860px;margin:0 auto;height:60px;display:flex;align-items:center;gap:12px}
+.top svg{width:28px;height:31px;flex:none}
+.top b{font:700 20px var(--mrc-font-display);letter-spacing:1.5px;text-transform:uppercase}
+.top a.back{margin-inline-start:auto;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--mrc-border-strong);border-radius:10px;color:var(--mrc-text);text-decoration:none;font-weight:600;font-size:14px}
+main{max-width:860px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right)) 64px max(16px,env(safe-area-inset-left))}
+h1{font:700 34px/1.1 var(--mrc-font-display);text-transform:uppercase;letter-spacing:1px;margin:8px 0 8px;text-wrap:balance}
+.lead{color:var(--mrc-text-2);font-size:17px;max-width:65ch;margin:0 0 20px}
+h2{font:700 24px/1.2 var(--mrc-font-display);text-transform:uppercase;letter-spacing:1px;margin:48px 0 10px;padding-top:12px;border-top:1px solid var(--mrc-border);text-wrap:balance}
+h3{font:600 13px var(--mrc-font-body);letter-spacing:1px;text-transform:uppercase;color:var(--mrc-text-2);margin:26px 0 8px}
+p,li{max-width:68ch}
+ul,ol{padding-inline-start:22px}
+li{margin:6px 0}
+.toc{background:var(--mrc-surface);border:1px solid var(--mrc-border);border-radius:14px;padding:14px 18px}
+.toc ol{margin:6px 0;columns:2;column-gap:28px}
+.toc li{break-inside:avoid;margin:4px 0}
+@media (max-width:620px){ .toc ol{columns:1} h1{font-size:28px} }
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--mrc-border);border-radius:12px;background:var(--mrc-surface)}
+figure.phone img{max-width:320px}
+figure.pair{display:flex;gap:14px;flex-wrap:wrap}
+figure.pair img{max-width:min(320px,100%)}
+figcaption{font-size:13px;color:var(--mrc-text-2);margin-top:6px;flex-basis:100%}
+.tip,.warn{border-radius:12px;padding:12px 16px;margin:14px 0;font-size:15px}
+.tip{background:var(--mrc-info-bg)}
+.warn{background:var(--mrc-alert-bg)}
+.tip b,.warn b{display:block;font-size:13px;letter-spacing:1px;text-transform:uppercase;margin-bottom:2px}
+.tip b{color:var(--mrc-info)} .warn b{color:var(--mrc-alert)}
+kbd,.k{font:600 13px var(--mrc-font-body);background:var(--mrc-surface);border:1px solid var(--mrc-border-strong);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.week{width:100%;border-collapse:collapse;font-size:15px}
+.wrap{overflow-x:auto;border:1px solid var(--mrc-border);border-radius:12px}
+.week th,.week td{padding:10px 12px;border-bottom:1px solid var(--mrc-border);text-align:start;vertical-align:top}
+.week th{font:600 12px var(--mrc-font-body);letter-spacing:1px;text-transform:uppercase;color:var(--mrc-text-2);background:var(--mrc-surface)}
+.week td:first-child{font-weight:700;white-space:nowrap;color:var(--mrc-accent)}
+.owner{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:rgba(242,163,58,.14);color:var(--mrc-accent);font:600 12px var(--mrc-font-body);vertical-align:middle;margin-inline-start:6px}
+#gate{display:none}
+body.locked main{display:none} body.locked #gate{display:block;max-width:560px;margin:60px auto;padding:0 16px;text-align:center}
+</style>
+</head>
+<body class="locked">
+<header class="top"><div class="in">
+  <svg viewBox="0 0 200 224" aria-hidden="true"><path d="M100 8 L186 38 V114 C186 164 150 198 100 216 C50 198 14 164 14 114 V38 Z" fill="#1B2129" stroke="#F2A33A" stroke-width="12" stroke-linejoin="round"/><path d="M58 92 L100 70 L142 92" fill="none" stroke="#F2A33A" stroke-width="18"/><path d="M58 132 L100 110 L142 132" fill="none" stroke="#F2A33A" stroke-width="18"/><path d="M58 172 L100 150 L142 172" fill="none" stroke="#F2A33A" stroke-width="18"/></svg>
+  <b>Guide R4/R5</b>
+  <a class="back" href="../#r45-trains">← Retour à l'application</a>
+</div></header>
+
+<div id="gate"><h1>Réservé aux R4/R5</h1><p class="lead">Connectez-vous avec un compte R4/R5 pour lire ce guide.</p><p><a href="../">Ouvrir l'application</a></p></div>
+
+<main>
+<h1>Guide d'utilisation R4/R5</h1>
+<p class="lead">Tout ce qu'un R4 ou un R5 fait chaque semaine dans le QG de l'alliance : saisir les résultats, publier les trains, organiser le Desert Storm, gérer les membres et les annonces. Les captures viennent d'une alliance de démonstration : les pseudos sont fictifs.</p>
+
+<nav class="toc" aria-label="Sommaire"><b>Sommaire</b>
+<ol>
+  <li><a href="#semaine">La semaine type</a></li>
+  <li><a href="#acces">Se connecter, installer l'app</a></li>
+  <li><a href="#membres-voient">Ce que voient les membres</a></li>
+  <li><a href="#espace">L'espace R4+</a></li>
+  <li><a href="#trains">Trains et VIP</a></li>
+  <li><a href="#resultats">Résultats : collecte et verrouillage</a></li>
+  <li><a href="#rampage">Rampage Boss</a></li>
+  <li><a href="#gestion-membres">Membres et comptes</a></li>
+  <li><a href="#annonces">Annonces et groupes</a></li>
+  <li><a href="#ds">Desert Storm</a></li>
+  <li><a href="#identite-regles">Règles</a></li>
+  <li><a href="#proprietaire">Réservé au propriétaire</a></li>
+</ol></nav>
+
+<h2 id="semaine">1. La semaine type</h2>
+<p>La semaine de l'alliance va du <b>dimanche au samedi</b>. Les résultats d'une semaine décident des trains et des VIP de la suivante.</p>
+<div class="wrap"><table class="week">
+  <tr><th>Quand</th><th>À faire dans l'espace R4+</th></tr>
+  <tr><td>Dimanche</td><td>Collecte des dons : saisir les dons <b>dans la semaine qui vient de finir</b> (ils comptent pour ses objectifs). Une semaine sur deux, Rampage Boss : saisir le total de l'alliance.</td></tr>
+  <tr><td>Lundi → vendredi</td><td>Saisir le VS de chaque jour (import rapide depuis le classement du jeu). Valider les votes Desert Storm au fil de l'eau.</td></tr>
+  <tr><td>Mercredi 20:00</td><td>Clôture du vote Desert Storm : après, seuls les R4/R5 peuvent modifier les choix.</td></tr>
+  <tr><td>Jeudi</td><td>Composer les équipes Desert Storm (répartition automatique puis ajustements) et publier l'annonce.</td></tr>
+  <tr><td>Vendredi soir</td><td>VS complet : valider les <b>Prévisions S+1</b> (trains de la semaine suivante), vérifier, puis <b>publier</b>.</td></tr>
+</table></div>
+<div class="tip"><b>Rappel</b>Tant que le planning des trains n'est pas publié, les membres ne voient ni les conducteurs ni les VIP.</div>
+
+<h2 id="acces">2. Se connecter, installer l'app</h2>
+<p>Sans connexion, la page n'affiche que le logo et le formulaire. Votre compte vient d'un <b>lien d'invitation</b> envoyé par un R4/R5 (ou le propriétaire pour un compte R4/R5).</p>
+<figure class="phone"><img src="img/g01-connexion.jpg" alt="Écran de connexion : logo MRC3, identifiant, mot de passe, choix de la langue" loading="lazy"><figcaption>Connexion. La langue se choisit sous le formulaire.</figcaption></figure>
+<ul>
+  <li><b>Installer l'app</b> : menu du compte (icône en haut à droite) → <span class="k">Installer l'app</span> sur Android et ordinateur. Sur iPhone : bouton Partager de Safari → « Sur l'écran d'accueil ».</li>
+  <li><b>Mises à jour</b> : quand une nouvelle version est publiée, un bandeau « Recharger » apparaît.</li>
+  <li><b>Mot de passe oublié</b> : un R4/R5 génère un nouveau lien depuis Membres → colonne Compte.</li>
+</ul>
+
+<h2 id="membres-voient">3. Ce que voient les membres</h2>
+<p>Connaître ces écrans aide à répondre aux questions. Quatre onglets en bas : <b>Accueil</b>, <b>Objectifs</b>, <b>Train</b>, <b>Desert Storm</b>.</p>
+<figure class="pair"><img src="img/g02-accueil.jpg" alt="Accueil d'un membre : mission train, annonces, train du jour" loading="lazy"><img src="img/g03-accueil-ds.jpg" alt="Accueil : boîte Desert Storm avec la décision" loading="lazy">
+  <figcaption>Accueil : « Ta mission train » si le joueur est conducteur ou VIP, les annonces qui le concernent, le train du jour, ses objectifs de la semaine (6 cases : lundi → vendredi + dons) et sa boîte Desert Storm.</figcaption></figure>
+<figure class="pair"><img src="img/g05-objectifs.jpg" alt="Objectifs de la semaine : sélecteur de jour, classement" loading="lazy"><img src="img/g06-train.jpg" alt="Train : planning de la semaine et joueurs sous les objectifs" loading="lazy">
+  <figcaption>Objectifs (classement du jour ou des dons, tableau détaillé) et Train (planning publié, joueurs sous les objectifs, exclus de la semaine).</figcaption></figure>
+<figure class="phone"><img src="img/g07-ds-vote.jpg" alt="Vote Desert Storm : choix de l'équipe et du rôle" loading="lazy"><figcaption>Vote Desert Storm : équipe (A, B, A ou B, absent), rôle (titulaire / remplaçant), commentaire.</figcaption></figure>
+<p>Un joueur au rang <b>EX</b> ne voit plus qu'un message : il ne fait plus partie de l'alliance.</p>
+
+<h2 id="espace">4. L'espace R4+</h2>
+<p>Toute la saisie se fait dans l'espace R4+ : bouton <span class="k">R4+</span> en haut à droite. Le bandeau devient doré et les rubriques s'affichent en haut. La flèche <span class="k">‹</span> ramène à l'espace alliance.</p>
+<figure class="phone"><img src="img/g08-espace-r4-tel.jpg" alt="Espace R4+ sur téléphone" loading="lazy"><figcaption>Espace R4+ sur téléphone : rubriques Trains, Résultats, Membres, Annonces, Desert Storm, Règles (et, pour le propriétaire, les icônes Identité et Journal en fin de menu).</figcaption></figure>
+<div class="tip"><b>Astuce</b>Sur ordinateur, les tableaux de saisie sont plus confortables. Toutes les modifications sont enregistrées dès que vous quittez le champ (touche Entrée).</div>
+
+<h2 id="trains">5. Trains et VIP</h2>
+<h3>Planning de la semaine</h3>
+<figure><img src="img/g10-trains.jpg" alt="Planning des trains : génération, publication, conducteur et VIP par jour" loading="lazy"><figcaption>Rubrique Trains : un conducteur et un siège VIP par jour, du dimanche au samedi.</figcaption></figure>
+<ol>
+  <li><span class="k">Générer depuis le classement VS S-1</span> : conducteurs = top 7 du VS de la semaine précédente (sans répéter ceux de S-1), VIP selon la règle choisie.</li>
+  <li>Ajustez à la main si besoin. Un joueur <b>exclu</b> (objectifs de S-1 non atteints) ne peut pas être choisi.</li>
+  <li><span class="k">Publier</span> : les membres voient alors le planning. <span class="k">Retirer la publication</span> le masque de nouveau.</li>
+</ol>
+<div class="warn"><b>Attention</b>Regénérer un planning retire sa publication : vérifiez-le puis republiez.</div>
+<h3>Prévisions S+1</h3>
+<figure><img src="img/g11-previsions.jpg" alt="Prévisions de la semaine suivante" loading="lazy"><figcaption>Sous le planning : la prévision de la semaine suivante, calculée en direct sur le VS déjà saisi.</figcaption></figure>
+<p>Quand le VS du lundi au vendredi est complet, <span class="k">Valider ce planning</span> écrit les trains de la semaine suivante. Pensez ensuite à les <b>publier</b>.</p>
+
+<h2 id="resultats">6. Résultats : collecte et verrouillage</h2>
+<figure><img src="img/g13-resultats.jpg" alt="Résultats : un accordéon par élément collecté, avec son bouton Verrouiller" loading="lazy"><figcaption>Un bloc par élément collecté (VS de chaque jour, dons, livre d'alliance, Rampage Boss), fermé par défaut, avec son résumé et son bouton <b>Verrouiller</b>.</figcaption></figure>
+<ul>
+  <li><b>Un bloc par élément</b> : touchez son titre pour l'ouvrir. Le résumé indique combien de joueurs sont saisis, le total et le nombre de scores sous le minimum.</li>
+  <li><b>VS</b> : « 7.2M », « 7,2 » (= millions), « 850k » ou « 7200000 ». Seules les cases remplies comptent ; <b>un 0 saisi est un résultat</b>.</li>
+  <li><b>Dons</b> : la <b>date de la collecte</b> (en haut du bloc Dons) est celle du jour par défaut ; choisissez-en une autre si besoin, la page affiche alors la semaine concernée. Une mesure du lundi au samedi compte pour la semaine en cours ; celle du dimanche (collecte) compte pour la semaine qui vient de finir. La dernière mesure fait foi.</li>
+  <li><b>Livre d'alliance</b> : publié en jeu le dimanche, un classement par catégorie (MVP, Donation, Exercice Champions, Grind King, Desert Storm A et B, Doom Elite Slayer, Soldier Crusher, Great Destroyer, Alliance Exercice MVP). Pour chaque place : le <b>pseudo et le résultat obtenu</b>, pour suivre les statistiques d'une semaine sur l'autre.</li>
+  <li><b>Verrouiller</b> : une fois un élément vérifié, verrouillez-le. Il ne peut plus être modifié ni importé (y compris par les membres pour le Rampage Boss). Tout R4/R5 peut le <b>déverrouiller</b> pour corriger ; chaque verrouillage est tracé dans le journal.</li>
+  <li><b>Synthèse de la semaine</b> (dernier bloc) : le tableau complet en lecture seule, avec tri et filtres.</li>
+  <li><b>Objectif</b> : VS et dons combinés (90 % + 90 % = 180 points), chaque critère plafonné à 100 %, un surplus compense l'autre, avec des planchers.</li>
+</ul>
+<h3>Import rapide</h3>
+<p>Dans le bloc du jour (ou des Dons), collez le classement du jeu (une ligne par joueur : « 1. Pseudo 9.8M »), puis <span class="k">Importer</span>. Un élément verrouillé n'a plus de zone d'import.</p>
+<figure><img src="img/g14-import-correction.jpg" alt="Formulaire de correction des lignes non importées" loading="lazy"><figcaption>Les lignes non reconnues restent dans un formulaire de correction : pseudo proposé, valeur modifiable, puis Enregistrer ou Tout enregistrer.</figcaption></figure>
+<div class="tip"><b>Astuce</b>« Vouliez-vous dire… » propose le membre au nom le plus proche (accents, faute de frappe). Si le joueur n'existe pas, ajoutez-le d'abord dans Membres.</div>
+
+<h2 id="rampage">7. Rampage Boss</h2>
+<p>Un dimanche sur deux. Chaque membre saisit, sur son Accueil, le total de ses 3 attaques pour chacun des 3 boss. Les R4/R5 saisissent le <b>total de l'alliance</b> relevé dans le jeu.</p>
+<figure class="pair"><img src="img/g04-accueil-rampage.jpg" alt="Carte Rampage Boss sur l'Accueil d'un membre" loading="lazy"><figcaption style="flex-basis:auto;max-width:320px">Côté membre : 3 cases (une par boss), son total, son rang, le total de l'alliance et sa part.</figcaption></figure>
+<figure><img src="img/g12-rampage-total.jpg" alt="Saisie du total de l'alliance au Rampage Boss" loading="lazy"><figcaption>Résultats, semaine du Rampage Boss : champ « Total de l'alliance (jeu) » et somme des scores saisis par les membres.</figcaption></figure>
+
+<h2 id="gestion-membres">8. Membres et comptes</h2>
+<figure><img src="img/g15-membres.jpg" alt="Liste des membres, comptes et notes internes" loading="lazy"><figcaption>Membres : pseudo, rang, puissance, actif, note interne, compte de connexion.</figcaption></figure>
+<ul>
+  <li><b>Ajouter</b> des membres en masse : « Pseudo ; R4 ; 120M », une ligne par joueur.</li>
+  <li><b>Inviter</b> : colonne Compte → <span class="k">Inviter</span>. Envoyez le lien au joueur (valable 7 jours, une seule fois). Le même bouton génère un nouveau lien en cas de mot de passe oublié.</li>
+  <li><b>Départ d'un joueur</b> : passez-le au rang <b>EX</b> et notez la raison. Son historique est conservé et il ne voit plus les données.</li>
+  <li><b>Notes internes</b> 📝 : datées et signées, invisibles pour les membres.</li>
+</ul>
+
+<h2 id="annonces">9. Annonces et groupes</h2>
+<figure><img src="img/g16-annonces.jpg" alt="Nouvelle annonce avec choix des destinataires et groupes" loading="lazy"><figcaption>Annonces : texte, jour, importance, et destinataires.</figcaption></figure>
+<p>Destinataires possibles : toute l'alliance, des rangs, une équipe Desert Storm, des groupes ou des membres choisis. Un membre ne reçoit que les annonces qui le visent. Les <b>groupes libres</b> (ex. « Escouade nuit ») se gèrent en bas de la page.</p>
+
+<h2 id="ds">10. Desert Storm</h2>
+<figure><img src="img/g17-ds-validation.jpg" alt="Desert Storm : votes à valider" loading="lazy"><figcaption>Desert Storm : date, créneaux et adversaires, votes à valider.</figcaption></figure>
+<ol>
+  <li><b>Créer</b> l'événement (date) et indiquer les créneaux des équipes A et B.</li>
+  <li><b>Valider</b> les votes (seuls les votes validés comptent). Après mercredi 20:00, vous pouvez toujours modifier un choix.</li>
+  <li><span class="k">Répartir automatiquement</span> : équilibre la puissance, respecte A/B et le rôle souhaité (titulaire ou remplaçant).</li>
+  <li><span class="k">Attribuer les bâtiments</span> : place les titulaires sur les postes par ordre de priorité. Ajustez à la main.</li>
+  <li>Copiez le <b>message d'annonce</b> pour le jeu.</li>
+</ol>
+<figure><img src="img/g18-ds-carte.jpg" alt="Plan schématique de la carte Desert Storm" loading="lazy"><figcaption>Plan de la carte (positions indicatives) avec le nombre de joueurs affectés par équipe à chaque poste.</figcaption></figure>
+<figure><img src="img/g19-ds-composition.jpg" alt="Composition des équipes A et B" loading="lazy"><figcaption>Composition : titulaires et remplaçants, puissance, poste de chacun.</figcaption></figure>
+<div class="tip"><b>Priorités (guide du jeu)</b>Phase 1 (0–10 min) : Hub scientifique, Hôpitaux, Raffineries. Phase 2 (après 10 min) : Silo nucléaire, Arsenal, Usine de mercenaires, Hôpitaux.</div>
+
+<h2 id="identite-regles">11. Règles</h2>
+<figure><img src="img/g20-regles.jpg" alt="Règles : période, objectifs, trains, Desert Storm" loading="lazy"><figcaption>Règles : première semaine affichée, objectifs VS et dons, trains, clôture du vote et postes Desert Storm, dimanche du Rampage Boss.</figcaption></figure>
+<div class="warn"><b>Attention</b>Modifier un objectif change immédiatement le calcul des exclusions de train de toute l'alliance.</div>
+
+<h2 id="proprietaire">12. Réservé au propriétaire <span class="owner">Propriétaire</span></h2>
+<ul>
+  <li><b>Rôles</b> : seul le propriétaire nomme ou rétrograde un R4/R5 (colonne Compte).</li>
+  <li><b>Supprimer un commandant</b> : formulaire en bas de Membres, pseudo à recopier pour confirmer. Préférez le rang EX.</li>
+  <li><b>Agir comme</b> 👁 : voir l'application exactement comme un membre et agir à sa place (vote, scores…). Le journal enregistre l'action sous la forme « propriétaire_i_membre ».</li>
+  <li><b>Identité</b> (icône goutte, en fin de menu) : nom, tag, devise, couleur principale, logo.</li>
+  <li><b>Journal</b> (icône livre, en fin de menu) : accès, modifications et actions refusées, avec date, compte et adresse IP.</li>
+</ul>
+<figure><img src="img/g09-identite.jpg" alt="Identité du site : nom, tag, devise, couleur, logo" loading="lazy"><figcaption>Identité : nom, tag, devise, couleur principale, logo.</figcaption></figure>
+<figure class="pair"><img src="img/g23-voir-comme.jpg" alt="Mode Agir comme un membre" loading="lazy"><figcaption style="flex-basis:auto;max-width:320px">« Agir comme » : bandeau bleu, actions faites au nom du membre, bouton « Revenir à mon compte ».</figcaption></figure>
+<figure><img src="img/g21-journal.jpg" alt="Journal d'audit" loading="lazy"><figcaption>Journal d'audit, filtrable par type (accès, saisie, gestion, refusé) et par recherche.</figcaption></figure>
+</main>
+
+<script>
+// Guide réservé aux R4/R5 et au propriétaire : on vérifie la session de l'application
+fetch("../api/?r=me",{credentials:"same-origin",headers:{"Accept":"application/json"}})
+  .then(function(r){ return r.ok ? r.json() : null; })
+  .then(function(j){ var role=j&&j.me&&j.me.role; if(role==="owner"||role==="officer") document.body.classList.remove("locked"); })
+  .catch(function(){});
+// une capture s'ouvre en grand d'un toucher (utile sur téléphone pour les écrans d'ordinateur)
+document.querySelectorAll("figure img").forEach(function(img){
+  var a=document.createElement("a"); a.href=img.getAttribute("src"); a.target="_blank"; a.rel="noopener"; a.style.cursor="zoom-in";
+  img.parentNode.insertBefore(a,img); a.appendChild(img);
+});
+</script>
+</body>
+</html>

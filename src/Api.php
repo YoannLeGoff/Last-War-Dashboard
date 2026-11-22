@@ -14,14 +14,14 @@ final class Api
 
     /** op => rôle minimal requis */
     private const OPS = [
-        'me.lang' => self::MEMBER, 'ds.self' => self::MEMBER, 'rampage.set' => self::MEMBER,
+        'me.lang' => self::MEMBER, 'me.prefs' => self::MEMBER, 'ds.self' => self::MEMBER, 'rampage.set' => self::MEMBER,
         'vs.set' => self::OFFICER, 'vs.import' => self::OFFICER, 'don.set' => self::OFFICER,
         'train.set' => self::OFFICER, 'train.generate' => self::OFFICER, 'train.publish' => self::OFFICER, 'forecast.validate' => self::OFFICER,
         'book.set' => self::OFFICER, 'mvp.set' => self::OFFICER,
         'ann.add' => self::OFFICER, 'ann.toggle' => self::OFFICER, 'ann.delete' => self::OFFICER,
         'group.create' => self::OFFICER, 'group.rename' => self::OFFICER, 'group.delete' => self::OFFICER, 'group.member' => self::OFFICER,
         'note.add' => self::OFFICER, 'note.delete' => self::OFFICER, 'identity.logo' => self::OFFICER,
-        'rampage.alliance' => self::OFFICER, 'impersonate.start' => self::OFFICER, 'impersonate.stop' => self::MEMBER,
+        'rampage.alliance' => self::OFFICER, 'rampage.rank' => self::OFFICER, 'results.lock' => self::OFFICER, 'impersonate.start' => self::OFFICER, 'impersonate.stop' => self::MEMBER,
         'member.update' => self::OFFICER, 'member.bulkAdd' => self::OFFICER, 'member.delete' => self::OFFICER,
         'settings.set' => self::OFFICER, 'settings.lists' => self::OFFICER,
         'ds.create' => self::OFFICER, 'ds.delete' => self::OFFICER, 'ds.field' => self::OFFICER, 'ds.plan' => self::OFFICER,
@@ -64,6 +64,7 @@ final class Api
             'ds' => $this->dsFrom() ?: new stdClass(),
             'today' => date('Y-m-d'),
             'tz' => date_default_timezone_get(),
+            'prefs' => $this->prefs((int)$user['id']),
         ];
         if ($officer) {
             $out['accounts'] = $this->store->users();
@@ -81,6 +82,12 @@ final class Api
         if ($start === '') return $E;
         $from = Rules::tDate($start, 0)->format('Y-m-d');
         return array_filter($E, fn($e) => (string)$e['date'] >= $from);
+    }
+
+    private function prefs(int $uid): array
+    {
+        $r = $this->db->one('SELECT tz, time_mode FROM user_prefs WHERE user_id = ?', [$uid]);
+        return ['tz' => (string)($r['tz'] ?? ''), 'mode' => (string)($r['time_mode'] ?? 'st')];
     }
 
     private function isExMember(array $user): bool
@@ -167,16 +174,32 @@ final class Api
 
     public function op(array $user, string $op, array $p): array
     {
+        // « Voir comme » : le propriétaire agit à la place du membre, avec les droits de ce membre.
+        // Le journal garde les deux : compte réel (user_id) et membre visualisé (_as).
+        $as = null;
+        $imp = $user['role'] === 'owner' ? Auth::impersonating() : null;
+        if ($imp !== null && $this->store->memberExists($imp) && !in_array($op, ['impersonate.stop', 'me.lang', 'me.prefs'], true)) {
+            $acc = $this->db->value('SELECT role FROM users WHERE member_id = ?', [$imp]);
+            $as = (string)($this->store->members()[$imp]['name'] ?? $imp);
+            $user = ['id' => $user['id'], 'login' => $user['login'], 'role' => $acc === 'officer' ? 'officer' : 'member', 'member_id' => $imp, 'lang' => $user['lang']];
+        }
+        try { return $this->opRun($user, $op, $p, $as); }
+        catch (ApiError $e) {
+            // tentative refusée (droits, vote clos…) : tracée
+            if ($e->status === 403) $this->store->audit((int)$user['id'], 'denied', ['op' => $op, 'opName' => $op, 'why' => $e->key] + ($as !== null ? ['_as' => $as] : []));
+            throw $e;
+        }
+    }
+
+    private function opRun(array $user, string $op, array $p, ?string $as = null): array
+    {
         $need = self::OPS[$op] ?? null;
         if ($need === null) throw new ApiError('err_bad_request', 400);
         if ($need === self::OFFICER && !Auth::isOfficer($user)) throw new ApiError('w_denied', 403);
         // un ancien membre (EX) ne peut plus rien modifier (inscription Desert Storm comprise)
-        if ($need === self::MEMBER && $op !== 'me.lang' && $op !== 'impersonate.stop' && !Auth::isOfficer($user) && $this->isExMember($user)) throw new ApiError('w_denied', 403);
-        // pendant un « voir comme », rien ne peut être modifié (ni au nom du membre, ni au sien)
-        if (Auth::impersonating() !== null && !in_array($op, ['impersonate.stop', 'me.lang'], true)) throw new ApiError('err_impersonating', 403);
-
+        if ($need === self::MEMBER && !in_array($op, ['me.lang', 'me.prefs', 'impersonate.stop'], true) && !Auth::isOfficer($user) && $this->isExMember($user)) throw new ApiError('w_denied', 403);
         $res = $this->db->tx(fn() => $this->run($user, $op, $p)) ?? [];
-        $this->store->audit($user['id'], $op, $p);
+        $this->store->audit($user['id'], $op, $p + ($as !== null ? ['_as' => $as] : []));
         return ['ok' => true] + $res;
     }
 
@@ -256,6 +279,12 @@ final class Api
         return strtolower($v);
     }
 
+    /** Refuse toute modification d'un jour VS ou des dons verrouillés. */
+    private function unlocked(array $p, string $slot): void
+    {
+        if ($this->store->isLocked(self::week($p), $slot)) throw new ApiError('err_locked', 409, ['slot' => $slot]);
+    }
+
     private function group(array $p): int
     {
         $id = (int)ltrim(self::str($p, 'group', 12), 'g');
@@ -281,12 +310,14 @@ final class Api
 
             case 'vs.set': {
                 $raw = $p['value'] ?? null;
+                $this->unlocked($p, 'd' . self::int($p, 'day', 1, Rules::VS_DAYS));
                 $S->setVs(self::week($p), $this->member($p), self::int($p, 'day', 1, Rules::VS_DAYS),
                     ($raw === null || trim((string)$raw) === '') ? null : Rules::parseBig((string)$raw));
                 return null;
             }
             case 'don.set': {
                 $wk = self::week($p);
+                $this->unlocked($p, 'don');
                 $S->setDon($wk, $this->member($p), Rules::parseNum((string)($p['value'] ?? '')), self::donDate($p, $wk));
                 return null;
             }
@@ -294,6 +325,7 @@ final class Api
             case 'vs.import': {
                 $wk = self::week($p);
                 $day = self::oneOf(self::str($p, 'day', 3), ['d1', 'd2', 'd3', 'd4', 'd5', 'don']);
+                $this->unlocked($p, $day);
                 $on = $day === 'don' ? self::donDate($p, $wk) : null;
                 // ligne par ligne : celles qui ne passent pas sont renvoyées (numéro, texte, raison) pour être corrigées
                 $members = $S->members(); $n = 0; $unknown = []; $failed = [];
@@ -352,11 +384,21 @@ final class Api
             }
 
             case 'book.set': {
-                $S->setBook(self::week($p), self::int($p, 'day', 0, 6), self::oneOf(self::str($p, 'cat', 8), Store::BOOK_CATS),
-                    self::int($p, 'pos', 1, 3), $this->member($p, 'member', true));
+                $this->unlocked($p, 'book');
+                $wk = self::week($p); $day = self::int($p, 'day', 0, 6); $cat = self::oneOf(self::str($p, 'cat', 8), Store::BOOK_CATS); $pos = self::int($p, 'pos', 1, 3);
+                if (array_key_exists('value', $p)) {
+                    // résultat obtenu (« 1.2M », « 850K », « 12 ») ; vide = effacé
+                    $raw = self::str($p, 'value', 30);
+                    $v = $raw === '' ? null : Rules::parseDamage($raw);
+                    if ($raw !== '' && ($v === null || $v < 0)) throw new ApiError('err_rampage_value');
+                    $S->setBookValue($wk, $day, $cat, $pos, $v);
+                    return ['value' => $v];
+                }
+                $S->setBook($wk, $day, $cat, $pos, $this->member($p, 'member', true));
                 return null;
             }
             case 'mvp.set':
+                $this->unlocked($p, 'book');
                 $S->setMvp(self::week($p), $this->member($p, 'member', true));
                 return null;
 
@@ -424,6 +466,7 @@ final class Api
                 return null;
 
             case 'identity.logo': {
+                if ($user['role'] !== 'owner') throw new ApiError('w_denied', 403);
                 $data = (string)($p['data'] ?? '');
                 if ($data === '') { Branding::removeLogo($S); return null; }
                 Branding::saveLogo($S, $data);
@@ -476,7 +519,9 @@ final class Api
                 return null;
 
             case 'settings.set': {
-                $k = self::oneOf(self::str($p, 'key', 20), ['name', 'tag', 'subtitle', 'color', 'startWeek', 'dsCloseDay', 'dsCloseTime', 'rampageAnchor', 'vsMin', 'donMin', 'vsReq', 'donReq', 'vsFloor', 'donFloor', 'vipMode', 'avoidRepeat', 'dsMain', 'dsSubs']);
+                // identité de l'alliance (nom, tag, sous-titre, couleur) : propriétaire uniquement
+                if (in_array((string)($p['key'] ?? ''), ['name', 'tag', 'subtitle', 'color'], true) && $user['role'] !== 'owner') throw new ApiError('w_denied', 403);
+                $k = self::oneOf(self::str($p, 'key', 20), ['name', 'tag', 'subtitle', 'color', 'startWeek', 'dsCloseDay', 'dsCloseTime', 'rampageAnchor', 'serverUtcOffset', 'vsMin', 'donMin', 'vsReq', 'donReq', 'vsFloor', 'donFloor', 'vipMode', 'avoidRepeat', 'dsMain', 'dsSubs']);
                 $raw = $p['value'] ?? '';
                 $v = match ($k) {
                     'name' => self::str($p, 'value', 60) ?: 'Mon alliance',
@@ -491,6 +536,7 @@ final class Api
                     'avoidRepeat' => !empty($raw) && $raw !== 'false',
                     'startWeek' => self::startWeek(self::str($p, 'value', 8)),
                     'rampageAnchor' => self::sunday(self::str($p, 'value', 10)),
+                    'serverUtcOffset' => is_numeric(trim((string)$raw)) ? max(-12, min(14, (int)round((float)trim((string)$raw)))) : throw new ApiError('err_bad_request'),
                     'dsCloseDay' => max(0, min(6, Rules::parseNum((string)$raw))),
                     'dsCloseTime' => preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', self::str($p, 'value', 5)) ? self::str($p, 'value', 5) : throw new ApiError('err_bad_request'),
                 };
@@ -528,27 +574,55 @@ final class Api
                 $S->dsSignup($this->event($p), $this->member($p), $pref, null, 'officer');
                 return null;
             }
+            case 'results.lock': {
+                // verrouiller / déverrouiller : R4/R5 (jours VS, dons, livre d'alliance, Rampage Boss)
+                $wk = self::week($p);
+                $slot = self::oneOf(self::str($p, 'slot', 4), ['d1', 'd2', 'd3', 'd4', 'd5', 'don', 'book', 'rb']);
+                $on = !empty($p['on']);
+                $S->setLock($wk, $slot, $on, (int)$user['id']);
+                return null;
+            }
+            case 'me.prefs': {
+                // fuseau horaire local (IANA, ex. Europe/Paris ; vide = celui du téléphone) et heure affichée
+                $tz = self::str($p, 'tz', 64);
+                if ($tz !== '' && !in_array($tz, timezone_identifiers_list(), true)) throw new ApiError('err_bad_request');
+                $mode = self::oneOf(self::str($p, 'mode', 5) ?: 'st', ['st', 'local']);
+                $this->db->upsert('user_prefs', ['user_id' => (int)$user['id'], 'tz' => $tz, 'time_mode' => $mode], ['user_id']);
+                return null;
+            }
             case 'rampage.set': {
                 // chacun saisit ses propres dégâts ; un R4/R5 peut corriger ceux d'un membre (paramètre member)
                 $wk = self::week($p);
                 if (!Rules::isRampageWeek($wk, (string)($S->settings()['rampageAnchor'] ?? ''))) throw new ApiError('err_rampage_week', 409);
                 $mid = Auth::isOfficer($user) && !empty($p['member']) ? $this->member($p) : (string)($user['member_id'] ?? '');
                 if ($mid === '' || !$S->memberExists($mid)) throw new ApiError('err_no_member', 403);
+                $this->unlocked($p, 'rb');
                 $raw = self::str($p, 'value', 30);
                 $dmg = $raw === '' ? null : Rules::parseDamage($raw);
                 if ($raw !== '' && ($dmg === null || $dmg < 0 || $dmg > 100000000000000)) throw new ApiError('err_rampage_value');
                 // un score par boss (total des dégâts sur ce boss) : rangé en attaque n° 1
                 $S->setRampage($wk, $mid, self::int($p, 'boss', 1, 3), 1, $dmg);
-                return null;
+                return ['value' => $dmg];
+            }
+            case 'rampage.rank': {
+                $wk = self::week($p);
+                if (!Rules::isRampageWeek($wk, (string)($S->settings()['rampageAnchor'] ?? ''))) throw new ApiError('err_rampage_week', 409);
+                $this->unlocked($p, 'rb');
+                $raw = preg_replace('/[^\d]/', '', self::str($p, 'value', 10));   // « 3 », « #3 », « 3e » → 3
+                $r = $raw === '' ? null : (int)$raw;
+                if ($r !== null && ($r < 1 || $r > 9999)) throw new ApiError('err_rb_rank');
+                $S->setRampageRank($wk, $r, (int)$user['id']);
+                return ['value' => $r];
             }
             case 'rampage.alliance': {
                 $wk = self::week($p);
                 if (!Rules::isRampageWeek($wk, (string)($S->settings()['rampageAnchor'] ?? ''))) throw new ApiError('err_rampage_week', 409);
+                $this->unlocked($p, 'rb');
                 $raw = self::str($p, 'value', 30);
                 $v = $raw === '' ? null : Rules::parseDamage($raw);
                 if ($raw !== '' && ($v === null || $v < 0 || $v > 10000000000000000)) throw new ApiError('err_rampage_value');
                 $S->setRampageAlliance($wk, $v, (int)$user['id']);
-                return null;
+                return ['value' => $v];
             }
             case 'ds.self': {
                 // un membre ne peut inscrire QUE le pseudo rattaché à son compte

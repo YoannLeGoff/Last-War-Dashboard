@@ -25,7 +25,7 @@ const VS_DAYS = 5;                                      // VS compté du lundi a
 const TK = ["d0","d1","d2","d3","d4","d5","d6"];       // trains : d0 = dimanche … d6 = samedi
 const DEFAULT_SETTINGS = {
   name:"Mon alliance", tag:"", vsMin:7200000, dsMain:20, dsSubs:10,
-  vipMode:"next7", avoidRepeat:true, startWeek:"", dsCloseDay:3, dsCloseTime:"20:00", rampageAnchor:"", eligPct:80, donMin:50000, vsReq:90, donReq:90, vsFloor:70, donFloor:50,
+  vipMode:"next7", avoidRepeat:true, startWeek:"", dsCloseDay:3, dsCloseTime:"20:00", rampageAnchor:"", serverUtcOffset:-2, eligPct:80, donMin:50000, vsReq:90, donReq:90, vsFloor:70, donFloor:50,
   buildings:[{n:"Hôpital de campagne I",c:2},{n:"Hôpital de campagne II",c:2},{n:"Hôpital de campagne III",c:2},{n:"Hôpital de campagne IV",c:2},{n:"Raffinerie de pétrole I",c:2},{n:"Raffinerie de pétrole II",c:2},{n:"Centre d'information",c:2},{n:"Hub scientifique",c:2},{n:"Arsenal",c:2},{n:"Usine de mercenaires",c:2},{n:"Silo nucléaire (fin de partie)",c:0},{n:"Champs de puits de pétrole",c:0}],
   phases:["Phase 1 — Ouverture (0–10 min)", "Phase 2 — Silo nucléaire (10 min)", "Phase 3 — Puits de pétrole (20 min)"]
 };
@@ -82,8 +82,8 @@ const S = {
   settings:{...DEFAULT_SETTINGS}, members:{}, weeks:{}, ds:{},
   isAdmin:false, isOwner:false, canSelf:false, groups:{}, notes:{}, logoV:0,
   // espace affiché : "public" (alliance, lecture) ou "r45" (saisie, réservé aux R4/R5) ; on n'édite que dans l'espace R4/R5
-  // « voir comme » : l'espace R4+ s'affiche (si le compte visualisé est R4/R5) mais en lecture seule
-  space:"public", get edit(){ return this.isAdmin && this.space==="r45" && !this.imp; },
+  // « voir comme » : le propriétaire agit à la place du membre, avec ses droits (espace R4+ si son compte est R4/R5)
+  space:"public", get edit(){ return this.isAdmin && this.space==="r45"; },
   me:null, accounts:{users:[],invites:{}}, csrf:"", auth:null,
   ui:{ tab:"accueil", r45:"trains", week:THIS_WEEK, dsId:null, bulkDay:"d1", msgLang:null }
 };
@@ -111,7 +111,7 @@ async function load(){
   const j=await http("state");
   S.settings={...DEFAULT_SETTINGS,...j.settings}; S.members=j.members||{}; S.weeks=j.weeks||{}; S.ds=j.ds||{};
   S.me=j.me; S.accounts=j.accounts||{users:[],invites:{}}; S.groups=j.groups||{}; S.notes=j.notes||{};
-  S.imp=j.impersonating||null; S.tz=j.tz||"";      // « voir comme » (propriétaire, lecture seule)
+  S.imp=j.impersonating||null; S.tz=j.tz||""; S.prefs=j.prefs||{tz:"",mode:"st"};      // « voir comme » (propriétaire, lecture seule)
   S.excluded=!!j.excluded;          // ancien membre (EX) : message seulement
   S.logoV=(j.settings&&j.settings.logo&&j.settings.logo.v)||0;
   clampWeek();
@@ -135,7 +135,7 @@ function api(op, payload={}, quiet=false){
 }
 
 /* ================= UI helpers ================= */
-function toast(msg){ document.querySelectorAll(".toast").forEach(x=>x.remove()); const el=document.createElement("div"); el.className="toast"; el.textContent=msg; document.body.appendChild(el); setTimeout(()=>el.remove(),2600); }
+function toast(msg){ document.querySelectorAll(".toast").forEach(x=>x.remove()); const el=document.createElement("div"); el.className="toast"; el.textContent=msg; document.body.appendChild(el); setTimeout(()=>el.remove(),Math.max(2600,String(msg).length*70)); }
 function confirmBox(msg){
   return new Promise(res=>{
     const bg=document.createElement("div"); bg.className="modal-bg";
@@ -235,7 +235,10 @@ function conductorCount(mid, upto, n=8){
 // Espace alliance : Accueil (ce qui me concerne), Alliance (vue générale), Desert Storm, Résultats
 const TABS=[["accueil","nav_home","home"],["vs","nav_vs","vs"],["train","nav_train","train"],["desert-storm","nav_ds","ds"]];
 // Espace R4/R5 : toute la saisie et la gestion
-const R45=[["identite","r45_identity"],["trains","r45_trains"],["resultats","r45_results"],["membres","r45_members"],["annonces","r45_ann"],["ds","r45_ds"],["regles","r45_rules"]];
+const R45=[["trains","r45_trains"],["resultats","r45_results"],["membres","r45_members"],["annonces","r45_ann"],["ds","r45_ds"],["regles","r45_rules"],["identite","r45_identity"],["journal","r45_audit"]];
+// rubriques réservées au propriétaire (admin), affichées en fin de menu sous forme d'icônes
+const R45_OWNER={identite:"drop",journal:"book"};
+const r45Allowed = k => !R45_OWNER[k] || S.isOwner;
 const R45_WEEK=["trains","resultats","annonces","ds"];   // rubriques qui suivent la semaine affichée
 // Identité : couleur d'accent et logo choisis par les R4/R5
 // Logos de la charte (design/logo) : galons seuls sous 48 px, emblème complet au-delà
@@ -251,7 +254,10 @@ const ICO = {
   eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   back:'<path d="M15 6l-6 6 6 6"/>', next:'<path d="M9 6l6 6-6 6"/>',
-  check:'<path d="M5 12l5 5 9-10"/>', alert:'<path d="M12 6v8M12 18v.5"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  drop:'<path d="M12 3.5c3.2 4 6 7.3 6 10.5a6 6 0 0 1-12 0c0-3.2 2.8-6.5 6-10.5z"/>',
+  book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7M8 11h7"/>',
+  calendar:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  check:'<path d="M5 12l5 5 9-10"/>', lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>', alert:'<path d="M12 6v8M12 18v.5"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   seat:'<path d="M7 4v9h10M7 13l-1 7M17 13v7M7 9h8"/>', install:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'
 };
 const ico = (k, cls="ic", w=2) => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||""}</svg>`;
@@ -291,6 +297,14 @@ function vAuthForm(){
     ${err}<button class="btn pri" type="submit">${t("login_btn")}</button>
     <p class="small muted" style="margin-bottom:0">${t("login_help")}</p></form></div>`;
 }
+function tzOptions(){
+  let list=[]; try{ list=Intl.supportedValuesOf("timeZone"); }catch(e){ list=["Europe/Paris","Europe/London","America/New_York","America/Montreal","America/Sao_Paulo","Asia/Jakarta","Asia/Dubai","Africa/Casablanca"]; }
+  const cur=(S.prefs&&S.prefs.tz)||"";
+  return `<option value="" ${cur?"":"selected"}>${esc(t("tz_auto",{tz:browserTz()}))}</option>`+list.map(z=>`<option value="${esc(z)}" ${z===cur?"selected":""}>${esc(z.replace(/_/g," "))}</option>`).join("");
+}
+async function savePrefs(p){ S.prefs={...(S.prefs||{tz:"",mode:"st"}),...p}; render(); await api("me.prefs",{tz:S.prefs.tz||"",mode:S.prefs.mode||"st"},true); }
+function clockNow(){ try{ return new Intl.DateTimeFormat(locOf(),{timeZone:dispTz(),hour:"2-digit",minute:"2-digit"}).format(new Date()); }catch(e){ return ""; } }
+setInterval(()=>{ const c=document.getElementById("tzClock"); if(c) c.textContent=clockNow(); },20000);
 function renderChrome(){
   document.documentElement.lang=LANG; document.documentElement.dir = LANG==="ar"?"rtl":"ltr";
   const logged=!!(S.me&&!S.auth&&S.ready);
@@ -317,11 +331,14 @@ function renderChrome(){
     : r45 ? `<a class="iconbtn" href="#${S.ui.tab}" aria-label="${esc(t("r45_back"))}">${ico("back")}</a>`
     : `<a class="iconbtn r45" href="#r45-${S.ui.r45}" aria-label="${esc(t("r45_title"))}">${ico("shield")}<span>R4+</span></a>`;
   document.getElementById("installBox").innerHTML="";
+  const tb=document.getElementById("tzBox");
+  if(tb) tb.innerHTML = !logged ? "" : `<button class="iconbtn tzbtn" data-act="tzToggle" aria-label="${esc(t("tz_toggle"))}" title="${esc(t("tz_toggle"))}"><span class="tzmode">${isST()?"ST":t("tz_local")}</span><b id="tzClock">${clockNow()}</b></button>`;
   // compte : bouton + menu (pseudo, rôle, installation, déconnexion)
   const mc=document.getElementById("meChip");
   if(mc){ const me=meId(), who=me?mname(me):(S.me&&S.me.login)||"";
     mc.innerHTML = !logged ? "" : `<button class="iconbtn" data-act="menu" aria-haspopup="true" aria-expanded="${S.ui.menu?"true":"false"}" aria-label="${esc(who)}">${ico("user")}</button>`
       + (S.ui.menu ? `<div class="menu" role="menu"><div class="who"><b>${esc(who)}</b><span class="muted small">${esc(rb.textContent)}</span></div>
+        <div class="tzpick"><label for="tzSel">${t("tz_my")}</label><select id="tzSel" data-act="tzSel">${tzOptions()}</select></div>
         ${PWA.evt?`<button role="menuitem" data-act="pwaInstall">${ico("install")} ${t("pwa_install")}</button>`:""}
         ${S.isAdmin?`<a role="menuitem" href="#${r45?S.ui.tab:"r45-"+S.ui.r45}" data-act="menuClose">${ico(r45?"home":"shield")} ${t(r45?"r45_back":"r45_title")}</a>`:""}
         <button role="menuitem" class="danger" data-act="logout">${ico("logout")} ${t("logout")}</button></div>` : ""); }
@@ -331,7 +348,8 @@ function renderChrome(){
     : weekBar();
   // espace R4+ : rubriques en haut
   document.getElementById("tabs").innerHTML = !r45 ? ""
-    : `<span class="r45lbl">${t("r45_title")}</span>`+R45.map(([k,l])=>`<a class="tab ${S.ui.r45===k?"on":""}" href="#r45-${k}" ${S.ui.r45===k?'aria-current="page"':""}>${t(l)}</a>`).join("");
+    : `<span class="r45lbl">${t("r45_title")}</span>`+R45.filter(([k])=>!R45_OWNER[k]).map(([k,l])=>`<a class="tab ${S.ui.r45===k?"on":""}" href="#r45-${k}" ${S.ui.r45===k?'aria-current="page"':""}>${t(l)}</a>`).join("")+`<a class="tab" href="guide/">${t("r45_guide")}</a>`
+      +(S.isOwner?R45.filter(([k])=>R45_OWNER[k]).map(([k,l])=>`<a class="tab tabico ${S.ui.r45===k?"on":""}" href="#r45-${k}" ${S.ui.r45===k?'aria-current="page"':""} title="${esc(t(l))}" aria-label="${esc(t(l))}">${ico(R45_OWNER[k])}</a>`).join(""):"");
   // navigation principale : 4 onglets en bas
   document.getElementById("tabbar").innerHTML = !logged || S.excluded ? ""
     : `<div class="tabs">${TABS.map(([k,l,ic])=>`<a href="#${k}" ${!r45&&S.ui.tab===k?'aria-current="page"':""}>${ico(ic)}<span>${t(l)}</span></a>`).join("")}</div>`;
@@ -352,8 +370,9 @@ function render(){
   if(!S.ready){ app.innerHTML=h+(S.err?"":`<div class="empty">${t("loading_data")}</div>`); return; }
   if(S.excluded){ app.innerHTML=h+`${authLogo()}<section class="card exmsg"><p>${t("ex_blocked")}</p></section>`; restoreFocus(fid,sel,typed); return; }
   if(S.space==="r45"){
+    if(!r45Allowed(S.ui.r45)) S.ui.r45="trains";   // Identité et Journal : propriétaire uniquement (le serveur vérifie aussi)
     const c=S.ui.r45;
-    h += c==="identite"?vIdentity(): c==="trains"?vTrains()+vForecast(): c==="resultats"?vResults(): c==="membres"?vMembers(): c==="annonces"?vAnnAdmin(): c==="ds"?vDS(): vRules();
+    h += S.ui.r45==="journal"?vAudit(): c==="identite"?vIdentity(): c==="trains"?vTrains()+vForecast(): c==="resultats"?vResults(): c==="membres"?vMembers(): c==="annonces"?vAnnAdmin(): c==="ds"?vDS(): vRules();
   } else {
     const tab=S.ui.tab;
     h += tab==="train"?vAlliance(): tab==="vs"?vVS(): tab==="desert-storm"?vDS(): vHome();
@@ -417,7 +436,26 @@ const trainPub = wk => (S.weeks[wk]||{}).trainPub||null;
 // un membre ne voit les conducteurs/VIP qu'une fois publiés (le serveur ne les lui envoie pas avant)
 const trainVisible = wk => S.edit || !!trainPub(wk);
 const hasPlan = wk => { const tr=(S.weeks[wk]||{}).train||{}; return TK.some(k=>tr[k]&&(tr[k].conductor||tr[k].vip)); };
-function pubWhen(ms){ try{ return new Intl.DateTimeFormat(locOf(),{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(ms)); }catch(e){ return ""; } }
+/* ---------- Heure : serveur du jeu (ST, UTC-2 par défaut) ou heure locale du joueur ---------- */
+const stOffset = () => { const o=Number(S.settings.serverUtcOffset); return isFinite(o)?Math.round(o):-2; };
+const stTz = () => { const n=stOffset(); return n===0?"Etc/UTC":"Etc/GMT"+(n>0?"-":"+")+Math.abs(n); };   // Etc/GMT a le signe inversé
+const browserTz = () => { try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"; }catch(e){ return "UTC"; } };
+const localTz = () => (S.prefs&&S.prefs.tz)||browserTz();
+const isST = () => !(S.prefs&&S.prefs.mode==="local");
+const dispTz = () => isST()?stTz():localTz();
+const stTag = () => isST()?" ST":"";
+function fmtDT(ms, opts){ try{ return new Intl.DateTimeFormat(locOf(),{...opts,timeZone:dispTz()}).format(new Date(ms))+stTag(); }catch(e){ return ""; } }
+// heure « HH:MM » saisie en heure du serveur, le jour iso → affichée dans l'heure choisie (avec le jour si elle change de date)
+function stClock(iso, hhmm){
+  const m=/^(\d{1,2}):(\d{2})$/.exec(String(hhmm||"").trim()); if(!m) return hhmm||"";
+  if(isST()) return `${m[1].padStart(2,"0")}:${m[2]} ST`;
+  const [y,mo,d]=String(iso).split("-").map(Number);
+  const utc=Date.UTC(y,mo-1,d,Number(m[1]),Number(m[2]))-stOffset()*3600000;
+  const tz=localTz(), day=x=>new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).format(x);
+  const hm=new Intl.DateTimeFormat(locOf(),{timeZone:tz,hour:"2-digit",minute:"2-digit"}).format(new Date(utc));
+  return day(new Date(utc))===iso ? hm : `${new Intl.DateTimeFormat(locOf(),{timeZone:tz,weekday:"short"}).format(new Date(utc))} ${hm}`;
+}
+function pubWhen(ms){ return fmtDT(ms,{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
 function pubBar(wk){
   if(!S.edit) return "";
   const p=trainPub(wk);
@@ -443,7 +481,7 @@ function dutyLine(wk,x){
 // Prochain Desert Storm qui me concerne : celui de la semaine affichée, sinon le prochain à venir
 // Vote Desert Storm : clos à ev.closeAt (mercredi 20:00 par défaut), calculé par le serveur
 const dsClosed = ev => !!(ev&&ev.closeAt) && Date.now() >= Date.parse(ev.closeAt);
-function dsCloseLbl(ev){ try{ return new Intl.DateTimeFormat(locOf(),{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(ev.closeAt)); }catch(e){ return ""; } }
+function dsCloseLbl(ev){ return fmtDT(Date.parse(ev.closeAt),{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
 function myDsEvent(wk){
   const iso=d=>d.toISOString().slice(0,10), w0=iso(tDate(wk,0)), w6=iso(tDate(wk,6)), today=new Date().toISOString().slice(0,10);
   const all=dsList().slice().reverse();   // du plus ancien au plus récent
@@ -459,7 +497,10 @@ function fmtS(n){ n=Number(n)||0; const u=n>=1e9?[1e9,"G"]:n>=1e6?[1e6,"M"]:n>=1
 const ddmmIso = iso => iso ? iso.slice(8,10)+"/"+iso.slice(5,7) : "";
 // période de mesure des dons d'une semaine : du lundi au dimanche de collecte (jamais dans le futur)
 function donRange(wk){ const a=isoDay(tDate(wk,1)), b=isoDay(donDay(wk)), today=isoDay(new Date(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()))); return {min:a, max:b<today?b:today, ok:a<=today}; }
-function donDateFor(wk){ const r=donRange(wk); const cur=S.ui.donDate&&S.ui.donDate[wk]; return cur&&cur>=r.min&&cur<=r.max ? cur : r.max; }
+function donDateFor(wk){ const r=donRange(wk); const cur=S.ui.donPick; return cur&&cur>=r.min&&cur<=r.max ? cur : r.max; }
+// semaine à laquelle compte une mesure de dons : un dimanche (collecte) compte pour la semaine qui vient de finir
+const todayIso = () => isoDay(new Date(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())));
+function donWeekOf(iso){ const d=new Date(iso+"T12:00:00"); if(d.getDay()===0) d.setDate(d.getDate()-1); return weekKey(d); }
 // 6e case d'objectif : les dons de la semaine (dernière mesure et sa date)
 function donBox(wk,mid){
   const R=rules(), v=Number(((S.weeks[wk]||{}).don||{})[mid])||0, at=((S.weeks[wk]||{}).donAt||{})[mid]||"", ok=R.dT&&v>=R.dT;
@@ -529,7 +570,7 @@ function vHome(){
     if(as&&as.team){
       body=`<div class="kv"><span class="k">${t("ds_decision")}</span><span class="v"><span class="chip ${as.team}">${t("team",{t:as.team})}</span></span></div>
         <div class="kv"><span class="k">${t("ds_role_lbl")}</span><span class="v">${t(as.role==="sub"?"ds_role_sub":"ds_role_main")}</span></div>
-        <div class="kv"><span class="k">${t("ds_slot_lbl")}</span><span class="v">${ev["time"+as.team]?esc(ev["time"+as.team]):"—"}</span></div>
+        <div class="kv"><span class="k">${t("ds_slot_lbl")}</span><span class="v">${ev["time"+as.team]?esc(stClock(ev.date,ev["time"+as.team])):"—"}</span></div>
         ${as.zone?`<div class="kv"><span class="k">${t("ds_post_lbl")}</span><span class="v">${esc(tb(as.zone))}</span></div>`:""}`;
     } else if(su && su.pref){
       body=`<div class="kv"><span class="k">${t("ds_vote_mine")}</span><span class="v">${su.pref==="X"?t("pref_X"):`${esc(prefLabel(su.pref).length<=1?t("team",{t:su.pref}):prefLabel(su.pref))} · ${t(su.role==="sub"?"ds_role_sub":"ds_role_main")}`}</span></div>
@@ -557,8 +598,31 @@ function isRampageWeek(wk){
   const days=Math.round((mondayOf(wk).getTime()-anchorMon)/86400000);
   return ((days%14)+14)%14===0;
 }
+// même règle que Rules::parseDamage : undefined = illisible, null = vide
+function parseDmg(raw){
+  let x=String(raw??"").trim().replace(/[\s\u00A0\u202F']/g,""); if(!x) return null;
+  x=x.replace(/(mds?|mrds?)$/i,"B");
+  if(/^\d+$/.test(x)) return Number(x);
+  if(/^\d{1,3}([.,])\d{3}(\1\d{3})*$/.test(x)) return Number(x.replace(/\D/g,""));
+  const m=x.match(/^(\d+(?:[.,]\d+)?)([kmgbt])$/i); if(!m) return undefined;
+  return Math.round(parseFloat(m[1].replace(",","."))*{k:1e3,m:1e6,g:1e9,b:1e9,t:1e12}[m[2].toLowerCase()]);
+}
+// champ de dégâts : contrôle local, message d'erreur sans effacer la saisie, confirmation à l'enregistrement
+async function saveDmg(el, op, payload){
+  const raw=el.value.trim(), v=parseDmg(raw);
+  if(v===undefined){ el.classList.add("bad"); el.setAttribute("aria-invalid","true"); toast(t("err_dmg_input",{v:raw})); return; }
+  el.classList.remove("bad"); el.removeAttribute("aria-invalid");
+  const keep={id:el.id, raw};
+  const r=await api(op,{...payload,value:raw});
+  if(r){ toast(v==null?t("rb_cleared"):t("rb_saved_v",{v:fmtDmg(r.value??v)})); return; }
+  // refus du serveur : la page a été rechargée, on remet ce qui avait été tapé
+  const e2=document.getElementById(keep.id); if(e2){ e2.value=keep.raw; e2.classList.add("bad"); e2.setAttribute("aria-invalid","true"); }
+}
 function fmtDmg(n){ n=Number(n)||0; const u=n>=1e12?[1e12,"T"]:n>=1e9?[1e9,"B"]:n>=1e6?[1e6,"M"]:n>=1e3?[1e3,"K"]:[1,""]; const v=n/u[0]; return (u[1]?(Math.round(v*100)/100):Math.round(v))+u[1]; }
 const rbTotal = x => Object.values(x||{}).reduce((a,att)=>a+Object.values(att||{}).reduce((p,v)=>p+(Number(v)||0),0),0);
+// apparitions 00:00, 06:00, 12:00 et fin 24:00 en heure du serveur, le dimanche de l'événement
+function rbTimes(wk){ const iso=isoDay(tDate(wk,0)), nx=isoDay(tDate(wk,1));
+  return {times:["00:00","06:00","12:00"].map(h=>stClock(iso,h)).join(", "), end:isST()?"24:00 ST":stClock(nx,"00:00")}; }
 function rampageCard(wk){
   const me=meId(); if(!me || !isRampageWeek(wk)) return "";
   const sun=tDate(wk,0); if(isoDay(sun)>isoDay(new Date())) return "";        // pas encore eu lieu
@@ -567,18 +631,20 @@ function rampageCard(wk){
   const ranking=Object.entries(all).map(([mid,x])=>({mid,t:rbTotal(x)})).filter(r=>r.t>0&&S.members[r.mid]).sort((a,b)=>b.t-a.t);
   const myRank=ranking.findIndex(r=>r.mid===me)+1;
   let h=`<section class="card rampage"><h2>Rampage Boss<span class="spacer"></span><span class="chip">${esc(dayLbl(sun))}</span></h2>
-    <p class="hint" style="margin-top:0">${t("rb_intro")}</p>`;
+    <p class="hint" style="margin-top:0">${t("rb_intro",rbTimes(wk))}</p>`;
   // un score par boss : le total de dégâts affiché par le jeu pour ce boss
   RB.forEach((b,bi)=>{ const v=(mine[String(bi+1)]||{})["1"];
     h+=`<div class="rbrow"><div class="rbname"><b>${t("rb_"+b.k)}</b><span class="hint">${esc(b.h)}</span></div>
-      <input id="rb_${bi+1}_1" class="rbone" data-act="rampage" data-b="${bi+1}" data-a="1" value="${v!=null?fmtDmg(v):""}" placeholder="${t("rb_dmg")}" inputmode="decimal" aria-label="${esc(t("rb_"+b.k)+" — "+t("rb_dmg"))}" ${S.imp?"disabled":""}></div>`; });
+      <input id="rb_${bi+1}_1" class="rbone" data-act="rampage" data-b="${bi+1}" data-a="1" value="${v!=null?fmtDmg(v):""}" placeholder="${t("rb_dmg")}" inputmode="decimal" aria-label="${esc(t("rb_"+b.k)+" — "+t("rb_dmg"))}" ${lockOf(wk,"rb")?"disabled":""}></div>`; });
   h+=`<div class="figure-row" style="margin-top:12px"><span class="figure">${total?fmtDmg(total):"—"}</span><span class="of">${t("rb_total",{n:nAtt})}${myRank?` · ${t("rb_rank",{r:myRank,n:ranking.length})}`:""}</span></div>`;
-  const allyT=Number((S.weeks[wk]||{}).rampageAlliance)||0;
+  const allyT=Number((S.weeks[wk]||{}).rampageAlliance)||0, srvRk=(S.weeks[wk]||{}).rampageRank;
+  if(srvRk) h+=`<div class="kv"><span class="k">${t("rb_server_rank")}</span><span class="v"><b>#${srvRk}</b></span></div>`;
   if(allyT) h+=`<div class="kv"><span class="k">${t("rb_ally_total")}</span><span class="v">${fmtDmg(allyT)}</span></div>
     ${total?`<div class="kv"><span class="k">${t("rb_my_share")}</span><span class="v">${(Math.round(total/allyT*1000)/10).toLocaleString(locOf())} %</span></div>`:""}`;
   if(ranking.length) h+=`<details class="rbsub"><summary><span class="sumtitle">${t("rb_ranking")}</span><span class="spacer"></span><span class="muted small">${t("rb_participants",{n:ranking.length})}</span></summary>
     ${ranking.map((r,i)=>`<div class="rankrow ${r.mid===me?"me":""}"><span class="rk">${i+1}</span><span class="nm">${esc(mname(r.mid))}</span><span class="sc">${fmtDmg(r.t)}</span></div>`).join("")}</details>`;
-  h+=`<details class="rbsub"><summary><span class="sumtitle">${t("rb_why")}</span></summary><ul class="dsrules">${["rbt_1","rbt_2","rbt_3","rbt_4","rbt_5","rbt_6","rbt_7"].map(k=>`<li>${t(k)}</li>`).join("")}</ul>
+  if(S.isAdmin) h+=`<a class="cardlink" href="#r45-resultats" data-act="goRbWeek" data-w="${wk}">${t("rb_ally_enter")} ${ico("next")}</a>`;
+  h+=`<details class="rbsub"><summary><span class="sumtitle">${t("rb_why")}</span></summary><ul class="dsrules">${["rbt_1","rbt_2","rbt_3","rbt_4","rbt_5","rbt_6","rbt_7"].map(k=>`<li>${t(k,rbTimes(wk))}</li>`).join("")}</ul>
     <p class="hint" style="margin-bottom:0">${t("rb_source")}</p></details>`;
   return h+`</section>`;
 }
@@ -762,12 +828,15 @@ function vVS(){
   if(di>=0){ h+=dayRanking(wk,di); return h; }
   // vue de la semaine : score combiné VS + dons (mêmes règles que les exclusions) et tableau détaillé
   const A=assess(wk,true);
-  const rows=membersList(true).map(m=>({m,inf:A.info[m.id]})).sort((a,b)=>((b.inf||{}).score??-1)-((a.inf||{}).score??-1)||(a.m.name||"").localeCompare(b.m.name||""));
+  // classement sur le % affiché : même % = même rang (1, 1, 1, 2…), égalités départagées par le pseudo
+  const rows=membersList(true).map(m=>{ const inf=A.info[m.id]; return {m,inf,p:pct0((inf||{}).score||0,A.req)}; })
+    .sort((a,b)=>b.p-a.p||(a.m.name||"").localeCompare(b.m.name||"",undefined,{sensitivity:"base"}));
+  { let rk=0, prev=null; for(const r of rows){ if(r.p!==prev){ rk++; prev=r.p; } r.rk=rk; } }
   if(A.active){
   // accordéon replié par défaut
   h+=`<details class="card"><summary><span class="sumtitle">${t("vs_rank_title")}</span><span class="spacer"></span><span class="muted small">${t("vs_combined")}</span></summary>`;
   h+=rows.map((r,i)=>{ const inf=r.inf||{}, ok=!inf.below, lbl=ok?t("st_done"):t("st_below");
-    return `<div class="rankrow ${r.m.id===me?"me":""}"><span class="rk">${i+1}</span><span class="nm">${esc(r.m.name)}</span><span class="sc">${pct0(inf.score,A.req)} %</span><span class="dot ${ok?"ok":"bad"}" role="img" aria-label="${esc(lbl)}">${ico(ok?"check":"alert","",3)}</span></div>`; }).join("");
+    return `<div class="rankrow ${r.m.id===me?"me":""}"><span class="rk">${r.rk}</span><span class="nm">${esc(r.m.name)}</span><span class="sc">${r.p} %</span><span class="dot ${ok?"ok":"bad"}" role="img" aria-label="${esc(lbl)}">${ico(ok?"check":"alert","",3)}</span></div>`; }).join("");
   h+=`<div class="hint" style="margin-top:10px">${esc(ruleText())}</div></details>`;
   }
   h+=`<details class="card" open><summary><span class="sumtitle">${t("vs_detail")}</span></summary>${vResults()}</details>`;
@@ -797,8 +866,24 @@ function dayRanking(wk,di){
 }
 
 // Espace R4+ : total de l'alliance (relevé dans le jeu) + récapitulatif des saisies des membres
+// dernière semaine de Rampage Boss déjà commencée (pour y renvoyer depuis une autre semaine)
+function lastRampageWeek(){ let w=THIS_WEEK; for(let i=0;i<2;i++){ if(isRampageWeek(w)) return w; w=weekShift(w,-1); } return ""; }
+function rampageBody(wk){
+  const W=S.weeks[wk]||{}, all=W.rampage||{}, allyT=Number(W.rampageAlliance)||0, ed=S.edit&&!lockOf(wk,"rb");
+  const rows=Object.entries(all).map(([mid,x])=>({mid,t:rbTotal(x)})).filter(r=>r.t>0&&S.members[r.mid]).sort((a,b)=>b.t-a.t);
+  const sum=rows.reduce((a,r)=>a+r.t,0);
+  let h=lockNote(wk,"rb");
+  h+=`<div class="row"><label for="rbAlly">${t("rb_ally_total")}</label>${ed?`<input id="rbAlly" data-act="rampageAlly" value="${allyT?fmtDmg(allyT):""}" placeholder="ex. 1.5T" inputmode="decimal" style="width:160px;text-align:end">`:`<b>${allyT?fmtDmg(allyT):"—"}</b>`}</div>
+    <p class="hint">${t("rb_ally_help")}</p>
+    <div class="row"><label for="rbRank">${t("rb_server_rank")}</label>${ed?`<input id="rbRank" data-act="rampageRank" value="${W.rampageRank||""}" placeholder="ex. 3" inputmode="numeric" style="width:100px;text-align:end">`:`<b>${W.rampageRank?"#"+W.rampageRank:"—"}</b>`}</div>
+    <p class="hint">${t("rb_server_rank_help")}</p>
+    <div class="kv"><span class="k">${t("rb_members_sum",{n:rows.length})}</span><span class="v">${sum?fmtDmg(sum):"—"}${allyT&&sum?` · ${Math.round(sum/allyT*100)} %`:""}</span></div>`;
+  if(rows.length) h+=`<div class="tbl-wrap"><table class="restbl"><tr><th class="n">#</th><th>${t("member")}</th><th class="n">${t("th_score")}</th></tr>${rows.map((r,i)=>`<tr class="${r.mid===meId()?"merow":""}"><td class="n"><span class="rank ${i<3?"r"+(i+1):""}">${i+1}</span></td><td>${esc(mname(r.mid))}</td><td class="n">${fmtDmg(r.t)}</td></tr>`).join("")}</table></div>`;
+  return h;
+}
 function rampageAdmin(wk){
-  if(!S.edit || !isRampageWeek(wk)) return "";
+  if(!S.edit) return "";
+  if(!isRampageWeek(wk)){ const rw=lastRampageWeek(); return rw?`<div class="banner info row"><span style="flex:1">${t("rb_goto",{d:esc(dayLbl(tDate(rw,0)))})}</span><button class="btn sm pri" data-act="goRbWeek" data-w="${rw}">${t("rb_goto_btn")}</button></div>`:""; }
   const W=S.weeks[wk]||{}, all=W.rampage||{}, allyT=Number(W.rampageAlliance)||0;
   const rows=Object.entries(all).map(([mid,x])=>({mid,t:rbTotal(x)})).filter(r=>r.t>0&&S.members[r.mid]).sort((a,b)=>b.t-a.t);
   const sum=rows.reduce((a,r)=>a+r.t,0);
@@ -807,6 +892,11 @@ function rampageAdmin(wk){
     <p class="hint">${t("rb_ally_help")}</p>
     <div class="kv"><span class="k">${t("rb_members_sum",{n:rows.length})}</span><span class="v">${sum?fmtDmg(sum):"—"}${allyT&&sum?` · ${Math.round(sum/allyT*100)} %`:""}</span></div></div>`;
 }
+
+/* ---------- Verrouillage des résultats (d1..d5 = jours VS, don = dons) ---------- */
+const lockOf = (wk,slot) => (((S.weeks[wk]||{}).locks)||{})[slot]||null;
+const SLOTS = ["d1","d2","d3","d4","d5","don"];   // + "book" (livre) et "rb" (Rampage Boss), verrouillables aussi
+const slotLbl = (wk,slot) => slot==="don" ? t("lbl_don") : slot==="book" ? t("book_title") : slot==="rb" ? "Rampage Boss" : "VS "+dayName(dayDate(wk,Number(slot.slice(1))-1),LANG,"short");
 
 /* ---------- RÉSULTATS ---------- */
 function vResults(){
@@ -841,24 +931,18 @@ function vResults(){
   let h=noMembersHint();
   h+=`<div class="kpis"><div class="kpi"><div class="v">${fmt(sum)}</div><div class="l">${t("k_total_vs")}</div></div><div class="kpi"><div class="v">${fmt(Object.values(don).reduce((a,b)=>a+(Number(b)||0),0))}</div><div class="l">${t("k_don")}</div></div><div class="kpi"><div class="v">${rk.length}/${membersList(true).length}</div><div class="l">${t("k_filled")}</div></div>${S.edit?`<div class="kpi"><div class="v">${(S.weeks[wk]&&S.weeks[wk].weekMvp&&S.members[S.weeks[wk].weekMvp])?esc(mname(S.weeks[wk].weekMvp)):"—"}</div><div class="l">${t("k_mvp")}</div></div>`:""}<div class="kpi"><div class="v">${under}</div><div class="l">${t("k_under",{min:fmt(min)})}</div></div></div>`;
   // un dimanche, les dons collectés comptent pour la semaine qui vient de finir : on y envoie la saisie
-  h+=rampageAdmin(wk);
+  if(!isRampageWeek(wk)) h+=rampageAdmin(wk);   // hors semaine Rampage : lien vers la dernière
   if(S.edit && wk===THIS_WEEK){
     const pv=weekShift(wk,-1), sunday=todayIdx(wk)===0;
     h+=`<div class="banner info row"><span style="flex:1">${t(sunday?"don_sunday_hint":"don_week_hint",{d:donDayLbl(wk),w:esc(rangeLbl(pv))})}</span>${sunday?`<button class="btn sm pri" data-act="wk" data-k="week" data-n="-1">${t("don_goto")}</button>`:""}</div>`;
   }
-  h+=`<div class="card"><h2>${t("res_title")}<span class="spacer"></span>${weekNav("week")}</h2>`;
-  if(S.edit && rules().dT){ const r=donRange(wk);
-    h+=`<div class="row donrow"><label for="donDate">${t("don_date_lbl")}</label>${r.ok?`<input type="date" id="donDate" data-act="donDate" value="${donDateFor(wk)}" min="${r.min}" max="${r.max}">`:`<span class="muted small">${t("don_date_future")}</span>`}
-      <span class="hint">${t("don_date_help",{d:esc(donDayLbl(wk))})}</span></div>`; }
-  h+=`<p class="muted small" style="margin-top:0">${S.edit?t("res_help_admin"):""}${t("res_help",{min:fmt(min),don:Number(S.settings.donMin)?t("res_don_obj",{v:fmt(S.settings.donMin)}):t("res_don_none")})}</p>`;
-  if(!list.length) h+=`<div class="empty">${t("no_member")}</div>`;
-  else{
-    const th=(k,lab,n=true)=>`<th class="${n?"n":""} sortable ${so.k===k?"sorted":""}" data-act="rSort" data-k="${k}">${lab}${so.k===k?(so.dir>0?" ▲":" ▼"):""}</th>`;
+  const synBody=()=>{ let h="";
+    const th=(k,lab,n=true,slot)=>`<th class="${n?"n":""} sortable ${so.k===k?"sorted":""} ${slot&&lockOf(wk,slot)?"locked":""}" data-act="rSort" data-k="${k}">${lab}${slot&&lockOf(wk,slot)?" 🔒":""}${so.k===k?(so.dir>0?" ▲":" ▼"):""}</th>`;
     const QF=[["all","rq_all"],["under","rq_under"],["ok","rq_ok"],["zero","rq_zero"],["missing","rq_missing"],["r45","rq_r45"]];
     h+=`<div class="row" style="margin-bottom:8px"><input id="rFilter" type="search" value="${esc(S.ui.rFilter||"")}" placeholder="${esc(t("mem_filter_ph"))}" style="min-width:220px">
       <select id="rQuick" data-act="rQuick">${QF.map(([k,l])=>`<option value="${k}" ${qf===k?"selected":""}>${t(l)}</option>`).join("")}</select>
       <span class="chip">${view.length} / ${fullList.length}</span>${(q||qf!=="all"||so.k!=="rank")?`<button class="btn sm" data-act="rReset">${t("rq_reset")}</button>`:""}</div>`;
-    h+=`<div class="tbl-wrap"><table><tr>${th("rank","#")}${th("name",t("member"),false)}${Array.from({length:VS_DAYS},(_,i)=>th("d"+i,dayName(dayDate(wk,i),LANG,"short"))).join("")}${th("tot",t("th_total_vs"))}${th("pct",t("th_pct_vs"))}${th("don",t("th_don")+` <span class="thsub">${esc(donDayLbl(wk))}</span>`)}${th("dpct",t("th_pct_don"))}</tr>`;
+    h+=`<div class="tbl-wrap"><table><tr>${th("rank","#")}${th("name",t("member"),false)}${Array.from({length:VS_DAYS},(_,i)=>th("d"+i,dayName(dayDate(wk,i),LANG,"short"),true,DK[i])).join("")}${th("tot",t("th_total_vs"))}${th("pct",t("th_pct_vs"))}${th("don",t("th_don")+` <span class="thsub">${esc(donDayLbl(wk))}</span>`,true,"don")}${th("dpct",t("th_pct_don"))}</tr>`;
     if(!view.length) h+=`<tr><td colspan="${VS_DAYS+6}" class="empty">${t("mem_no_match")}</td></tr>`;
     for(const m of view){
       const r=rmap[m.id];
@@ -867,7 +951,7 @@ function vResults(){
         const v=vsDay(wk,m.id,i), has=vsHas(wk,m.id,i);
         const cls=has?(min&&v<min?"low":"good"):"";
         const shown=has?(v?fmt(v):"0"):"";
-        h+= S.edit
+        h+= false
           ? `<td class="n"><input class="cell ${cls}" id="vs_${esc(m.id)}_${i}" data-act="vs" data-m="${esc(m.id)}" data-d="${DK[i]}" value="${shown}" inputmode="decimal"></td>`
           : `<td class="n ${cls==="low"?"over":""}">${shown||"—"}</td>`;
       }
@@ -875,25 +959,101 @@ function vResults(){
       const dv=Number(don[m.id])||0, dt=RR.dT, dpc=dt?pctFloor(dv/dt*100):0, dok=dpc>=RR.donReq;
       h+=`<td class="n"><b>${fmt(tot[m.id])}</b></td><td class="n">${pc!=null?`<span class="chip ${ok?"ok":"bad"}">${pc} %</span>`:"—"}</td>`;
       const dat=((S.weeks[wk]||{}).donAt||{})[m.id]||"";
-      h+= S.edit?`<td class="n"><input class="cell ${dv&&dt?(dok?"good":"low"):""}" id="don_${esc(m.id)}" data-act="don" data-m="${esc(m.id)}" value="${dv?fmt(dv):""}" inputmode="decimal" ${donRange(wk).ok?"":"disabled"}>${dv&&dat?`<div class="mini muted">${esc(ddmmIso(dat))}</div>`:""}</td>`
+      h+= false?`<td class="n"><input class="cell ${dv&&dt?(dok?"good":"low"):""}" id="don_${esc(m.id)}" data-act="don" data-m="${esc(m.id)}" value="${dv?fmt(dv):""}" inputmode="decimal" ${donRange(wk).ok?"":"disabled"}>${dv&&dat?`<div class="mini muted">${esc(ddmmIso(dat))}</div>`:""}</td>`
         :`<td class="n">${fmt(dv)}${dv&&dat?`<div class="mini muted">${esc(ddmmIso(dat))}</div>`:""}</td>`;
       h+=`<td class="n">${dt&&dv?`<span class="chip ${dok?"ok":"bad"}">${dpc} %</span>`:"—"}</td></tr>`;
     }
     h+=`</table></div>`;
+    return h; };
+  // page « Objectifs » des membres : tableau détaillé + livre en lecture seule (la collecte reste dans l'espace R4/R5)
+  if(S.space!=="r45"){
+    h+=`<div class="card"><h2>${t("res_title")}<span class="spacer"></span>${weekNav("week")}</h2>${list.length?synBody():`<div class="empty">${t("no_member")}</div>`}</div>`;
+    h+=`<div class="card"><h2>${t("book_title")}</h2>${vBook(wk,false)}</div>`;
+    return h;
   }
+  h+=`<div class="card"><h2>${t("res_collect")}<span class="spacer"></span>${weekNav("week")}</h2>`;
+  h+=`<p class="hint" style="margin:0 0 12px">${t("res_acc_help")}</p>`;
+  if(!list.length) h+=`<div class="empty">${t("no_member")}</div>`;
+  else{
+    for(let i=0;i<VS_DAYS;i++) h+=resAcc(wk,DK[i],`VS · ${dayLbl(dayDate(wk,i))}`,vsDaySum(wk,i,list,min),()=>vsDayBody(wk,i,list,min));
+    if(rules().dT || Object.keys(don).length) h+=resAcc(wk,"don",`${t("lbl_don")} · ${t("acc_don_on",{d:donDayLbl(wk)})}`,donSum(wk,list),()=>donBody(wk,list));
+  }
+  h+=resAcc(wk,"book",t("book_title"),bookSum(wk),()=>vBook(wk,S.edit&&!lockOf(wk,"book")));
+  if(isRampageWeek(wk)) h+=resAcc(wk,"rb",`Rampage Boss · ${dayLbl(tDate(wk,0))}`,rbSum(wk),()=>rampageBody(wk));
+  if(list.length) h+=resAcc(wk,"syn",t("acc_syn"),"",synBody,false);
   h+=`</div>`;
-  h+=vBook(wk);
-  if(S.edit){
-    if(!DK.slice(0,VS_DAYS).includes(S.ui.bulkDay) && S.ui.bulkDay!=="don") S.ui.bulkDay="d1";
-    h+=`<div class="card"><h2>${t("imp_title")}</h2>
-      <p class="muted small" style="margin-top:0">${t("imp_help")}</p>
-      <div class="row" style="margin-bottom:8px"><label>${t("imp_day")}</label><select id="bulkDay">${Array.from({length:VS_DAYS},(_,i)=>`<option value="${DK[i]}" ${S.ui.bulkDay===DK[i]?"selected":""}>VS · ${dayLbl(dayDate(wk,i))}</option>`).join("")}<option value="don" ${S.ui.bulkDay==="don"?"selected":""}>${t("imp_don_opt")} · ${esc(t("don_collected",{d:donDayLbl(wk)}))}</option></select></div>
-      <textarea id="bulkVs" rows="6" dir="ltr" placeholder="1. DarkWolf 9.8M&#10;2. Lyra 8 450 000&#10;Kraken	7.1M">${esc(S.ui.bulkText||"")}</textarea>
-      <div class="row" style="margin-top:8px"><button class="btn ${(S.ui.bulkFail||[]).length?"":"pri"}" data-act="bulkVs">${t("import")}</button><span id="bulkMsg" class="muted small">${esc(S.ui.bulkMsg||"")}</span></div>
-      ${fixForm()}</div>`;
-  }
   return h;
 }
+
+/* ---------- Résultats : un accordéon par élément collecté, verrouillable ---------- */
+function resAcc(wk,sl,title,sum,body,lockable=true){
+  const O=S.ui.resOpen||(S.ui.resOpen={}), open=!!O[sl], L=lockable&&lockOf(wk,sl);
+  return `<section class="racc ${open?"open":""} ${L?"locked":""}">
+    <div class="racc-h"><button class="racc-tg" data-act="resAcc" data-s="${sl}" aria-expanded="${open}"><span class="chev" aria-hidden="true">${ico("next")}</span><span class="racc-t">${esc(title)}</span>${sum?`<span class="racc-sum">${sum}</span>`:""}</button>
+    ${lockable?(S.edit?lockToggle(wk,sl):(L?`<span class="chip">${ico("lock","lockhint")}</span>`:"")):""}</div>
+    ${open?`<div class="racc-b">${body()}</div>`:""}</section>`;
+}
+function lockToggle(wk,sl){ const L=lockOf(wk,sl);
+  return `<button class="lockbtn ${L?"on":""}" data-act="lockSlot" data-s="${sl}" aria-pressed="${!!L}" title="${esc(L?t("lock_by",{d:pubWhen(L.at),u:L.by||"?"}):t("lock_do"))}" aria-label="${esc((L?t("lock_on"):t("lock_off"))+" — "+slotLbl(wk,sl))}">${ico(L?"lock":"unlock")}<span>${t(L?"lock_on":"lock_off")}</span></button>`; }
+function lockNote(wk,sl){ const L=lockOf(wk,sl); if(!L||!S.edit) return "";
+  return `<div class="banner info small">${ico("lock","lockhint")} ${esc(t("lock_by",{d:pubWhen(L.at),u:L.by||"?"}))}. ${t("lock_unlock_hint")}</div>`; }
+const rankChip = m => m.rank==="R4"||m.rank==="R5"||m.rank==="EX"?` <span class="chip ${m.rank}">${m.rank}</span>`:"";
+// ordre des lignes figé tant que l'accordéon reste ouvert (la ligne ne saute pas pendant la saisie)
+function rowOrder(key,list,score){
+  const C=S.ui.resOrd||(S.ui.resOrd={});
+  if(!C[key]) C[key]=list.slice().sort((a,b)=>score(b)-score(a)||(a.name||"").localeCompare(b.name||"")).map(m=>m.id);
+  const ids=C[key].filter(id=>list.some(m=>m.id===id)); for(const m of list) if(!ids.includes(m.id)) ids.push(m.id);
+  return ids.map(id=>list.find(m=>m.id===id));
+}
+function impBox(wk,sl){
+  const T=S.ui.bulkTexts||{}, mine=S.ui.bulkFailDay===sl&&S.ui.bulkFailWeek===wk;
+  return `<div class="impbox"><div class="small"><b>${t("imp_short")}</b> <span class="muted">${t("imp_help")}</span></div>
+    <textarea id="bulk_${sl}" data-bulk="${sl}" rows="4" dir="ltr" placeholder="1. DarkWolf 9.8M&#10;2. Lyra 8 450 000&#10;Kraken	7.1M">${esc(T[sl]||"")}</textarea>
+    <div class="row"><button class="btn ${mine&&(S.ui.bulkFail||[]).length?"":"pri"}" data-act="bulkVs" data-s="${sl}">${t("import")}</button><span class="muted small">${mine?esc(S.ui.bulkMsg||""):""}</span></div>
+    ${mine?fixForm():""}</div>`;
+}
+function vsDaySum(wk,i,list,min){
+  let n=0,sum=0,low=0; for(const m of list){ if(!vsHas(wk,m.id,i)) continue; n++; const v=vsDay(wk,m.id,i); sum+=v; if(min&&v<min) low++; }
+  return n?`${t("sum_filled",{n,N:list.length})} · ${fmt(sum)}${low?` · <span class="bad">${t("sum_low",{n:low})}</span>`:""}`:`<span class="muted">${t("sum_empty")}</span>`;
+}
+function vsDayBody(wk,i,list,min){
+  const sl=DK[i], ed=S.edit&&!lockOf(wk,sl);
+  const rows=rowOrder(wk+sl,list,m=>vsHas(wk,m.id,i)?vsDay(wk,m.id,i):-1);
+  let h=lockNote(wk,sl)+(ed?impBox(wk,sl):"");
+  h+=`<p class="muted small">${ed?t("res_help_admin"):""}${t("res_min_day",{min:fmt(min)})}</p>`;
+  h+=`<div class="tbl-wrap"><table class="restbl"><tr><th>${t("member")}</th><th class="n">${t("th_score")}</th><th class="n">${t("th_pct_min")}</th></tr>`;
+  for(const m of rows){ const has=vsHas(wk,m.id,i), v=vsDay(wk,m.id,i), cls=has?(min&&v<min?"low":"good"):"", shown=has?(v?fmt(v):"0"):"";
+    h+=`<tr class="${m.id===meId()?"merow":""}"><td>${esc(m.name)}${rankChip(m)}</td>
+      <td class="n">${ed?`<input class="cell ${cls}" id="vs_${esc(m.id)}_${i}" data-act="vs" data-m="${esc(m.id)}" data-d="${sl}" value="${shown}" inputmode="decimal" aria-label="${esc(m.name)}">`:`<span class="${cls==="low"?"over":""}">${shown||"—"}</span>`}</td>
+      <td class="n">${has&&min?`<span class="chip ${v>=min?"ok":"bad"}">${pctFloor(v/min*100)} %</span>`:"—"}</td></tr>`; }
+  return h+`</table></div>`;
+}
+function donSum(wk,list){
+  const don=(S.weeks[wk]||{}).don||{}; let n=0,sum=0; for(const m of list){ const v=Number(don[m.id])||0; if(don[m.id]!=null&&don[m.id]!==""){ n++; sum+=v; } }
+  return n?`${t("sum_filled",{n,N:list.length})} · ${fmt(sum)}`:`<span class="muted">${t("sum_empty")}</span>`;
+}
+function donBody(wk,list){
+  const W=S.weeks[wk]||{}, don=W.don||{}, at=W.donAt||{}, dt=rules().dT, RR=rules(), ed=S.edit&&!lockOf(wk,"don");
+  let h=lockNote(wk,"don");
+  if(ed){ const r=donRange(wk);
+    h+=`<div class="row donrow"><label for="donDate"><b>${t("don_date_lbl")}</b></label><input type="date" id="donDate" data-act="donDate" value="${r.ok?donDateFor(wk):todayIso()}" max="${todayIso()}">
+      <span class="hint">${t("don_date_help2",{w:esc(rangeLbl(wk)),d:esc(donDayLbl(wk))})}</span></div>`; }
+  if(ed && donRange(wk).ok) h+=impBox(wk,"don");
+  h+=`<p class="muted small">${t("res_don_line",{v:dt?fmt(dt):"—"})}</p>`;
+  const rows=rowOrder(wk+"don",list,m=>don[m.id]!=null&&don[m.id]!==""?Number(don[m.id])||0:-1);
+  h+=`<div class="tbl-wrap"><table class="restbl"><tr><th>${t("member")}</th><th class="n">${t("th_don")}</th><th class="n">${t("th_date")}</th><th class="n">${t("th_pct_don")}</th></tr>`;
+  for(const m of rows){ const dv=Number(don[m.id])||0, dpc=dt?pctFloor(dv/dt*100):0, dok=dpc>=RR.donReq, d=at[m.id]||"";
+    h+=`<tr class="${m.id===meId()?"merow":""}"><td>${esc(m.name)}${rankChip(m)}</td>
+      <td class="n">${ed?`<input class="cell ${dv&&dt?(dok?"good":"low"):""}" id="don_${esc(m.id)}" data-act="don" data-m="${esc(m.id)}" value="${dv?fmt(dv):""}" inputmode="decimal" ${donRange(wk).ok?"":"disabled"} aria-label="${esc(m.name)}">`:(dv?fmt(dv):"—")}</td>
+      <td class="n muted small">${dv&&d?esc(ddmmIso(d)):"—"}</td>
+      <td class="n">${dt&&dv?`<span class="chip ${dok?"ok":"bad"}">${dpc} %</span>`:"—"}</td></tr>`; }
+  return h+`</table></div>`;
+}
+function bookSum(wk){ const d=(bookOf(wk).d0)||{}; let n=0; for(const [c] of BOOK_CATS) n+=(d[c]||[]).filter(Boolean).length;
+  const wm=(S.weeks[wk]||{}).weekMvp; return n||wm?t("sum_book",{n,N:BOOK_CATS.length*3}):`<span class="muted">${t("sum_empty")}</span>`; }
+function rbSum(wk){ const W=S.weeks[wk]||{}, n=Object.values(W.rampage||{}).filter(x=>rbTotal(x)>0).length, a=Number(W.rampageAlliance)||0, rk=W.rampageRank;
+  return n||a||rk?`${rk?`${t("rb_server_short")} #${rk} · `:""}${a?t("rb_ally_short",{v:fmtDmg(a)})+" · ":""}${t("rb_n_members",{n})}`:`<span class="muted">${t("sum_empty")}</span>`; }
+
 /* ---------- Import rapide : correction des lignes non ajoutées ---------- */
 const nrmName = x => String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/^\[.*?\]/,"").replace(/[^a-z0-9]/g,"");
 function lev(a,b){ if(Math.abs(a.length-b.length)>2) return 9; const d=Array.from({length:b.length+1},(_,i)=>i);
@@ -932,37 +1092,39 @@ async function fixSubmit(idx){
 }
 
 /* ---------- LIVRE D'ALLIANCE ---------- */
-const BOOK_CATS=[["mvp","cat_mvp","🏆"],["don","cat_don","💰"],["ex","cat_ex","🎯"],["grind","cat_grind","⚡"]];
+const BOOK_CATS=[["mvp","cat_mvp","🏆"],["don","cat_don","💰"],["ex","cat_ex","🎯"],["grind","cat_grind","⚡"],["dsA","cat_dsA","🏜️"],["dsB","cat_dsB","🏜️"],["doom","cat_doom","💀"],["crush","cat_crush","🪖"],["destroy","cat_destroy","💥"],["exmvp","cat_exmvp","🎖️"]];
 const bookOf = wk => (S.weeks[wk]&&S.weeks[wk].book)||{};
-function vBook(wk){
+function vBook(wk,ed){
   const book=bookOf(wk);
-  if(S.ui.bookDay==null){ const ti=todayIdx(wk); S.ui.bookDay = ti>=0?ti:1; }
-  const di=S.ui.bookDay, dk=TK[di], day=book[dk]||{};
+  // Un seul classement par semaine (publié en jeu le dimanche) : stocké sous d0.
+  // Repli : anciennes saisies « par jour » → on affiche le dernier jour rempli.
+  const filled=k=>book[k]&&Object.values(book[k]).some(a=>a&&a.some(Boolean));
+  const dk=filled("d0")?"d0":([...TK].reverse().find(filled)||"d0"), day=book[dk]||{};
+  S.ui.bookDay=0;
   const wm=(S.weeks[wk]&&S.weeks[wk].weekMvp)||"";
-  let h=`<div class="card"><h2>${t("book_title")}</h2>`;
-  h+=`<div class="row" style="margin-bottom:12px"><label><b>${t("week_mvp")}</b></label>${S.edit?`<select id="weekMvp" data-act="weekMvp" style="min-width:200px">${memberOptions(wm)}</select>`:`<span class="chip ok" style="font-size:14px">${wm?esc(mname(wm)):"—"}</span>`}</div>`;
-  h+=`<p class="muted small" style="margin-top:0">${t("book_help")}</p>`;
-  h+=`<div class="pill-set" style="margin-bottom:12px;flex-wrap:wrap">${TK.map((k,i)=>{ const dt=tDate(wk,i); const filled=book[k]&&Object.values(book[k]).some(a=>a&&a.some(Boolean)); return `<button data-act="bookDay" data-i="${i}" class="${i===di?"on":""}">${dayName(dt,LANG,"short")} ${ddmm(dt)}${filled?" •":""}</button>`; }).join("")}</div>`;
+  let h=lockNote(wk,"book");
+  h+=`<div class="row" style="margin-bottom:12px"><label><b>${t("week_mvp")}</b></label>${ed?`<select id="weekMvp" data-act="weekMvp" style="min-width:200px">${memberOptions(wm)}</select>`:`<span class="chip ok" style="font-size:14px">${wm?esc(mname(wm)):"—"}</span>`}</div>`;
+  h+=`<p class="muted small" style="margin-top:0"><span class="chip">${ico("calendar","",3)}${esc(t("book_pub",{d:donDayLbl(wk)}))}</span> ${t("book_help")}</p>`;
   h+=`<div class="bookgrid">`;
   for(const [c,lab,ico] of BOOK_CATS){
-    const arr=day[c]||[];
+    const arr=day[c]||[], vals=(((S.weeks[wk]||{}).bookVal||{})[dk]||{})[c]||[];
     h+=`<div class="day"><div class="dname">${ico} ${t(lab)}</div>`;
     for(let i=0;i<3;i++){
-      h+= S.edit
-        ? `<label>#${i+1}</label><select id="bk_${c}_${i}" data-act="book" data-c="${c}" data-i="${i}">${memberOptions(arr[i]||"")}</select>`
-        : `<div class="mrow"><span class="rank ${"r"+(i+1)}">${i+1}</span><span class="nm">${arr[i]?esc(mname(arr[i])):"<span class='muted'>—</span>"}</span></div>`;
+      const v=vals[i];
+      h+= ed
+        ? `<div class="bkrow"><span class="rank ${"r"+(i+1)}">${i+1}</span><select id="bk_${c}_${i}" data-act="book" data-c="${c}" data-i="${i}" aria-label="${esc(t(lab))} #${i+1}">${memberOptions(arr[i]||"")}</select><input id="bkv_${c}_${i}" data-act="bookVal" data-c="${c}" data-i="${i}" value="${v!=null?fmtDmg(v):""}" placeholder="${esc(t("book_val_ph"))}" inputmode="decimal" ${arr[i]?"":"disabled"} aria-label="${esc(t(lab))} #${i+1} — ${esc(t("book_val_ph"))}"></div>`
+        : `<div class="mrow"><span class="rank ${"r"+(i+1)}">${i+1}</span><span class="nm">${arr[i]?esc(mname(arr[i])):"<span class='muted'>—</span>"}</span>${arr[i]&&v!=null?`<span class="val">${fmtDmg(v)}</span>`:""}</div>`;
     }
     h+=`</div>`;
   }
   h+=`</div>`;
   // palmarès
   const tally={};
-  for(const k of TK){ const d=book[k]||{}; for(const [c] of BOOK_CATS){ for(const mid of (d[c]||[])){ if(!mid||!S.members[mid]) continue; tally[mid]=tally[mid]||{mvp:0,don:0,ex:0,grind:0,tot:0}; tally[mid][c]++; tally[mid].tot++; } } }
+  for(const k of [dk]){ const d=book[k]||{}; for(const [c] of BOOK_CATS){ for(const mid of (d[c]||[])){ if(!mid||!S.members[mid]) continue; tally[mid]=tally[mid]||{tot:0}; tally[mid][c]=tally[mid][c]||0; tally[mid][c]++; tally[mid].tot++; } } }
   const rows=Object.entries(tally).sort((a,b)=>b[1].tot-a[1].tot||b[1].mvp-a[1].mvp);
   h+=`<h3>${t("book_tally")}</h3><p class="muted small" style="margin-top:0">${t("book_tally_help")}</p>`;
   if(!rows.length) h+=`<div class="muted small">${t("book_none")}</div>`;
-  else h+=`<div class="tbl-wrap"><table style="min-width:480px"><tr><th>${t("member")}</th>${BOOK_CATS.map(([c,lab,ico])=>`<th class="n">${ico} ${t(lab)}</th>`).join("")}<th class="n">${t("th_total")}</th></tr>${rows.map(([mid,v])=>`<tr><td>${esc(mname(mid))}</td>${BOOK_CATS.map(([c])=>`<td class="n">${v[c]||"—"}</td>`).join("")}<td class="n"><b>${v.tot}</b></td></tr>`).join("")}</table></div>`;
-  h+=`</div>`;
+  else h+=`<div class="tbl-wrap"><table class="restbl"><tr><th>${t("member")}</th><th class="n">${t("th_total")}</th><th>${t("book_cats")}</th></tr>${rows.map(([mid,v])=>`<tr><td>${esc(mname(mid))}</td><td class="n"><b>${v.tot}</b></td><td>${BOOK_CATS.filter(([c])=>v[c]).map(([c,lab,ic])=>`<span class="chip" title="${esc(t(lab))}">${ic} ${esc(t(lab))}</span>`).join(" ")}</td></tr>`).join("")}</table></div>`;
   return h;
 }
 function parseLines(txt, raw){
@@ -1010,15 +1172,69 @@ function logoUpload(file){
   img.src=url;
 }
 
+/* ---------- ESPACE R4+ : JOURNAL D'AUDIT (propriétaire) ---------- */
+const AU_CATS=[["","au_all"],["access","au_cat_access"],["entry","au_cat_entry"],["admin","au_cat_admin"],["denied","au_cat_denied"]];
+function auditCat(a){ if(["login","login.fail","logout","invite.accept","export","impersonate.start","impersonate.stop","install"].includes(a)) return "access";
+  if(a==="denied") return "denied"; if(/^(vs|don|book|mvp|forecast|ds|rampage)\./.test(a)||a==="train.set"||a==="train.generate") return "entry"; return "admin"; }
+async function auditLoad(more){
+  const A=S.ui.audit; A.loading=true; render();
+  const last=more&&A.rows.length?A.rows[A.rows.length-1].id:null;
+  try{ const r=await http("audit"+(last?"&before="+last:"")+(A.cat?"&cat="+A.cat:"")+(A.q?"&q="+encodeURIComponent(A.q):""));
+    A.rows=more?A.rows.concat(r.rows):r.rows; A.more=r.more; A.err=null; }
+  catch(e){ A.err=errText(e); }
+  A.loading=false; A.loaded=true; render();
+}
+// détails lisibles d'une ligne : semaine, membre (pseudo), valeur, jour, champ…
+function auditDetails(r){
+  const p=r.p||{}, out=[], who=id=>S.members[id]?S.members[id].name:id;
+  if(p.opName) out.push(p.opName);
+  if(p.why) out.push(t("au_why",{w:p.why}));
+  if(p.login) out.push(p.login);
+  if(p.week) out.push(p.week);
+  if(p.event) out.push("DS "+p.event);
+  if(p.member) out.push(who(p.member)); else if(p.id&&typeof p.id==="string"&&S.members[p.id]) out.push(who(p.id));
+  if(p.day!=null&&p.day!=="") out.push(t("au_day",{d:p.day}));
+  if(p.field) out.push(p.field); if(p.key) out.push(p.key); if(p.cat) out.push(p.cat);
+  if(p.boss) out.push("boss "+p.boss);
+  if(p.pref) out.push(p.pref+(p.role?" · "+p.role:""));
+  if(p.status) out.push(p.status);
+  if(p.value!=null&&p.value!=="") out.push("= "+(typeof p.value==="object"?JSON.stringify(p.value):String(p.value)));
+  if(p.text) out.push("« "+String(p.text).slice(0,80)+(String(p.text).length>80?"…":"")+" »");
+  if(p.date) out.push(t("au_date",{d:p.date}));
+  return out.join(" · ");
+}
+function vAudit(){
+  const A=S.ui.audit=S.ui.audit||{rows:[],cat:"",q:"",more:false};
+  if(!A.loaded && !A.loading) setTimeout(()=>auditLoad(false),0);
+  let h=`<div class="card"><h2>${t("au_title")}</h2><p class="hint" style="margin-top:0">${t("au_help")}</p>
+    <div class="row"><select id="auCat" data-act="auCat" aria-label="${esc(t("au_filter"))}">${AU_CATS.map(([k,l])=>`<option value="${k}" ${A.cat===k?"selected":""}>${t(l)}</option>`).join("")}</select>
+      <input id="auQ" type="search" value="${esc(A.q)}" placeholder="${esc(t("au_search"))}" style="flex:1;min-width:160px"><button class="btn sm" data-act="auSearch">${t("au_go")}</button></div></div>`;
+  if(A.err) h+=`<div class="banner">${esc(A.err)}</div>`;
+  h+=`<div class="card"><div class="aulist">`;
+  if(!A.rows.length) h+=`<p class="muted small" style="margin:0">${A.loading?t("loading"):t("au_none")}</p>`;
+  for(const r of A.rows){ const c=auditCat(r.action), d=new Date(r.at);
+    let when=fmtDT(d.getTime(),{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"})||r.at;
+    const lbl=t("au_"+r.action.replace(/\./g,"_")), name=lbl.startsWith("au_")?r.action:lbl;
+    h+=`<div class="aurow ${c}"><div class="auhead"><span class="chip ${c==="access"?"info":c==="denied"?"bad":c==="entry"?"":"warn"}">${t("au_cat_"+c)}</span>
+        <b>${esc(name)}</b><span class="spacer"></span><span class="muted small">${esc(when)}</span></div>
+      <div class="small"><span class="auwho">${r.p&&r.p._as?esc((r.login||"?")+"_i_"+r.p._as):esc(r.login||t("au_anon"))+(r.member&&S.members[r.member]?` (${esc(S.members[r.member].name)})`:"")}</span>
+        ${auditDetails(r)?` · <span class="muted">${esc(auditDetails(r))}</span>`:""}${r.p&&r.p._ip?` <span class="muted mini">IP ${esc(r.p._ip)}</span>`:""}</div></div>`; }
+  h+=`</div>${A.more?`<div class="row" style="margin-top:10px"><button class="btn" data-act="auMore" ${A.loading?"disabled":""}>${t("au_more")}</button></div>`:""}</div>`;
+  return h;
+}
+
 /* ---------- ESPACE R4/R5 : RÈGLES ---------- */
 function vRules(){
   const period=`<div class="card"><h2>${t("set_period")}</h2><div class="row"><label for="stStart">${t("set_start")}</label>
     <input type="week" id="stStart" data-act="set" data-f="startWeek" value="${esc(startWk())}" placeholder="2026-W47" style="min-width:180px"></div>
     <p class="hint" style="margin-bottom:0">${t("set_start_help")}</p></div>`;
+  const stc=`<div class="card"><h2>${t("set_st")}</h2><div class="row"><label for="stOffset">UTC</label>
+    <input type="number" id="stOffset" data-act="set" data-f="serverUtcOffset" value="${stOffset()}" min="-12" max="14" step="1" style="width:90px"></div>
+    <p class="hint" style="margin-bottom:0">${t("set_st_help")}</p></div>`;
   const rb=`<div class="card"><h2>Rampage Boss</h2><div class="row"><label for="stRampage">${t("set_rb")}</label>
     <input type="date" id="stRampage" data-act="set" data-f="rampageAnchor" value="${esc(S.settings.rampageAnchor||"")}"></div>
     <p class="hint" style="margin-bottom:0">${t("set_rb_help")}</p></div>`;
-  return period+vSettings("vs")+vSettings("trains")+vSettings("ds")+rb;
+  return period+stc+vSettings("vs")+vSettings("trains")+vSettings("ds")+rb;
 }
 
 /* ---------- ESPACE R4/R5 : ANNONCES ET GROUPES ---------- */
@@ -1218,7 +1434,7 @@ function dsMap(ev){
   return `<details class="card" open><summary><span class="sumtitle">${t("map_title")}</span></summary>${svg}<ul class="maplegend">${legend}${wells}</ul><p class="hint" style="margin-bottom:0">${t("map_note")}</p></details>`;
 }
 // Rappel des règles de l'événement (guide)
-function dsRules(){ return `<details class="card"><summary><span class="sumtitle">${t("dsr_title")}</span></summary><ul class="dsrules">${["dsr_vote","dsr_match","dsr_prio1","dsr_prio2","dsr_points","dsr_rewards"].map(k=>`<li>${t(k)}</li>`).join("")}</ul></details>`; }
+function dsRules(ev){ return `<details class="card"><summary><span class="sumtitle">${t("dsr_title")}</span></summary><ul class="dsrules">${["dsr_vote","dsr_match","dsr_prio1","dsr_prio2","dsr_points","dsr_rewards"].map(k=>`<li>${t(k,{d:ev?dsCloseLbl(ev):""})}</li>`).join("")}</ul></details>`; }
 function vDS(){
   const iso=d=>d.toISOString().slice(0,10);
   const w0=iso(tDate(S.ui.week,0)), w6=iso(tDate(S.ui.week,6));
@@ -1231,7 +1447,7 @@ function vDS(){
     if(!S.ui.dsId) return h+`<section class="card"><p class="muted" style="margin:0">${t("ds_none")}</p></section>`;
     const e0={id:S.ui.dsId,...S.ds[S.ui.dsId]};
     h+=`<section class="card"><div class="row">${evs.length>1?`<select id="dsSel" data-act="dsSel" aria-label="Desert Storm">${evs.map(e=>`<option value="${esc(e.id)}" ${e.id===S.ui.dsId?"selected":""}>${esc(dsDate(e.date))}</option>`).join("")}</select>`:`<span class="chip">${esc(dsDate(e0.date))}</span>`}
-      ${["A","B"].map(T=>`<span class="chip ${T}">${t("team",{t:T})}${e0["time"+T]?" · "+esc(e0["time"+T]):""}${e0["opp"+T]?" · vs "+esc(e0["opp"+T]):""}</span>`).join("")}</div></section>`;
+      ${["A","B"].map(T=>`<span class="chip ${T}">${t("team",{t:T})}${e0["time"+T]?" · "+esc(stClock(e0.date,e0["time"+T])):""}${e0["opp"+T]?" · vs "+esc(e0["opp"+T]):""}</span>`).join("")}</div></section>`;
   }
   else h+=`<div class="card"><h2>Desert Storm<span class="spacer"></span>
     ${evs.length?`<select id="dsSel" data-act="dsSel">${evs.map(e=>`<option value="${esc(e.id)}" ${e.id===S.ui.dsId?"selected":""}>${esc(dsDate(e.date))}</option>`).join("")}</select>`:""}
@@ -1252,7 +1468,7 @@ function vDS(){
     const pref=S.ui.selfPref||(mine&&mine.pref)||"";
     const role=S.ui.selfRole||(mine&&mine.role)||"";
     const as=(ev.assign||{})[meId()];
-    const sub={A:ev.timeA?t("ds_slot",{h:ev.timeA}):t("ds_noslot"),B:ev.timeB?t("ds_slot",{h:ev.timeB}):t("ds_noslot"),AB:t("ds_ab_sub"),X:t("ds_absent_sub")};
+    const sub={A:ev.timeA?t("ds_slot",{h:stClock(ev.date,ev.timeA)}):t("ds_noslot"),B:ev.timeB?t("ds_slot",{h:stClock(ev.date,ev.timeB)}):t("ds_noslot"),AB:t("ds_ab_sub"),X:t("ds_absent_sub")};
     h+=`<section class="card"><p class="muted" style="margin-top:0">${t("ds_intro")}</p>
       <fieldset class="choice"><legend>${t("ds_step_team")}</legend>
       ${PREFS.map(k=>`<button type="button" class="teamopt" data-act="selfPref" data-p="${k}" aria-pressed="${pref===k}" ${closed?"disabled":""}><span class="t"><b>${esc(prefLabel(k).length<=1?t("team",{t:k}):prefLabel(k))}</b><span>${esc(sub[k])}</span></span><span class="ring" aria-hidden="true"></span></button>`).join("")}
@@ -1267,7 +1483,7 @@ function vDS(){
     const st3 = as&&as.team ? "done" : mine&&mine.status==="ok" ? "cur" : "";
     const lab = st => ({done:t("trk_done"),cur:t("trk_wait"),ko:t("trk_refused")}[st]||t("trk_todo"));
     h+=`<section class="card tracker" aria-label="${esc(t("trk_title"))}">${[[t("trk_sent"),st1],[t("trk_review"),st2],[as&&as.team?t("trk_conf")+" · "+t("team",{t:as.team}):t("trk_conf"),st3]].map(([l,st],i)=>`<div class="tstep ${st}"><span class="n">${st==="done"?ico("check","",3):i+1}</span><span class="l">${esc(l)}</span><span class="s">${lab(st)}</span></div>`).join("")}</section>`;
-    if(!closed) h+=`<button type="button" class="btn pri btn-main" id="selfSaveBtn" data-act="selfSave" ${selfReady(pref,role)&&!S.imp?"":"disabled"}>${mine?t("ds_update"):t("ds_send")}</button>`;
+    if(!closed) h+=`<button type="button" class="btn pri btn-main" id="selfSaveBtn" data-act="selfSave" ${selfReady(pref,role)?"":"disabled"}>${mine?t("ds_update"):t("ds_send")}</button>`;
   }
 
   if(S.edit) h+=`<div class="banner info row">${ico("clock")}<span style="flex:1">${t(dsClosed(ev)?"ds_r4_closed":"ds_r4_open",{d:esc(dsCloseLbl(ev))})}</span></div>`;
@@ -1310,7 +1526,7 @@ function vDS(){
   for(const T of ["A","B"]){
     const tm=team(T); const main=tm.filter(x=>x.role!=="sub"), subs=tm.filter(x=>x.role==="sub");
     const pw=main.reduce((a,x)=>a+x.power,0);
-    h+=`<div class="card team ${T}" style="margin:0"><h2>${t("team",{t:T})} <span class="cnt">${esc(ev["time"+T]||"")}${ev["opp"+T]?" · vs "+esc(ev["opp"+T]):""}</span><span class="spacer"></span><span class="cnt ${main.length>S.settings.dsMain?"over":""}">${main.length}/${S.settings.dsMain} ${t("tit_short")}</span><span class="cnt ${subs.length>S.settings.dsSubs?"over":""}">${subs.length}/${S.settings.dsSubs} ${t("sub_short")}</span></h2>
+    h+=`<div class="card team ${T}" style="margin:0"><h2>${t("team",{t:T})} <span class="cnt">${esc(ev["time"+T]?stClock(ev.date,ev["time"+T]):"")}${ev["opp"+T]?" · vs "+esc(ev["opp"+T]):""}</span><span class="spacer"></span><span class="cnt ${main.length>S.settings.dsMain?"over":""}">${main.length}/${S.settings.dsMain} ${t("tit_short")}</span><span class="cnt ${subs.length>S.settings.dsSubs?"over":""}">${subs.length}/${S.settings.dsSubs} ${t("sub_short")}</span></h2>
       <div class="muted small">${t("main_power")} <b>${fmt(pw)}</b></div>`;
     for(const [lab,arr] of [[t("mains"),main],[t("subs"),subs]]){
       h+=`<h3>${lab}</h3>`;
@@ -1351,7 +1567,7 @@ function vDS(){
   }
   h+=`</div></div>`;
   if(S.edit) h+=msgCard("ann_title","dsMsg",dsMessage(ev,msgLang()),14);
-  h+=dsRules();
+  h+=dsRules(ev);
   return h;
 }
 function dsMessage(ev,L){
@@ -1360,7 +1576,7 @@ function dsMessage(ev,L){
   for(const T of ["A","B"]){
     const tm=Object.entries(as).filter(([mid,a])=>a&&a.team===T&&S.members[mid]).map(([mid,a])=>({mid,...a,power:Number(S.members[mid].power)||0})).sort((a,b)=>b.power-a.power);
     const main=tm.filter(x=>x.role!=="sub"), subs=tm.filter(x=>x.role==="sub");
-    s+=`\n━━ ${t("dm_team",{t:T},L)}${ev["time"+T]?" — "+ev["time"+T]:""}${ev["opp"+T]?" (vs "+ev["opp"+T]+")":""} ━━\n`;
+    s+=`\n━━ ${t("dm_team",{t:T},L)}${ev["time"+T]?" — "+ev["time"+T]+" ST":""}${ev["opp"+T]?" (vs "+ev["opp"+T]+")":""} ━━\n`;
     if(!tm.length){ s+=t("dm_tbd",{},L)+"\n"; continue; }
     const NP="__none__"; const byZ={}; for(const x of main){ const z=x.zone||NP; (byZ[z]=byZ[z]||[]).push(mname(x.mid,L)); }
     for(const b of [...S.settings.buildings.map(b=>b.n),NP]) if(byZ[b]) s+=`• ${b===NP?t("no_post",{},L):tb(b,L)} : ${byZ[b].join(", ")}\n`;
@@ -1440,7 +1656,7 @@ function fromHash(){
   // anciennes adresses (onglet Configuration)
   const legacy={semaine:"accueil",alliance:"train",trains:"train",prevision:"train",resultats:"vs",membres:"r45-membres",reglages:"r45-identite",config:"r45-membres","config-membres":"r45-membres","config-alliance":"r45-identite","config-vs":"r45-regles","config-trains":"r45-regles","config-ds":"r45-regles"};
   h=legacy[h]||h;
-  if(h.startsWith("r45-")){ const c=h.slice(4); if(R45.some(x=>x[0]===c)){ S.space="r45"; S.ui.r45=c; } }
+  if(h.startsWith("r45-")){ const c=h.slice(4); if(R45.some(x=>x[0]===c)){ S.space="r45"; S.ui.r45=r45Allowed(c)?c:"trains"; } }
   else if(TABS.some(x=>x[0]===h)){ S.space="public"; S.ui.tab=h; }
   S.ui.menu=false;
   window.scrollTo(0,0);
@@ -1463,10 +1679,20 @@ document.addEventListener("click",async e=>{
   else if(a==="fixAll"){ await fixSubmit((S.ui.bulkFail||[]).map((f,i)=>i)); }
   else if(a==="fixDrop"){ S.ui.bulkFail=[]; render(); }
   else if(a==="fixSug"){ const f=(S.ui.bulkFail||[])[Number(b.dataset.i)]; if(f){ f.name=b.dataset.name; render(); } }
+  else if(a==="goRbWeek"){ S.ui.week=b.dataset.w; if(location.hash!=="#r45-resultats") location.hash="r45-resultats"; else render(); }
+  else if(a==="lockSlot"){
+    const sl=b.dataset.s, wk=S.ui.week, L=lockOf(wk,sl), lbl=slotLbl(wk,sl);
+    if(L){ if(!(await confirmBox(t("unlock_confirm",{d:lbl})))) return; }
+    else if(!(await confirmBox(t("lock_confirm",{d:lbl})))) return;
+    const r=await api("results.lock",{week:wk,slot:sl,on:!L}); if(r) toast(t(L?"unlock_done":"lock_done",{d:lbl}));
+  }
+  else if(a==="auMore"){ auditLoad(true); }
+  else if(a==="auSearch"){ const A=S.ui.audit||{}; A.q=(document.getElementById("auQ")||{}).value||""; A.loaded=false; A.rows=[]; auditLoad(false); }
   else if(a==="vsDay"){ const i=Number(b.dataset.i); S.ui.vsDay = S.ui.vsDay===i ? -1 : i; render(); }
   else if(a==="bookDay"){ S.ui.bookDay=Number(b.dataset.i); render(); }
   else if(a==="impStart"){ const r=await api("impersonate.start",{member:b.dataset.m}); if(r){ S.space="public"; S.ui.tab="accueil"; history.replaceState(null,"","#accueil"); render(); window.scrollTo(0,0); } }
   else if(a==="impStop"){ const r=await api("impersonate.stop",{}); if(r){ location.hash="r45-membres"; } }
+  else if(a==="tzToggle"){ savePrefs({mode:isST()?"local":"st"}); }
   else if(a==="menu"){ S.ui.menu=!S.ui.menu; renderChrome(); }
   else if(a==="menuClose"){ S.ui.menu=false; }
   else if(a==="pwaInstall"){ const ev=PWA.evt; PWA.evt=null; renderChrome(); if(ev){ ev.prompt(); try{ const c=await ev.userChoice; if(c&&c.outcome==="accepted") toast(t("pwa_installed")); }catch(_){} } }
@@ -1486,7 +1712,7 @@ document.addEventListener("click",async e=>{
     const ev=S.ds[S.ui.dsId]||{}, mine=effSignups(ev)[meId()]||{};
     const pref=S.ui.selfPref||mine.pref||"", role=S.ui.selfRole||mine.role||"";
     const rs=document.querySelector(".roleset"); if(rs) rs.hidden = pref==="X";
-    const sb=document.getElementById("selfSaveBtn"); if(sb) sb.disabled=!selfReady(pref,role)||!!S.imp;
+    const sb=document.getElementById("selfSaveBtn"); if(sb) sb.disabled=!selfReady(pref,role);
   }
   else if(a==="selfSave"){
     const mine=effSignups(S.ds[S.ui.dsId]||{})[meId()]||{};
@@ -1526,14 +1752,16 @@ document.addEventListener("click",async e=>{
   else if(a==="logoDel"){ await api("identity.logo",{data:""}); }
   else if(a==="annImp"){ await api("ann.toggle",{id:b.dataset.id}); }
   else if(a==="annDel"){ if(await confirmBox(t("ann_del_confirm"))) await api("ann.delete",{id:b.dataset.id}); }
+  else if(a==="resAcc"){ const sl=b.dataset.s, O=S.ui.resOpen||(S.ui.resOpen={}); O[sl]=!O[sl];
+    if(sl==="don" && O[sl] && !donRange(S.ui.week).ok){ S.ui.donPick=todayIso(); S.ui.week=donWeekOf(S.ui.donPick); toast(t("don_week_switched",{w:rangeLbl(S.ui.week)})); } if(S.ui.resOrd) for(const k of Object.keys(S.ui.resOrd)) if(k.endsWith(sl)) delete S.ui.resOrd[k]; render(); }
   else if(a==="bulkVs"){
-    const day=document.getElementById("bulkDay").value; S.ui.bulkDay=day;
-    const r=await api("vs.import",{...wkP(),day,text:document.getElementById("bulkVs").value,...(day==="don"?{date:donDateFor(S.ui.week)}:{})});
+    const day=b.dataset.s; S.ui.bulkDay=day; const T=S.ui.bulkTexts||(S.ui.bulkTexts={});
+    const r=await api("vs.import",{...wkP(),day,text:(document.getElementById("bulk_"+day)||{}).value||"",...(day==="don"?{date:donDateFor(S.ui.week)}:{})});
     if(r){
       const fail=r.failed||[];
       S.ui.bulkFail=fail; S.ui.bulkMsg=t("imp_done",{n:r.n}); S.ui.bulkFailDay=day; S.ui.bulkFailWeek=S.ui.week;
       // les lignes à corriger passent dans le formulaire de correction ; le champ de collage est vidé
-      S.ui.bulkText="";
+      T[day]=""; if(S.ui.resOrd) delete S.ui.resOrd[S.ui.week+day];
       render(); toast(S.ui.bulkMsg+(fail.length?" "+t("imp_fail_title",{n:fail.length}):""));
     }
   }
@@ -1579,6 +1807,7 @@ document.addEventListener("click",async e=>{
 
 document.addEventListener("change",async e=>{
   const el=e.target; const a=el.dataset&&el.dataset.act;
+  if(el.id==="tzSel"){ savePrefs({tz:el.value}); return; }
   if(el.id==="langSel"||el.id==="langSelAuth"){ LANG=el.value; saveLocal(); render(); if(S.me&&!S.auth) api("me.lang",{lang:LANG},true); return; }
   if(!a && el.id!=="logoFile") return;
   if(a==="msgLangSel"){ S.ui.msgLang=el.value; saveLocal(); render(); return; }
@@ -1587,19 +1816,29 @@ document.addEventListener("change",async e=>{
   if(!S.isAdmin) return;
   if(el.id==="logoFile"){ logoUpload(el.files&&el.files[0]); el.value=""; return; }
   if(a==="annTgt"){ annKeep(); el.checked?S.ui.annSel.add(el.value):S.ui.annSel.delete(el.value); render(); return; }
-  if(a==="rampageAlly"){ const r=await api("rampage.alliance",{week:S.ui.week,value:el.value.trim()}); if(r) toast(t("rb_saved")); return; }
-  if(a==="rampage"){ const r=await api("rampage.set",{week:S.ui.week,boss:Number(el.dataset.b),attempt:Number(el.dataset.a),value:el.value.trim()}); if(r) toast(t("rb_saved")); return; }
-  if(a==="donDate"){ S.ui.donDate=S.ui.donDate||{}; S.ui.donDate[S.ui.week]=el.value; return; }
+  if(a==="rampageAlly"){ await saveDmg(el,"rampage.alliance",{week:S.ui.week}); return; }
+  if(a==="rampageRank"){ const raw=el.value.trim(), d=raw.replace(/\D/g,"");
+    if(raw && (!d || +d<1 || +d>9999)){ el.classList.add("bad"); toast(t("err_rb_rank")); return; }
+    el.classList.remove("bad"); const r=await api("rampage.rank",{week:S.ui.week,value:d}); if(r) toast(r.value?t("rb_rank_saved",{r:r.value}):t("rb_cleared")); return; }
+  if(a==="rampage"){ await saveDmg(el,"rampage.set",{week:S.ui.week,boss:Number(el.dataset.b),attempt:Number(el.dataset.a)}); return; }
+  if(a==="auCat"){ const A=S.ui.audit||{}; A.cat=el.value; A.rows=[]; auditLoad(false); return; }
+  if(a==="donDate"){
+    // la date choisie décide de la semaine : on affiche celle qui recevra les dons
+    const v=el.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v) || v>todayIso()){ toast(t("err_don_date")); render(); return; }
+    S.ui.donPick=v; const w=donWeekOf(v);
+    if(w!==S.ui.week){ S.ui.week=w; clampWeek(); if(S.ui.resOrd) for(const k of Object.keys(S.ui.resOrd)) if(k.endsWith("don")) delete S.ui.resOrd[k]; toast(t("don_week_switched",{w:rangeLbl(w)})); }
+    render(); return; }
   if(a==="delPick"){ S.ui.delMid=el.value||null; render(); const c=document.getElementById("delConfirm"); if(c) c.focus(); return; }
   if(a==="grpMem"){ await api("group.member",{group:el.dataset.g,member:el.dataset.m,in:el.checked}); return; }
   if(a==="grpName"){ const n=el.value.trim(); if(n) await api("group.rename",{group:el.dataset.g,name:n}); else render(); return; }
   const ds={event:S.ui.dsId};
   if(a==="weekMvp") await api("mvp.set",{...wkP(),member:el.value});
   else if(a==="book"){
-    const c=el.dataset.c, i=Number(el.dataset.i), arr=((bookOf(S.ui.week)[TK[S.ui.bookDay]]||{})[c])||[];
+    const c=el.dataset.c, i=Number(el.dataset.i), arr=((bookOf(S.ui.week).d0||{})[c])||[];
     if(el.value && arr.some((x,j)=>j!==i&&x===el.value)){ toast(t("book_dup")); render(); return; }
-    await api("book.set",{...wkP(),day:S.ui.bookDay,cat:c,pos:i+1,member:el.value});
+    await api("book.set",{...wkP(),day:0,cat:c,pos:i+1,member:el.value});
   }
+  else if(a==="bookVal") await saveDmg(el,"book.set",{...wkP(),day:0,cat:el.dataset.c,pos:Number(el.dataset.i)+1});
   else if(a==="train") await api("train.set",{...wkP(),day:Number(el.dataset.d.slice(1)),field:el.dataset.f,value:el.value});
   else if(a==="vs") await api("vs.set",{...wkP(),member:el.dataset.m,day:Number(el.dataset.d.slice(1)),value:el.value.trim()===""?null:el.value});
   else if(a==="don") await api("don.set",{...wkP(),member:el.dataset.m,value:el.value,date:donDateFor(S.ui.week)});
@@ -1623,10 +1862,11 @@ document.addEventListener("input",e=>{ const id=e.target.id;
   if(id==="memFilter"){ S.ui.memFilter=e.target.value; render(); } if(id==="rFilter"){ S.ui.rFilter=e.target.value; render(); }
   if(id==="annText") S.ui.annText=e.target.value;
   if(e.target.dataset && e.target.dataset.fix){ const f=(S.ui.bulkFail||[])[Number(e.target.dataset.i)]; if(f){ if(e.target.dataset.fix==="name") f.name=e.target.value; else f.valTxt=e.target.value; } }
-  if(id==="bulkVs") S.ui.bulkText=e.target.value;
+  if(e.target.dataset && e.target.dataset.bulk){ (S.ui.bulkTexts||(S.ui.bulkTexts={}))[e.target.dataset.bulk]=e.target.value; }
   if(id==="delConfirm"){ const bt=document.getElementById("delBtn"); if(bt) bt.disabled = e.target.value.trim()!==mname(bt.dataset.m); }
   if(id==="annQ"){ annKeep(); S.ui.annQ=e.target.value; render(); } });
-document.addEventListener("keydown",e=>{ if(e.key==="Enter" && e.target.dataset && e.target.dataset.fix){ e.preventDefault(); fixSubmit([Number(e.target.dataset.i)]); return; } if(e.key==="Enter" && e.target.classList && e.target.classList.contains("cell")){ e.preventDefault(); e.target.blur(); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Enter" && e.target.id==="auQ"){ e.preventDefault(); const A=S.ui.audit||{}; A.q=e.target.value; A.rows=[]; auditLoad(false); return; }
+  if(e.key==="Enter" && e.target.dataset && e.target.dataset.fix){ e.preventDefault(); fixSubmit([Number(e.target.dataset.i)]); return; } if(e.key==="Enter" && e.target.classList && e.target.classList.contains("cell")){ e.preventDefault(); e.target.blur(); } });
 
 /* ---------- connexion ---------- */
 document.addEventListener("submit",async e=>{

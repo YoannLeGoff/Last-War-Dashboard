@@ -40,8 +40,10 @@ self.addEventListener("fetch", e => {
 
   // pages : le réseau d'abord (version à jour), le cache si hors ligne
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put("index.html", c)); return r; })
-      .catch(() => caches.match("index.html")));
+    // seule l'application elle-même sert de page hors ligne (pas le guide ni les autres pages)
+    const isApp = new URL(req.url).pathname === new URL("./", self.registration.scope).pathname || url.pathname.endsWith("/index.html");
+    e.respondWith(fetch(req).then(r => { if (isApp && r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put("index.html", c)); } return r; })
+      .catch(() => isApp ? caches.match("index.html") : caches.match(req)));
     return;
   }
   // fichiers statiques : le cache d'abord, mis à jour en arrière-plan

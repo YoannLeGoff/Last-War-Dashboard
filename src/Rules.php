@@ -43,17 +43,21 @@ final class Rules
         return self::parseNum($s);
     }
 
-    /** Dégâts (Rampage Boss) : 850M, 5.08B, 1,2T, 4 500 000 000. Suffixes K, M, B/G, T. */
+    /**
+     * Dégâts / résultats (Rampage Boss, livre d'alliance) : 850M, 5.08B, 5,08B, 1,2G, 1.2T, 3 Md, 4 500 000 000.
+     * Virgule ou point décimal ; suffixes K, M, B ou G (milliard, aussi « Md », « Mrd »), T.
+     * Un nombre à virgule SANS unité (« 12,5 ») est ambigu : refusé (null), comme tout texte illisible.
+     */
     public static function parseDamage($s): ?int
     {
-        $x = str_replace(',', '.', preg_replace('/\s/u', '', trim((string)($s ?? ''))));
+        $x = preg_replace('/[\s\x{00A0}\x{202F}\']/u', '', trim((string)($s ?? '')));
         if ($x === '') return null;
-        if (!preg_match('/^(\d+(?:\.\d+)?)([kKmMgGbBtT]?)$/', $x, $m)) {
-            $d = preg_replace('/[^\d]/', '', $x);
-            return $d !== '' ? (int)$d : null;
-        }
-        $mul = ['k' => 1e3, 'm' => 1e6, 'g' => 1e9, 'b' => 1e9, 't' => 1e12][strtolower($m[2])] ?? 1;
-        return (int)round((float)$m[1] * $mul);
+        $x = (string)preg_replace('/(mds?|mrds?)$/i', 'B', $x);
+        if (preg_match('/^\d+$/', $x)) return (int)$x;                                   // 4500000000
+        if (preg_match('/^\d{1,3}([.,])\d{3}(\1\d{3})*$/', $x)) return (int)preg_replace('/\D/', '', $x);   // 4.500.000.000 / 4,500,000,000
+        if (!preg_match('/^(\d+(?:[.,]\d+)?)([kKmMgGbBtT])$/', $x, $m)) return null;
+        $mul = ['k' => 1e3, 'm' => 1e6, 'g' => 1e9, 'b' => 1e9, 't' => 1e12][strtolower($m[2])];
+        return (int)round((float)str_replace(',', '.', $m[1]) * $mul);
     }
 
     /**

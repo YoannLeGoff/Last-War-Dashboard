@@ -158,3 +158,26 @@ CREATE TABLE IF NOT EXISTS rampage_alliance (
   updated_by INTEGER NULL,
   updated_at VARCHAR(25) NOT NULL
 );
+-- Préférences d'affichage de chaque compte : fuseau horaire local, heure affichée (st = heure du serveur, local)
+CREATE TABLE IF NOT EXISTS user_prefs (
+  user_id INTEGER PRIMARY KEY,
+  tz VARCHAR(64) NOT NULL DEFAULT '',
+  time_mode VARCHAR(5) NOT NULL DEFAULT 'st'
+);
+-- Résultats verrouillés (un jour VS d1..d5 ou les dons « don » d'une semaine) : plus aucune modification possible
+CREATE TABLE IF NOT EXISTS results_lock (
+  week CHAR(8) NOT NULL,
+  slot VARCHAR(4) NOT NULL,
+  locked_by INTEGER NULL,
+  locked_at VARCHAR(25) NOT NULL,
+  PRIMARY KEY (week, slot)
+);
+-- Livre d'alliance : résultat obtenu à chaque place (statistiques d'une semaine sur l'autre)
+ALTER TABLE book ADD COLUMN score INTEGER NULL;
+-- Rampage Boss : rang de l'alliance au classement serveur « Total Damage Ranking »
+CREATE TABLE IF NOT EXISTS rampage_server_rank (
+  week CHAR(8) PRIMARY KEY,
+  server_rank INTEGER NOT NULL,
+  updated_by INTEGER NULL,
+  updated_at VARCHAR(25) NOT NULL
+);

@@ -406,3 +406,67 @@ select{max-width:100%;text-overflow:ellipsis}
 
 .rbrow .rbone{width:140px;min-height:44px;text-align:end;font-size:16px}
 @media (max-width:380px){ .rbrow .rbone{width:110px} }
+
+/* Journal d'audit */
+.aulist{display:flex;flex-direction:column}
+.aurow{padding:10px 0;border-top:1px solid var(--mrc-border)}
+.aurow:first-child{border-top:0;padding-top:0}
+.auhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+.auwho{font-weight:600}
+.aurow .small{overflow-wrap:anywhere}
+
+/* Heure du serveur (ST) / heure locale */
+.tzbtn{flex-direction:column;gap:0;line-height:1.1;padding:0 8px;min-width:58px}
+.tzbtn .tzmode{font:700 10px var(--mrc-font-body);letter-spacing:.5px;color:var(--mrc-accent)}
+.tzbtn b{font:700 14px var(--mrc-font-body);font-variant-numeric:tabular-nums}
+.menu .tzpick{padding:6px 10px 10px;border-bottom:1px solid var(--mrc-border);margin-bottom:6px}
+.menu .tzpick label{display:block;font-size:12px;margin-bottom:4px}
+.menu .tzpick select{width:100%;min-height:40px;font-size:14px}
+@media (max-width:380px){ .top .right{gap:4px} .iconbtn{padding:0 8px} }
+
+/* Verrouillage des résultats */
+.lockbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 2px}
+.lockbtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:var(--mrc-radius-pill);border:1px solid var(--mrc-border-strong);background:transparent;color:var(--mrc-text-2);font:600 13px var(--mrc-font-body);cursor:pointer}
+.lockbtn svg{width:15px;height:15px}
+.lockbtn.on{background:rgba(242,163,58,.14);border-color:var(--mrc-accent);color:var(--mrc-accent)}
+.lockbtn:disabled{cursor:not-allowed;opacity:.85}
+
+/* Cadenas dans les en-têtes du tableau des résultats */
+th .thlock{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-inline-end:4px;vertical-align:middle;border-radius:8px;border:1px solid var(--mrc-border-strong);background:transparent;color:var(--mrc-text-2);cursor:pointer;padding:0}
+th .thlock svg{width:14px;height:14px}
+th .thlock.on{background:rgba(242,163,58,.18);border-color:var(--mrc-accent);color:var(--mrc-accent)}
+th .thlock:disabled{cursor:not-allowed}
+th.locked{color:var(--mrc-accent)}
+svg.lockhint{width:14px;height:14px;vertical-align:-2px}
+
+/* Résultats : un accordéon par élément collecté */
+.racc{border:1px solid var(--mrc-border);border-radius:var(--mrc-radius-lg);background:var(--mrc-surface);margin:0 0 10px}
+.racc.locked{border-color:rgba(242,163,58,.45)}
+.racc-h{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px}
+.racc-tg{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;min-height:48px;padding:4px 6px;background:none;border:0;color:var(--mrc-text);text-align:start;cursor:pointer;font:inherit}
+.racc-tg .chev{display:inline-flex;transition:transform .15s}
+.racc-tg .chev svg{width:16px;height:16px}
+.racc.open .racc-tg .chev{transform:rotate(90deg)}
+[dir=rtl] .racc-tg .chev{transform:scaleX(-1)}
+[dir=rtl] .racc.open .racc-tg .chev{transform:rotate(90deg)}
+.racc-t{font:700 16px var(--mrc-font-display);letter-spacing:.03em;text-transform:uppercase}
+.racc-sum{font-size:13px;color:var(--mrc-text-2)}
+.racc-sum .bad{color:var(--mrc-danger,#e5534b)}
+.racc-b{padding:6px 14px 14px;border-top:1px solid var(--mrc-border)}
+.racc-b .restbl{min-width:0;width:100%}
+.racc .lockbtn{flex:none}
+@media (max-width:520px){ .racc .lockbtn span{display:none} .racc .lockbtn{padding:0 10px} }
+.impbox{border:1px dashed var(--mrc-border-strong);border-radius:var(--mrc-radius-md);padding:10px;margin:10px 0}
+.impbox textarea{width:100%;margin:6px 0}
+.bookgrid .bkrow{display:grid;grid-template-columns:20px minmax(0,1.6fr) minmax(0,1fr);gap:6px;align-items:center;margin:4px 0}
+.bookgrid .bkrow select,.bookgrid .bkrow input{min-width:0;width:100%}
+.bookgrid .bkrow input{text-align:end}
+.bookgrid .mrow .val{margin-inline-start:auto;font-variant-numeric:tabular-nums;color:var(--mrc-text-2)}
+.racc-b .bookgrid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+
+/* Espace R4+ : rubriques du propriétaire (Identité, Journal) en icônes, en fin de menu */
+.tab.tabico{padding:0;width:40px;justify-content:center}
+.tab.tabico svg{width:18px;height:18px}
+
+/* champ de score refusé : bordure d'alerte, la saisie reste en place pour être corrigée */
+input.bad,input[aria-invalid=true]{border-color:var(--mrc-alert)!important;box-shadow:0 0 0 2px rgba(229,83,75,.25)}

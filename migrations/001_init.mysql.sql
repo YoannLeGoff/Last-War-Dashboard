@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS trains (
 CREATE TABLE IF NOT EXISTS book (
   week CHAR(8) NOT NULL,
   day TINYINT NOT NULL,
-  category ENUM('mvp','don','ex','grind') NOT NULL,
+  category VARCHAR(8) NOT NULL,
   position TINYINT NOT NULL,
   member_id VARCHAR(16) NOT NULL,
   PRIMARY KEY (week, day, category, position)
@@ -155,6 +155,31 @@ CREATE TABLE IF NOT EXISTS rampage_scores (
 CREATE TABLE IF NOT EXISTS rampage_alliance (
   week CHAR(8) PRIMARY KEY,
   total BIGINT NOT NULL,
+  updated_by INT NULL,
+  updated_at VARCHAR(25) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Préférences d'affichage de chaque compte : fuseau horaire local, heure affichée (st = heure du serveur, local)
+CREATE TABLE IF NOT EXISTS user_prefs (
+  user_id INT PRIMARY KEY,
+  tz VARCHAR(64) NOT NULL DEFAULT '',
+  time_mode VARCHAR(5) NOT NULL DEFAULT 'st'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Résultats verrouillés (un jour VS d1..d5 ou les dons « don » d'une semaine) : plus aucune modification possible
+CREATE TABLE IF NOT EXISTS results_lock (
+  week CHAR(8) NOT NULL,
+  slot VARCHAR(4) NOT NULL,
+  locked_by INT NULL,
+  locked_at VARCHAR(25) NOT NULL,
+  PRIMARY KEY (week, slot)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Livre d'alliance : catégories libres (classements Desert Storm A/B ajoutés)
+ALTER TABLE book MODIFY category VARCHAR(8) NOT NULL;
+-- Livre d'alliance : résultat obtenu à chaque place (statistiques d'une semaine sur l'autre)
+ALTER TABLE book ADD COLUMN score BIGINT NULL;
+-- Rampage Boss : rang de l'alliance au classement serveur « Total Damage Ranking »
+CREATE TABLE IF NOT EXISTS rampage_server_rank (
+  week CHAR(8) PRIMARY KEY,
+  server_rank INT NOT NULL,
   updated_by INT NULL,
   updated_at VARCHAR(25) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
