@@ -174,10 +174,11 @@ CREATE TABLE IF NOT EXISTS results_lock (
 );
 -- Livre d'alliance : résultat obtenu à chaque place (statistiques d'une semaine sur l'autre)
 ALTER TABLE book ADD COLUMN score INTEGER NULL;
--- Rampage Boss : rang de l'alliance au classement serveur « Total Damage Ranking »
-CREATE TABLE IF NOT EXISTS rampage_server_rank (
-  week CHAR(8) PRIMARY KEY,
+-- Rampage Boss : rang de chaque joueur au classement serveur « Total Damage Ranking »
+CREATE TABLE IF NOT EXISTS rampage_player_rank (
+  week CHAR(8) NOT NULL,
+  member_id VARCHAR(16) NOT NULL,
   server_rank INTEGER NOT NULL,
-  updated_by INTEGER NULL,
-  updated_at VARCHAR(25) NOT NULL
+  updated_at VARCHAR(25) NOT NULL,
+  PRIMARY KEY (week, member_id)
 );

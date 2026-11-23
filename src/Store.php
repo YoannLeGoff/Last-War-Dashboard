@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 final class Store
 {
-    public const BOOK_CATS = ['mvp', 'don', 'ex', 'grind', 'dsA', 'dsB', 'doom', 'crush', 'destroy', 'exmvp'];
+    public const BOOK_CATS = ['mvp', 'don', 'grind', 'dsA', 'dsB', 'doom', 'crush', 'destroy', 'exmvp'];
     public const PREFS = ['A', 'B', 'AB', 'X'];
 
     public function __construct(private Db $db) {}
@@ -34,7 +34,7 @@ final class Store
     public function weeks(): array
     {
         $W = [];
-        $w = function (string $k) use (&$W) { if (!isset($W[$k])) $W[$k] = ['vs' => [], 'don' => [], 'donAt' => [], 'locks' => [], 'rampage' => [], 'rampageAlliance' => null, 'rampageRank' => null, 'train' => [], 'trainPub' => null, 'book' => [], 'bookVal' => [], 'weekMvp' => '', 'ann' => []]; return $k; };
+        $w = function (string $k) use (&$W) { if (!isset($W[$k])) $W[$k] = ['vs' => [], 'don' => [], 'donAt' => [], 'locks' => [], 'rampage' => [], 'rampageAlliance' => null, 'rampageRank' => [], 'train' => [], 'trainPub' => null, 'book' => [], 'bookVal' => [], 'weekMvp' => '', 'ann' => []]; return $k; };
         foreach ($this->db->all('SELECT week, member_id, day, points FROM vs_scores WHERE points IS NOT NULL') as $r)
             $W[$w($r['week'])]['vs'][$r['member_id']]['d' . $r['day']] = (int)$r['points'];
         foreach ($this->db->all('SELECT week, member_id, amount, measured_on FROM donations') as $r) {
@@ -47,7 +47,7 @@ final class Store
         foreach ($this->db->all('SELECT l.week, l.slot, l.locked_at, u.login FROM results_lock l LEFT JOIN users u ON u.id = l.locked_by') as $r)
             $W[$w($r['week'])]['locks'][$r['slot']] = ['at' => strtotime($r['locked_at']) * 1000, 'by' => (string)($r['login'] ?? '')];
         foreach ($this->db->all('SELECT week, total FROM rampage_alliance') as $r) $W[$w($r['week'])]['rampageAlliance'] = (int)$r['total'];
-        foreach ($this->db->all('SELECT week, server_rank FROM rampage_server_rank') as $r) $W[$w($r['week'])]['rampageRank'] = (int)$r['server_rank'];
+        foreach ($this->db->all('SELECT week, member_id, server_rank FROM rampage_player_rank') as $r) $W[$w($r['week'])]['rampageRank'][(string)$r['member_id']] = (int)$r['server_rank'];
         foreach ($this->db->all('SELECT * FROM trains') as $r)
             $W[$w($r['week'])]['train']['d' . $r['day']] = ['conductor' => (string)$r['conductor_id'], 'vip' => (string)$r['vip_id'], 'note' => (string)$r['note']];
         foreach ($this->db->all('SELECT * FROM book ORDER BY position') as $r) {
@@ -229,14 +229,14 @@ final class Store
         else $this->db->upsert('rampage_scores', ['week' => $wk, 'member_id' => $mid, 'boss' => $boss, 'attempt' => $attempt, 'damage' => $damage, 'updated_at' => now_iso()], ['week', 'member_id', 'boss', 'attempt']);
     }
 
-    /** Total de l'alliance au Rampage Boss (relevé dans le jeu) ; null = efface. */
-    /** Rang de l'alliance au classement serveur « Total Damage Ranking » (null = effacé). */
-    public function setRampageRank(string $wk, ?int $rank, ?int $uid): void
+    /** Rang d'un joueur au classement serveur « Total Damage Ranking » (null = effacé). */
+    public function setRampageRank(string $wk, string $mid, ?int $rank): void
     {
-        if ($rank === null) $this->db->run('DELETE FROM rampage_server_rank WHERE week=?', [$wk]);
-        else $this->db->upsert('rampage_server_rank', ['week' => $wk, 'server_rank' => $rank, 'updated_by' => $uid, 'updated_at' => now_iso()], ['week']);
+        if ($rank === null) $this->db->run('DELETE FROM rampage_player_rank WHERE week=? AND member_id=?', [$wk, $mid]);
+        else $this->db->upsert('rampage_player_rank', ['week' => $wk, 'member_id' => $mid, 'server_rank' => $rank, 'updated_at' => now_iso()], ['week', 'member_id']);
     }
 
+    /** Total de l'alliance au Rampage Boss (relevé dans le jeu) ; null = efface. */
     public function setRampageAlliance(string $wk, ?int $total, ?int $uid): void
     {
         if ($total === null) $this->db->run('DELETE FROM rampage_alliance WHERE week=?', [$wk]);
@@ -331,7 +331,7 @@ final class Store
     /** Supprime un membre et toutes ses données (comptes compris). */
     public function deleteMember(string $id): void
     {
-        foreach (['vs_scores', 'donations', 'book', 'ds_signups', 'ds_assign', 'alliance_group_members', 'member_notes', 'rampage_scores'] as $t) $this->db->run("DELETE FROM $t WHERE member_id = ?", [$id]);
+        foreach (['vs_scores', 'donations', 'book', 'ds_signups', 'ds_assign', 'alliance_group_members', 'member_notes', 'rampage_scores', 'rampage_player_rank'] as $t) $this->db->run("DELETE FROM $t WHERE member_id = ?", [$id]);
         $this->db->run('UPDATE trains SET conductor_id = NULL WHERE conductor_id = ?', [$id]);
         $this->db->run('UPDATE trains SET vip_id = NULL WHERE vip_id = ?', [$id]);
         $this->db->run('UPDATE week_meta SET mvp_member_id = NULL WHERE mvp_member_id = ?', [$id]);

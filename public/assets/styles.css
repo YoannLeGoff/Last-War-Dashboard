@@ -470,3 +470,9 @@ svg.lockhint{width:14px;height:14px;vertical-align:-2px}
 
 /* champ de score refusé : bordure d'alerte, la saisie reste en place pour être corrigée */
 input.bad,input[aria-invalid=true]{border-color:var(--mrc-alert)!important;box-shadow:0 0 0 2px rgba(229,83,75,.25)}
+
+/* message de confirmation (enregistré, publié, validé…) : vert « validé » de la charte */
+.toast.ok{background:var(--mrc-surface);border-color:var(--mrc-ok);color:var(--mrc-ok);box-shadow:0 0 0 1px var(--mrc-ok-bg),0 8px 24px rgba(0,0,0,.35);font-weight:600}
+
+/* menu du compte : numéro de version et version du cache, en tout petit */
+.menu .appver{padding:6px 12px 4px;border-top:1px solid var(--mrc-border);margin-top:4px;font-size:10px;line-height:1.5;color:var(--mrc-text-3,var(--mrc-text-2));opacity:.75;font-variant-numeric:tabular-nums;word-break:break-all;user-select:text}

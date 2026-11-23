@@ -14,14 +14,14 @@ final class Api
 
     /** op => rôle minimal requis */
     private const OPS = [
-        'me.lang' => self::MEMBER, 'me.prefs' => self::MEMBER, 'ds.self' => self::MEMBER, 'rampage.set' => self::MEMBER,
+        'me.lang' => self::MEMBER, 'me.prefs' => self::MEMBER, 'ds.self' => self::MEMBER, 'rampage.set' => self::MEMBER, 'rampage.rank' => self::MEMBER,
         'vs.set' => self::OFFICER, 'vs.import' => self::OFFICER, 'don.set' => self::OFFICER,
         'train.set' => self::OFFICER, 'train.generate' => self::OFFICER, 'train.publish' => self::OFFICER, 'forecast.validate' => self::OFFICER,
         'book.set' => self::OFFICER, 'mvp.set' => self::OFFICER,
         'ann.add' => self::OFFICER, 'ann.toggle' => self::OFFICER, 'ann.delete' => self::OFFICER,
         'group.create' => self::OFFICER, 'group.rename' => self::OFFICER, 'group.delete' => self::OFFICER, 'group.member' => self::OFFICER,
         'note.add' => self::OFFICER, 'note.delete' => self::OFFICER, 'identity.logo' => self::OFFICER,
-        'rampage.alliance' => self::OFFICER, 'rampage.rank' => self::OFFICER, 'results.lock' => self::OFFICER, 'impersonate.start' => self::OFFICER, 'impersonate.stop' => self::MEMBER,
+        'rampage.alliance' => self::OFFICER,  'results.lock' => self::OFFICER, 'impersonate.start' => self::OFFICER, 'impersonate.stop' => self::MEMBER,
         'member.update' => self::OFFICER, 'member.bulkAdd' => self::OFFICER, 'member.delete' => self::OFFICER,
         'settings.set' => self::OFFICER, 'settings.lists' => self::OFFICER,
         'ds.create' => self::OFFICER, 'ds.delete' => self::OFFICER, 'ds.field' => self::OFFICER, 'ds.plan' => self::OFFICER,
@@ -65,6 +65,7 @@ final class Api
             'today' => date('Y-m-d'),
             'tz' => date_default_timezone_get(),
             'prefs' => $this->prefs((int)$user['id']),
+            'version' => app_version(),
         ];
         if ($officer) {
             $out['accounts'] = $this->store->users();
@@ -607,11 +608,13 @@ final class Api
             case 'rampage.rank': {
                 $wk = self::week($p);
                 if (!Rules::isRampageWeek($wk, (string)($S->settings()['rampageAnchor'] ?? ''))) throw new ApiError('err_rampage_week', 409);
+                $mid = Auth::isOfficer($user) && !empty($p['member']) ? $this->member($p) : (string)($user['member_id'] ?? '');
+                if ($mid === '' || !$S->memberExists($mid)) throw new ApiError('err_no_member', 403);
                 $this->unlocked($p, 'rb');
-                $raw = preg_replace('/[^\d]/', '', self::str($p, 'value', 10));   // « 3 », « #3 », « 3e » → 3
+                $raw = preg_replace('/[^\d]/', '', self::str($p, 'value', 10));   // « 12 », « #12 », « 12e » → 12
                 $r = $raw === '' ? null : (int)$raw;
-                if ($r !== null && ($r < 1 || $r > 9999)) throw new ApiError('err_rb_rank');
-                $S->setRampageRank($wk, $r, (int)$user['id']);
+                if ($r !== null && ($r < 1 || $r > 99999)) throw new ApiError('err_rb_rank');
+                $S->setRampageRank($wk, $mid, $r);
                 return ['value' => $r];
             }
             case 'rampage.alliance': {

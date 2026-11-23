@@ -52,6 +52,13 @@ function app_schema_upgrade(Db $db): void
 
 function now_iso(): string { return date('c'); }
 
+/** Version publiée : fichier VERSION écrit par scripts/ftp.sh deploy (commit + date) ; « dev » en local. */
+function app_version(): string
+{
+    $f = APP_ROOT . '/VERSION';
+    return is_file($f) ? mb_substr(trim((string)file_get_contents($f)), 0, 60) : 'dev';
+}
+
 /** Paramètres par défaut (repris du prototype). */
 function default_settings(): array
 {

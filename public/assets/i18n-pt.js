@@ -253,3 +253,7 @@ Object.assign(I18N.pt,{"don_date_lbl": "Data da coleta", "don_date_help2": "Por 
 Object.assign(I18N.pt,{"err_dmg_input": "“{v}” não é uma pontuação legível. Exemplos: 850M, 5,08B, 1,2G, 1.2T ou 4 500 000 000 (coloque a unidade ao usar vírgula).", "err_rampage_value": "Pontuação ilegível. Exemplos: 850M, 5,08B, 1,2G, 1.2T ou 4 500 000 000.", "rb_saved_v": "Pontuação salva ✔ ({v})", "rb_cleared": "Pontuação apagada"});
 // Rampage Boss : classement serveur « Total Damage Ranking »
 Object.assign(I18N.pt,{"rb_server_rank": "Ranking do servidor (Total Damage Ranking)", "rb_server_short": "servidor", "rb_server_rank_help": "Posição da aliança no ranking do servidor “Total Damage Ranking” do jogo (ex. 3 para 3º).", "err_rb_rank": "Posição inválida: um número de 1 a 9999.", "rb_rank_saved": "Ranking do servidor salvo ✔ (#{r})"});
+// Rampage Boss : rang serveur « Total Damage Ranking » de chaque joueur
+Object.assign(I18N.pt,{"rb_my_server_rank": "Minha posição no servidor", "rb_my_server_rank_help": "Total Damage Ranking (ex. 152 para 152º)", "rb_server_rank": "Ranking do servidor (Total Damage Ranking)", "rb_th_server": "Posição no servidor", "rb_server_short": "servidor", "err_rb_rank": "Posição inválida: um número inteiro (ex. 152).", "rb_rank_saved": "Posição no servidor salva ✔ (#{r})"});
+// Menu du compte : version de l'application et du cache
+Object.assign(I18N.pt,{"app_version": "Versão", "app_cache": "Cache"});

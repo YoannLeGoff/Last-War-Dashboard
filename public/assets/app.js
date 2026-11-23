@@ -113,6 +113,9 @@ async function load(){
   S.me=j.me; S.accounts=j.accounts||{users:[],invites:{}}; S.groups=j.groups||{}; S.notes=j.notes||{};
   S.imp=j.impersonating||null; S.tz=j.tz||""; S.prefs=j.prefs||{tz:"",mode:"st"};      // « voir comme » (propriétaire, lecture seule)
   S.excluded=!!j.excluded;          // ancien membre (EX) : message seulement
+  S.version=j.version||"";
+  // version du cache de l'application (service worker « lwhq-<build> ») ; aucun en développement
+  if(S.cacheV==null && self.caches) caches.keys().then(k=>{ const v=k.filter(x=>x.startsWith("lwhq-")).map(x=>x.slice(5)).map(x=>x==="__"+"BUILD__"?"dev":x); S.cacheV=v.length?v.join(", "):"—"; if(S.ui.menu) renderChrome(); }).catch(()=>{ S.cacheV="—"; });
   S.logoV=(j.settings&&j.settings.logo&&j.settings.logo.v)||0;
   clampWeek();
   S.isOwner=S.me.role==="owner"; S.isAdmin=S.isOwner||S.me.role==="officer"; S.canSelf=!!meId();
@@ -135,7 +138,8 @@ function api(op, payload={}, quiet=false){
 }
 
 /* ================= UI helpers ================= */
-function toast(msg){ document.querySelectorAll(".toast").forEach(x=>x.remove()); const el=document.createElement("div"); el.className="toast"; el.textContent=msg; document.body.appendChild(el); setTimeout(()=>el.remove(),Math.max(2600,String(msg).length*70)); }
+// kind "ok" = confirmation (vert « validé » de la charte) ; un message qui contient ✔ l'est aussi
+function toast(msg,kind){ document.querySelectorAll(".toast").forEach(x=>x.remove()); const el=document.createElement("div"); el.className="toast"+((kind==="ok"||/✔/.test(String(msg)))?" ok":""); el.setAttribute("role",kind==="ok"?"status":"alert"); el.textContent=msg; document.body.appendChild(el); setTimeout(()=>el.remove(),Math.max(2600,String(msg).length*70)); }
 function confirmBox(msg){
   return new Promise(res=>{
     const bg=document.createElement("div"); bg.className="modal-bg";
@@ -145,7 +149,7 @@ function confirmBox(msg){
   });
 }
 async function copyText(txt){
-  try{ await navigator.clipboard.writeText(txt); toast(t("copied")); }
+  try{ await navigator.clipboard.writeText(txt); toast(t("copied"),"ok"); }
   catch(e){ toast(t("copy_blocked")); }
 }
 const dis = () => S.edit ? "" : "disabled";
@@ -341,7 +345,8 @@ function renderChrome(){
         <div class="tzpick"><label for="tzSel">${t("tz_my")}</label><select id="tzSel" data-act="tzSel">${tzOptions()}</select></div>
         ${PWA.evt?`<button role="menuitem" data-act="pwaInstall">${ico("install")} ${t("pwa_install")}</button>`:""}
         ${S.isAdmin?`<a role="menuitem" href="#${r45?S.ui.tab:"r45-"+S.ui.r45}" data-act="menuClose">${ico(r45?"home":"shield")} ${t(r45?"r45_back":"r45_title")}</a>`:""}
-        <button role="menuitem" class="danger" data-act="logout">${ico("logout")} ${t("logout")}</button></div>` : ""); }
+        <button role="menuitem" class="danger" data-act="logout">${ico("logout")} ${t("logout")}</button>
+        <div class="appver">${esc(t("app_version"))} ${esc(S.version||"—")}<br>${esc(t("app_cache"))} ${esc(S.cacheV??"…")}</div></div>` : ""); }
   // semaine : seulement là où elle sert
   document.getElementById("weekbar").innerHTML = !logged || S.excluded ? ""
     : r45 && !R45_WEEK.includes(S.ui.r45) ? ""
@@ -614,7 +619,7 @@ async function saveDmg(el, op, payload){
   el.classList.remove("bad"); el.removeAttribute("aria-invalid");
   const keep={id:el.id, raw};
   const r=await api(op,{...payload,value:raw});
-  if(r){ toast(v==null?t("rb_cleared"):t("rb_saved_v",{v:fmtDmg(r.value??v)})); return; }
+  if(r){ toast(v==null?t("rb_cleared"):t("rb_saved_v",{v:fmtDmg(r.value??v)}),"ok"); return; }
   // refus du serveur : la page a été rechargée, on remet ce qui avait été tapé
   const e2=document.getElementById(keep.id); if(e2){ e2.value=keep.raw; e2.classList.add("bad"); e2.setAttribute("aria-invalid","true"); }
 }
@@ -636,13 +641,15 @@ function rampageCard(wk){
   RB.forEach((b,bi)=>{ const v=(mine[String(bi+1)]||{})["1"];
     h+=`<div class="rbrow"><div class="rbname"><b>${t("rb_"+b.k)}</b><span class="hint">${esc(b.h)}</span></div>
       <input id="rb_${bi+1}_1" class="rbone" data-act="rampage" data-b="${bi+1}" data-a="1" value="${v!=null?fmtDmg(v):""}" placeholder="${t("rb_dmg")}" inputmode="decimal" aria-label="${esc(t("rb_"+b.k)+" — "+t("rb_dmg"))}" ${lockOf(wk,"rb")?"disabled":""}></div>`; });
+  const myRk=((S.weeks[wk]||{}).rampageRank||{})[me];
+  h+=`<div class="rbrow"><div class="rbname"><b>${t("rb_my_server_rank")}</b><span class="hint">${t("rb_my_server_rank_help")}</span></div>
+      <input id="rb_rank" class="rbone" data-act="rampageRank" value="${myRk||""}" placeholder="ex. 152" inputmode="numeric" aria-label="${esc(t("rb_my_server_rank"))}" ${lockOf(wk,"rb")?"disabled":""}></div>`;
   h+=`<div class="figure-row" style="margin-top:12px"><span class="figure">${total?fmtDmg(total):"—"}</span><span class="of">${t("rb_total",{n:nAtt})}${myRank?` · ${t("rb_rank",{r:myRank,n:ranking.length})}`:""}</span></div>`;
-  const allyT=Number((S.weeks[wk]||{}).rampageAlliance)||0, srvRk=(S.weeks[wk]||{}).rampageRank;
-  if(srvRk) h+=`<div class="kv"><span class="k">${t("rb_server_rank")}</span><span class="v"><b>#${srvRk}</b></span></div>`;
+  const allyT=Number((S.weeks[wk]||{}).rampageAlliance)||0, RKS=(S.weeks[wk]||{}).rampageRank||{};
   if(allyT) h+=`<div class="kv"><span class="k">${t("rb_ally_total")}</span><span class="v">${fmtDmg(allyT)}</span></div>
     ${total?`<div class="kv"><span class="k">${t("rb_my_share")}</span><span class="v">${(Math.round(total/allyT*1000)/10).toLocaleString(locOf())} %</span></div>`:""}`;
   if(ranking.length) h+=`<details class="rbsub"><summary><span class="sumtitle">${t("rb_ranking")}</span><span class="spacer"></span><span class="muted small">${t("rb_participants",{n:ranking.length})}</span></summary>
-    ${ranking.map((r,i)=>`<div class="rankrow ${r.mid===me?"me":""}"><span class="rk">${i+1}</span><span class="nm">${esc(mname(r.mid))}</span><span class="sc">${fmtDmg(r.t)}</span></div>`).join("")}</details>`;
+    ${ranking.map((r,i)=>`<div class="rankrow ${r.mid===me?"me":""}"><span class="rk">${i+1}</span><span class="nm">${esc(mname(r.mid))}${RKS[r.mid]?` <span class="chip" title="${esc(t("rb_server_rank"))}">#${RKS[r.mid]} ${t("rb_server_short")}</span>`:""}</span><span class="sc">${fmtDmg(r.t)}</span></div>`).join("")}</details>`;
   if(S.isAdmin) h+=`<a class="cardlink" href="#r45-resultats" data-act="goRbWeek" data-w="${wk}">${t("rb_ally_enter")} ${ico("next")}</a>`;
   h+=`<details class="rbsub"><summary><span class="sumtitle">${t("rb_why")}</span></summary><ul class="dsrules">${["rbt_1","rbt_2","rbt_3","rbt_4","rbt_5","rbt_6","rbt_7"].map(k=>`<li>${t(k,rbTimes(wk))}</li>`).join("")}</ul>
     <p class="hint" style="margin-bottom:0">${t("rb_source")}</p></details>`;
@@ -796,7 +803,7 @@ async function genTrain(next=false){
   const cur=(S.weeks[wk]&&S.weeks[wk].train)||{};
   if(Object.values(cur).some(d=>d&&(d.conductor||d.vip)) && !(await confirmBox(t("gen_replace")))) return;
   const r=await api(next?"forecast.validate":"train.generate",{week:S.ui.week});
-  if(r) toast(t("gen_ok")+(r.excluded?t("gen_ok_ex",{n:r.excluded}):"")+(r.unpublished?" "+t("pub_reset"):""));
+  if(r) toast(t("gen_ok")+(r.excluded?t("gen_ok_ex",{n:r.excluded}):"")+(r.unpublished?" "+t("pub_reset"):""),"ok");
 }
 
 /* ---------- VS : mon jour + classement de l'alliance (consultation) ---------- */
@@ -875,10 +882,9 @@ function rampageBody(wk){
   let h=lockNote(wk,"rb");
   h+=`<div class="row"><label for="rbAlly">${t("rb_ally_total")}</label>${ed?`<input id="rbAlly" data-act="rampageAlly" value="${allyT?fmtDmg(allyT):""}" placeholder="ex. 1.5T" inputmode="decimal" style="width:160px;text-align:end">`:`<b>${allyT?fmtDmg(allyT):"—"}</b>`}</div>
     <p class="hint">${t("rb_ally_help")}</p>
-    <div class="row"><label for="rbRank">${t("rb_server_rank")}</label>${ed?`<input id="rbRank" data-act="rampageRank" value="${W.rampageRank||""}" placeholder="ex. 3" inputmode="numeric" style="width:100px;text-align:end">`:`<b>${W.rampageRank?"#"+W.rampageRank:"—"}</b>`}</div>
-    <p class="hint">${t("rb_server_rank_help")}</p>
     <div class="kv"><span class="k">${t("rb_members_sum",{n:rows.length})}</span><span class="v">${sum?fmtDmg(sum):"—"}${allyT&&sum?` · ${Math.round(sum/allyT*100)} %`:""}</span></div>`;
-  if(rows.length) h+=`<div class="tbl-wrap"><table class="restbl"><tr><th class="n">#</th><th>${t("member")}</th><th class="n">${t("th_score")}</th></tr>${rows.map((r,i)=>`<tr class="${r.mid===meId()?"merow":""}"><td class="n"><span class="rank ${i<3?"r"+(i+1):""}">${i+1}</span></td><td>${esc(mname(r.mid))}</td><td class="n">${fmtDmg(r.t)}</td></tr>`).join("")}</table></div>`;
+  const RKS=W.rampageRank||{};
+  if(rows.length) h+=`<div class="tbl-wrap"><table class="restbl"><tr><th class="n">#</th><th>${t("member")}</th><th class="n">${t("th_score")}</th><th class="n">${t("rb_th_server")}</th></tr>${rows.map((r,i)=>`<tr class="${r.mid===meId()?"merow":""}"><td class="n"><span class="rank ${i<3?"r"+(i+1):""}">${i+1}</span></td><td>${esc(mname(r.mid))}</td><td class="n">${fmtDmg(r.t)}</td><td class="n">${RKS[r.mid]?"#"+RKS[r.mid]:"—"}</td></tr>`).join("")}</table></div>`;
   return h;
 }
 function rampageAdmin(wk){
@@ -929,7 +935,7 @@ function vResults(){
   let under=0;
   for(const m of list){ for(let i=0;i<VS_DAYS;i++){ const v=vsDay(wk,m.id,i); if(vsHas(wk,m.id,i)&&min&&v<min) under++; } }
   let h=noMembersHint();
-  h+=`<div class="kpis"><div class="kpi"><div class="v">${fmt(sum)}</div><div class="l">${t("k_total_vs")}</div></div><div class="kpi"><div class="v">${fmt(Object.values(don).reduce((a,b)=>a+(Number(b)||0),0))}</div><div class="l">${t("k_don")}</div></div><div class="kpi"><div class="v">${rk.length}/${membersList(true).length}</div><div class="l">${t("k_filled")}</div></div>${S.edit?`<div class="kpi"><div class="v">${(S.weeks[wk]&&S.weeks[wk].weekMvp&&S.members[S.weeks[wk].weekMvp])?esc(mname(S.weeks[wk].weekMvp)):"—"}</div><div class="l">${t("k_mvp")}</div></div>`:""}<div class="kpi"><div class="v">${under}</div><div class="l">${t("k_under",{min:fmt(min)})}</div></div></div>`;
+  h+=`<div class="kpis"><div class="kpi"><div class="v">${fmt(sum)}</div><div class="l">${t("k_total_vs")}</div></div><div class="kpi"><div class="v">${fmt(Object.values(don).reduce((a,b)=>a+(Number(b)||0),0))}</div><div class="l">${t("k_don")}</div></div><div class="kpi"><div class="v">${rk.length}/${membersList(true).length}</div><div class="l">${t("k_filled")}</div></div>${S.edit?`<div class="kpi"><div class="v">${weekMvpOf(wk)?esc(mname(weekMvpOf(wk))):"—"}</div><div class="l">${t("k_mvp")}</div></div>`:""}<div class="kpi"><div class="v">${under}</div><div class="l">${t("k_under",{min:fmt(min)})}</div></div></div>`;
   // un dimanche, les dons collectés comptent pour la semaine qui vient de finir : on y envoie la saisie
   if(!isRampageWeek(wk)) h+=rampageAdmin(wk);   // hors semaine Rampage : lien vers la dernière
   if(S.edit && wk===THIS_WEEK){
@@ -975,12 +981,12 @@ function vResults(){
   h+=`<p class="hint" style="margin:0 0 12px">${t("res_acc_help")}</p>`;
   if(!list.length) h+=`<div class="empty">${t("no_member")}</div>`;
   else{
+    h+=resAcc(wk,"syn",t("acc_syn"),"",synBody,false);   // synthèse en tête, puis un bloc par élément collecté
     for(let i=0;i<VS_DAYS;i++) h+=resAcc(wk,DK[i],`VS · ${dayLbl(dayDate(wk,i))}`,vsDaySum(wk,i,list,min),()=>vsDayBody(wk,i,list,min));
     if(rules().dT || Object.keys(don).length) h+=resAcc(wk,"don",`${t("lbl_don")} · ${t("acc_don_on",{d:donDayLbl(wk)})}`,donSum(wk,list),()=>donBody(wk,list));
   }
   h+=resAcc(wk,"book",t("book_title"),bookSum(wk),()=>vBook(wk,S.edit&&!lockOf(wk,"book")));
   if(isRampageWeek(wk)) h+=resAcc(wk,"rb",`Rampage Boss · ${dayLbl(tDate(wk,0))}`,rbSum(wk),()=>rampageBody(wk));
-  if(list.length) h+=resAcc(wk,"syn",t("acc_syn"),"",synBody,false);
   h+=`</div>`;
   return h;
 }
@@ -1050,9 +1056,9 @@ function donBody(wk,list){
   return h+`</table></div>`;
 }
 function bookSum(wk){ const d=(bookOf(wk).d0)||{}; let n=0; for(const [c] of BOOK_CATS) n+=(d[c]||[]).filter(Boolean).length;
-  const wm=(S.weeks[wk]||{}).weekMvp; return n||wm?t("sum_book",{n,N:BOOK_CATS.length*3}):`<span class="muted">${t("sum_empty")}</span>`; }
-function rbSum(wk){ const W=S.weeks[wk]||{}, n=Object.values(W.rampage||{}).filter(x=>rbTotal(x)>0).length, a=Number(W.rampageAlliance)||0, rk=W.rampageRank;
-  return n||a||rk?`${rk?`${t("rb_server_short")} #${rk} · `:""}${a?t("rb_ally_short",{v:fmtDmg(a)})+" · ":""}${t("rb_n_members",{n})}`:`<span class="muted">${t("sum_empty")}</span>`; }
+  return n?t("sum_book",{n,N:BOOK_CATS.length*3}):`<span class="muted">${t("sum_empty")}</span>`; }
+function rbSum(wk){ const W=S.weeks[wk]||{}, n=Object.values(W.rampage||{}).filter(x=>rbTotal(x)>0).length, a=Number(W.rampageAlliance)||0;
+  return n||a?`${a?t("rb_ally_short",{v:fmtDmg(a)})+" · ":""}${t("rb_n_members",{n})}`:`<span class="muted">${t("sum_empty")}</span>`; }
 
 /* ---------- Import rapide : correction des lignes non ajoutées ---------- */
 const nrmName = x => String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/^\[.*?\]/,"").replace(/[^a-z0-9]/g,"");
@@ -1088,11 +1094,15 @@ async function fixSubmit(idx){
   const still=(r.failed||[]).map(x=>{ const o=rows[x.n-1].f; return {...o,why:x.why,name:o.name,valTxt:o.valTxt}; });
   const sent=new Set(rows.map(x=>x.i));
   S.ui.bulkFail=F.filter((f,i)=>!sent.has(i)).concat(still);
-  S.ui.bulkMsg=t("imp_done",{n:r.n}); render(); toast(S.ui.bulkMsg);
+  S.ui.bulkMsg=t("imp_done",{n:r.n}); render(); toast(S.ui.bulkMsg,(S.ui.bulkFail||[]).length?"":"ok");
 }
 
 /* ---------- LIVRE D'ALLIANCE ---------- */
-const BOOK_CATS=[["mvp","cat_mvp","🏆"],["don","cat_don","💰"],["ex","cat_ex","🎯"],["grind","cat_grind","⚡"],["dsA","cat_dsA","🏜️"],["dsB","cat_dsB","🏜️"],["doom","cat_doom","💀"],["crush","cat_crush","🪖"],["destroy","cat_destroy","💥"],["exmvp","cat_exmvp","🎖️"]];
+const BOOK_CATS=[["exmvp","cat_exmvp","🎖️"],["doom","cat_doom","💀"],["crush","cat_crush","🪖"],["destroy","cat_destroy","💥"],["grind","cat_grind","⚡"],["don","cat_don","💰"],["dsA","cat_dsA","🏜️"],["dsB","cat_dsB","🏜️"],["mvp","cat_mvp","🏆"]];
+// MVP de la semaine = 1er du classement « MVP » du livre (ancienne désignation manuelle en repli)
+function weekMvpOf(wk){ const b=bookOf(wk), f=k=>b[k]&&Object.values(b[k]).some(a=>a&&a.some(Boolean));
+  const dk=f("d0")?"d0":([...TK].reverse().find(f)||"d0"), m=((b[dk]||{}).mvp||[])[0];
+  return (m&&S.members[m]) ? m : (((S.weeks[wk]||{}).weekMvp&&S.members[S.weeks[wk].weekMvp])?S.weeks[wk].weekMvp:""); }
 const bookOf = wk => (S.weeks[wk]&&S.weeks[wk].book)||{};
 function vBook(wk,ed){
   const book=bookOf(wk);
@@ -1101,9 +1111,7 @@ function vBook(wk,ed){
   const filled=k=>book[k]&&Object.values(book[k]).some(a=>a&&a.some(Boolean));
   const dk=filled("d0")?"d0":([...TK].reverse().find(filled)||"d0"), day=book[dk]||{};
   S.ui.bookDay=0;
-  const wm=(S.weeks[wk]&&S.weeks[wk].weekMvp)||"";
   let h=lockNote(wk,"book");
-  h+=`<div class="row" style="margin-bottom:12px"><label><b>${t("week_mvp")}</b></label>${ed?`<select id="weekMvp" data-act="weekMvp" style="min-width:200px">${memberOptions(wm)}</select>`:`<span class="chip ok" style="font-size:14px">${wm?esc(mname(wm)):"—"}</span>`}</div>`;
   h+=`<p class="muted small" style="margin-top:0"><span class="chip">${ico("calendar","",3)}${esc(t("book_pub",{d:donDayLbl(wk)}))}</span> ${t("book_help")}</p>`;
   h+=`<div class="bookgrid">`;
   for(const [c,lab,ico] of BOOK_CATS){
@@ -1166,7 +1174,7 @@ function logoUpload(file){
     const k=Math.min(1,256/Math.max(img.width,img.height)), c=document.createElement("canvas");
     c.width=Math.max(1,Math.round(img.width*k)); c.height=Math.max(1,Math.round(img.height*k));
     c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
-    if(await api("identity.logo",{data:c.toDataURL("image/png")})) toast(t("id_logo_ok"));
+    if(await api("identity.logo",{data:c.toDataURL("image/png")})) toast(t("id_logo_ok"),"ok");
   };
   img.onerror=()=>{ URL.revokeObjectURL(url); toast(t("err_logo")); };
   img.src=url;
@@ -1593,12 +1601,12 @@ async function autoDispatch(){
   if(!Object.values(effSignups(ev)).some(isIn)){ toast(t("disp_none")); return; }
   if(Object.values(ev.assign||{}).some(a=>a&&a.team) && !(await confirmBox(t("disp_confirm")))) return;
   const r=await api("ds.dispatch",{event:S.ui.dsId});
-  if(r) toast(t("disp_done",{a:r.a,b:r.b}));
+  if(r) toast(t("disp_done",{a:r.a,b:r.b}),"ok");
 }
 async function autoZones(){
   if(!S.ds[S.ui.dsId]) return;
   const r=await api("ds.zones",{event:S.ui.dsId});
-  if(r) toast(t("zones_done"));
+  if(r) toast(t("zones_done"),"ok");
 }
 
 /* ---------- RÉGLAGES ---------- */
@@ -1684,7 +1692,7 @@ document.addEventListener("click",async e=>{
     const sl=b.dataset.s, wk=S.ui.week, L=lockOf(wk,sl), lbl=slotLbl(wk,sl);
     if(L){ if(!(await confirmBox(t("unlock_confirm",{d:lbl})))) return; }
     else if(!(await confirmBox(t("lock_confirm",{d:lbl})))) return;
-    const r=await api("results.lock",{week:wk,slot:sl,on:!L}); if(r) toast(t(L?"unlock_done":"lock_done",{d:lbl}));
+    const r=await api("results.lock",{week:wk,slot:sl,on:!L}); if(r) toast(t(L?"unlock_done":"lock_done",{d:lbl}),"ok");
   }
   else if(a==="auMore"){ auditLoad(true); }
   else if(a==="auSearch"){ const A=S.ui.audit||{}; A.q=(document.getElementById("auQ")||{}).value||""; A.loaded=false; A.rows=[]; auditLoad(false); }
@@ -1695,7 +1703,7 @@ document.addEventListener("click",async e=>{
   else if(a==="tzToggle"){ savePrefs({mode:isST()?"local":"st"}); }
   else if(a==="menu"){ S.ui.menu=!S.ui.menu; renderChrome(); }
   else if(a==="menuClose"){ S.ui.menu=false; }
-  else if(a==="pwaInstall"){ const ev=PWA.evt; PWA.evt=null; renderChrome(); if(ev){ ev.prompt(); try{ const c=await ev.userChoice; if(c&&c.outcome==="accepted") toast(t("pwa_installed")); }catch(_){} } }
+  else if(a==="pwaInstall"){ const ev=PWA.evt; PWA.evt=null; renderChrome(); if(ev){ ev.prompt(); try{ const c=await ev.userChoice; if(c&&c.outcome==="accepted") toast(t("pwa_installed"),"ok"); }catch(_){} } }
   else if(a==="pwaReload"){ location.reload(); }
   else if(a==="pwaIosHide"){ try{ localStorage.setItem("lw_ios_hint","0"); }catch(_){} render(); }
   else if(a==="logout"){ try{ await http("logout",{}); }catch(_){}
@@ -1720,7 +1728,7 @@ document.addEventListener("click",async e=>{
     if(!pref){ toast(t("pick_pref")); return; }
     if(!selfReady(pref,role)){ toast(t("pick_role")); return; }
     const r=await api("ds.self",{event:S.ui.dsId,pref,role:pref==="X"?"":role,note:document.getElementById("myNote").value.slice(0,200)});
-    if(r){ S.ui.selfPref=null; S.ui.selfRole=null; render(); toast(t("signup_saved")); }
+    if(r){ S.ui.selfPref=null; S.ui.selfRole=null; render(); toast(t("signup_saved"),"ok"); }
   }
   else if(!S.isAdmin) return;
   else if(a==="genTrain") genTrain(false);
@@ -1729,14 +1737,14 @@ document.addEventListener("click",async e=>{
     const on=b.dataset.on==="1";
     if(!on && !(await confirmBox(t("pub_undo_confirm")))) return;
     const r=await api("train.publish",{week:b.dataset.w,on});
-    if(r) toast(on?t("pub_done"):t("pub_undone"));
+    if(r) toast(on?t("pub_done"):t("pub_undone"),"ok");
   }
   else if(a==="annAdd"){
     const txt=document.getElementById("annText").value.trim(); if(!txt){ toast(t("ann_empty")); return; }
     const day=document.getElementById("annDay").value, aud=S.ui.annAud||"all", targets=aud==="all"?[]:[...(S.ui.annSel||[])];
     if(aud!=="all" && !targets.length){ toast(t("aud_pick")); return; }
     const r=await api("ann.add",{...wkP(),text:txt.slice(0,400),day:day===""?null:Number(day),imp:document.getElementById("annImp").checked,aud,targets});
-    if(r){ S.ui.annText=""; S.ui.annSel=new Set(); S.ui.annImp=false; S.ui.annDay=""; render(); toast(t("ann_sent")); }
+    if(r){ S.ui.annText=""; S.ui.annSel=new Set(); S.ui.annImp=false; S.ui.annDay=""; render(); toast(t("ann_sent"),"ok"); }
   }
   else if(a==="annAud"){ annKeep(); if(S.ui.annAud!==b.dataset.k){ S.ui.annAud=b.dataset.k; S.ui.annSel=new Set(); S.ui.annQ=""; } render(); }
   else if(a==="grpAdd"){ const n=document.getElementById("grpNew").value.trim(); if(n){ const r=await api("group.create",{name:n}); if(r){ S.ui.grpOpen=r.id; render(); } } }
@@ -1745,7 +1753,7 @@ document.addEventListener("click",async e=>{
   else if(a==="notesOpen"){ S.ui.notesFor=S.ui.notesFor===b.dataset.m?null:b.dataset.m; render(); }
   else if(a==="noteAdd"){
     const el=document.getElementById("noteTxt_"+b.dataset.m), txt=el?el.value.trim():""; if(!txt) return;
-    if(await api("note.add",{member:b.dataset.m,text:txt})) toast(t("notes_saved"));
+    if(await api("note.add",{member:b.dataset.m,text:txt})) toast(t("notes_saved"),"ok");
   }
   else if(a==="noteDel"){ if(await confirmBox(t("notes_del_confirm"))) await api("note.delete",{id:Number(b.dataset.id)}); }
   else if(a==="colorReset"){ await api("settings.set",{key:"color",value:""}); }
@@ -1762,17 +1770,17 @@ document.addEventListener("click",async e=>{
       S.ui.bulkFail=fail; S.ui.bulkMsg=t("imp_done",{n:r.n}); S.ui.bulkFailDay=day; S.ui.bulkFailWeek=S.ui.week;
       // les lignes à corriger passent dans le formulaire de correction ; le champ de collage est vidé
       T[day]=""; if(S.ui.resOrd) delete S.ui.resOrd[S.ui.week+day];
-      render(); toast(S.ui.bulkMsg+(fail.length?" "+t("imp_fail_title",{n:fail.length}):""));
+      render(); toast(S.ui.bulkMsg+(fail.length?" "+t("imp_fail_title",{n:fail.length}):""),fail.length?"":"ok");
     }
   }
   else if(a==="addMem"){
     const r=await api("member.bulkAdd",{text:document.getElementById("bulkMem").value});
-    if(r) toast(r.n?t("add_done",{n:r.n}):t("add_none"));
+    if(r) toast(r.n?t("add_done",{n:r.n}):t("add_none"),r.n?"ok":"");
   }
   else if(a==="delMem"){
     const id=b.dataset.m, name=mname(id), typed=(document.getElementById("delConfirm")||{}).value||"";
     if(typed.trim()!==name){ toast(t("del_mismatch")); return; }
-    if(await api("member.delete",{id})){ S.ui.delMid=null; toast(t("del_done",{name})); render(); }
+    if(await api("member.delete",{id})){ S.ui.delMid=null; toast(t("del_done",{name}),"ok"); render(); }
   }
   else if(a==="invite"){
     const sel=document.getElementById("ir_"+b.dataset.m);
@@ -1792,7 +1800,7 @@ document.addEventListener("click",async e=>{
   else if(a==="rev"||a==="revAll"){
     const st=a==="rev"?b.dataset.st:"ok";
     const r=await api("ds.review",{event:S.ui.dsId,status:st,...(a==="rev"?{member:b.dataset.m}:{all:true})});
-    if(r) toast(st==="ok"?t("rv_ok",{n:r.n}):t("rv_no"));
+    if(r) toast(st==="ok"?t("rv_ok",{n:r.n}):t("rv_no"),"ok");
   }
   else if(a==="put"){ await api("ds.put",{event:S.ui.dsId,member:b.dataset.m,team:b.dataset.t}); }
   else if(a==="role"){ await api("ds.role",{event:S.ui.dsId,member:b.dataset.m}); }
@@ -1801,7 +1809,7 @@ document.addEventListener("click",async e=>{
   else if(a==="saveLists"){
     const buildings=document.getElementById("stBld").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{ const [n,c]=l.split(/\s*;\s*/); return {n:untb(n.trim()),c:Math.max(0,parseInt(c)||0)}; });
     const phases=document.getElementById("stPh").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(untb);
-    if(await api("settings.lists",{buildings,phases})) toast(t("saved_settings"));
+    if(await api("settings.lists",{buildings,phases})) toast(t("saved_settings"),"ok");
   }
 });
 
@@ -1813,14 +1821,15 @@ document.addEventListener("change",async e=>{
   if(a==="msgLangSel"){ S.ui.msgLang=el.value; saveLocal(); render(); return; }
   if(a==="rQuick"){ S.ui.rQuick=el.value; render(); return; }
   if(a==="dsSel"){ S.ui.dsId=el.value; render(); return; }
+  // saisies ouvertes à tous les membres (leurs propres scores Rampage Boss et leur rang serveur)
+  if(a==="rampage"){ await saveDmg(el,"rampage.set",{week:S.ui.week,boss:Number(el.dataset.b),attempt:Number(el.dataset.a)}); return; }
+  if(a==="rampageRank"){ const raw=el.value.trim(), d=raw.replace(/\D/g,"");
+    if(raw && (!d || +d<1 || +d>99999)){ el.classList.add("bad"); el.setAttribute("aria-invalid","true"); toast(t("err_rb_rank")); return; }
+    el.classList.remove("bad"); el.removeAttribute("aria-invalid"); const r=await api("rampage.rank",{week:S.ui.week,value:d}); if(r) toast(r.value?t("rb_rank_saved",{r:r.value}):t("rb_cleared"),"ok"); return; }
   if(!S.isAdmin) return;
   if(el.id==="logoFile"){ logoUpload(el.files&&el.files[0]); el.value=""; return; }
   if(a==="annTgt"){ annKeep(); el.checked?S.ui.annSel.add(el.value):S.ui.annSel.delete(el.value); render(); return; }
   if(a==="rampageAlly"){ await saveDmg(el,"rampage.alliance",{week:S.ui.week}); return; }
-  if(a==="rampageRank"){ const raw=el.value.trim(), d=raw.replace(/\D/g,"");
-    if(raw && (!d || +d<1 || +d>9999)){ el.classList.add("bad"); toast(t("err_rb_rank")); return; }
-    el.classList.remove("bad"); const r=await api("rampage.rank",{week:S.ui.week,value:d}); if(r) toast(r.value?t("rb_rank_saved",{r:r.value}):t("rb_cleared")); return; }
-  if(a==="rampage"){ await saveDmg(el,"rampage.set",{week:S.ui.week,boss:Number(el.dataset.b),attempt:Number(el.dataset.a)}); return; }
   if(a==="auCat"){ const A=S.ui.audit||{}; A.cat=el.value; A.rows=[]; auditLoad(false); return; }
   if(a==="donDate"){
     // la date choisie décide de la semaine : on affiche celle qui recevra les dons
@@ -1832,8 +1841,7 @@ document.addEventListener("change",async e=>{
   if(a==="grpMem"){ await api("group.member",{group:el.dataset.g,member:el.dataset.m,in:el.checked}); return; }
   if(a==="grpName"){ const n=el.value.trim(); if(n) await api("group.rename",{group:el.dataset.g,name:n}); else render(); return; }
   const ds={event:S.ui.dsId};
-  if(a==="weekMvp") await api("mvp.set",{...wkP(),member:el.value});
-  else if(a==="book"){
+  if(a==="book"){
     const c=el.dataset.c, i=Number(el.dataset.i), arr=((bookOf(S.ui.week).d0||{})[c])||[];
     if(el.value && arr.some((x,j)=>j!==i&&x===el.value)){ toast(t("book_dup")); render(); return; }
     await api("book.set",{...wkP(),day:0,cat:c,pos:i+1,member:el.value});
