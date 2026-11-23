@@ -1,4 +1,5 @@
-# Tests puis déploiement FTP à chaque push sur main.
+# Tests à chaque push sur main ; déploiement FTP seulement à la demande (Actions → Run workflow).
+# La publication habituelle se fait depuis le Mac : scripts/ftp.sh deploy.
 #
 # Secrets à créer dans GitHub → Settings → Secrets and variables → Actions :
 #   FTP_SERVER      ex. ftp.mon-hebergeur.com
@@ -40,7 +41,7 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -58,10 +59,10 @@ jobs:
             cp -R public/. "stage/$WEB/"
           fi
           cp config.example.php stage/
-          echo "${GITHUB_SHA}" > stage/VERSION
+          echo "$(tr -d ' \n' < APP_VERSION) · ${GITHUB_SHA::7} · $(date -u '+%Y-%m-%d %H:%M') UTC" > stage/VERSION
           # PWA : un nouveau déploiement = un nouveau cache côté téléphones
           SW="stage/$WEB/sw.js"; [ "$WEB" = "." ] && SW="stage/sw.js"
-          sed -i "s/__BUILD__/${GITHUB_SHA::12}/" "$SW"
+          sed -i "s/__BUILD__/v$(tr -d ' \n' < APP_VERSION)-${GITHUB_SHA::7}/" "$SW"
           find stage -maxdepth 3 -type d | sort
 
       - name: Envoi FTP

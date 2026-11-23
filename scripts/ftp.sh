@@ -118,10 +118,11 @@ cmd_deploy() {
   cp "$ROOT/config.example.php" "$STAGE/"
   # version affichée dans le menu du compte : commit (+ « modifié » s'il reste des changements non commités) et date
   local dirty=""; [ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ] && dirty="+modifié"
-  echo "$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo local)${dirty}-mac $(date '+%Y-%m-%d %H:%M')" > "$STAGE/VERSION"
+  local appv; appv="$(tr -d ' \n' < "$ROOT/APP_VERSION" 2>/dev/null || echo 0.0.0)"
+  echo "${appv} · $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo local)${dirty} · $(date '+%Y-%m-%d %H:%M')" > "$STAGE/VERSION"
   # PWA : un nouveau déploiement = un nouveau cache côté téléphones
   local sw="$STAGE/$FTP_WEB_SUBDIR/sw.js"; [ "$FTP_WEB_SUBDIR" = "." ] && sw="$STAGE/sw.js"
-  sed -i '' "s/__BUILD__/mac$(date +%Y%m%d%H%M%S)/" "$sw"
+  sed -i '' "s/__BUILD__/v${appv}-$(date +%Y%m%d%H%M%S)/" "$sw"
   # jamais envoyés : secrets, base, seed, tests, fichiers système
   find "$STAGE" \( -name config.php -o -name '.DS_Store' -o -name '.git*' -o -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.sqlite-*' -o -name '*.db' \) -exec rm -rf {} +
   local bad

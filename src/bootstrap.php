@@ -56,7 +56,9 @@ function now_iso(): string { return date('c'); }
 function app_version(): string
 {
     $f = APP_ROOT . '/VERSION';
-    return is_file($f) ? mb_substr(trim((string)file_get_contents($f)), 0, 60) : 'dev';
+    if (is_file($f)) return mb_substr(trim((string)file_get_contents($f)), 0, 60);
+    $a = APP_ROOT . '/APP_VERSION';
+    return (is_file($a) ? trim((string)file_get_contents($a)) . ' · ' : '') . 'dev';
 }
 
 /** Paramètres par défaut (repris du prototype). */

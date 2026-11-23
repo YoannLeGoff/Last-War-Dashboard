@@ -1,7 +1,7 @@
 # Last War Dashboard — QG Alliance
 
 Tableau de bord d'alliance pour **Last War: Survival** : trains & VIP, résultats VS, livre d'alliance, Desert Storm, prévisions de la semaine suivante.
-PHP 8.2 + SQLite ou MySQL/MariaDB, front en JavaScript sans dépendance, déploiement FTP via GitHub Actions.
+PHP 8.2 + SQLite ou MySQL/MariaDB, front en JavaScript sans dépendance, déploiement FTP depuis le Mac (`scripts/ftp.sh`).
 
 Spécification complète : [CAHIER-DES-CHARGES.md](CAHIER-DES-CHARGES.md). Prototype de référence (visuel et textes) : [reference-index.html](reference-index.html).
 
@@ -13,8 +13,16 @@ src/                 PHP : Rules.php (règles métier), Store.php (données), Au
 migrations/          schéma SQL (sqlite / mysql)
 seed/import_seed.php import d'un export JSON (le fichier JSON lui-même n'est JAMAIS commité)
 tests/               php tests/run.php
-.github/workflows/   tests + déploiement FTP
+.github/workflows/   tests (+ déploiement FTP à la demande)
+APP_VERSION          numéro de version courant (X.Y.Z) — voir CHANGELOG.md
 ```
+
+## Versions
+
+Numérotation **X.Y.Z** : Z = correctif, Y = nouvelle fonctionnalité, X = changement majeur. Historique : [CHANGELOG.md](CHANGELOG.md).
+
+Pour une nouvelle version : mettre à jour `APP_VERSION` et `CHANGELOG.md`, commiter, poser le tag (`git tag -a v1.3.0 -m "…"`, `git push origin main --tags`), puis `scripts/ftp.sh deploy`.
+L'application affiche la version publiée dans le menu du compte (« 1.2.1 · e17842e · date ») ; « +modifié » signale une publication qui contient des changements non commités.
 
 ## Données personnelles
 
@@ -33,7 +41,7 @@ Avec XAMPP, `php` = `/Applications/XAMPP/xamppfiles/bin/php`.
 
 ## Déploiement FTP automatique
 
-Chaque push sur `main` lance les tests puis envoie le site par FTP ([deploy.yml](.github/workflows/deploy.yml)).
+Chaque push sur `main` lance les tests ; l'envoi FTP par GitHub ne se fait qu'à la demande (Actions → *Run workflow*) ([deploy.yml](.github/workflows/deploy.yml)). La publication habituelle se fait depuis le Mac (ci-dessous).
 
 1. **GitHub → Settings → Secrets and variables → Actions → Secrets** : `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`, `FTP_DIR` (dossier FTP qui *contient* le dossier web, avec `/` final).
 2. **Variables** (facultatif) : `FTP_WEB_SUBDIR` = nom du dossier web chez l'hébergeur (`www` par défaut, `public_html`…, ou `.` si seule la racine web est accessible) ; `FTP_PROTOCOL` = `ftp` / `ftps`.
