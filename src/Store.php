@@ -81,7 +81,7 @@ final class Store
         foreach ($this->db->all('SELECT * FROM ds_signups') as $r) if (isset($E[$r['event_id']]))
             $E[$r['event_id']]['signups'][$r['member_id']] = ['pref' => $r['pref'], 'role' => (string)($r['role_pref'] ?? ''), 'note' => $r['note'], 'self' => $r['source'] === 'self', 'status' => $r['status']];
         foreach ($this->db->all('SELECT * FROM ds_assign') as $r) if (isset($E[$r['event_id']]))
-            $E[$r['event_id']]['assign'][$r['member_id']] = ['team' => $r['team'], 'role' => $r['role'], 'zone' => $r['zone']];
+            $E[$r['event_id']]['assign'][$r['member_id']] = ['team' => $r['team'], 'role' => $r['role'], 'zone' => $r['zone'], 'absent' => !empty($r['absent'])];
         // clôture du vote (heure du serveur, ISO 8601)
         $st = $this->settings(); $tz = new DateTimeZone(date_default_timezone_get());
         foreach ($E as &$e) $e['closeAt'] = Rules::dsVoteClose((string)$e['date'], (int)($st['dsCloseDay'] ?? 3), (string)($st['dsCloseTime'] ?? '20:00'), $tz)->format('c');
@@ -430,6 +430,12 @@ final class Store
         $this->db->run('UPDATE ds_assign SET zone=? WHERE event_id=? AND member_id=?', [mb_substr($zone, 0, 80), $ev, $mid]);
     }
 
+    /** Joueur affecté mais pas venu à l'événement. */
+    public function dsAbsent(string $ev, string $mid, bool $absent): void
+    {
+        $this->db->run('UPDATE ds_assign SET absent=? WHERE event_id=? AND member_id=?', [$absent ? 1 : 0, $ev, $mid]);
+    }
+
     public function dsReplaceAssign(string $ev, array $assign): void
     {
         $this->db->run('DELETE FROM ds_assign WHERE event_id=?', [$ev]);
@@ -499,7 +505,7 @@ final class Store
                 foreach (($e['signups'] ?? []) as $mid => $s) if (!empty($s['pref']) && in_array($s['pref'], self::PREFS, true))
                     $this->db->upsert('ds_signups', ['event_id' => (string)$id, 'member_id' => (string)$mid, 'pref' => $s['pref'], 'note' => (string)($s['note'] ?? ''), 'source' => 'officer', 'status' => 'ok', 'role_pref' => in_array($s['role'] ?? '', ['main', 'sub'], true) ? $s['role'] : ''], ['event_id', 'member_id']);
                 foreach (($e['assign'] ?? []) as $mid => $a) if (!empty($a['team']))
-                    $this->db->upsert('ds_assign', ['event_id' => (string)$id, 'member_id' => (string)$mid, 'team' => $a['team'], 'role' => ($a['role'] ?? 'main') === 'sub' ? 'sub' : 'main', 'zone' => (string)($a['zone'] ?? '')], ['event_id', 'member_id']);
+                    $this->db->upsert('ds_assign', ['event_id' => (string)$id, 'member_id' => (string)$mid, 'team' => $a['team'], 'role' => ($a['role'] ?? 'main') === 'sub' ? 'sub' : 'main', 'zone' => (string)($a['zone'] ?? ''), 'absent' => empty($a['absent']) ? 0 : 1], ['event_id', 'member_id']);
                 $n['ds']++;
             }
             return $n;

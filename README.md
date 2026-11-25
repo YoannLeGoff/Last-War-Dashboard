@@ -82,4 +82,6 @@ scripts/ftp.sh password   # copie le mot de passe 45 s pour le coller dans le se
 - **member** : consultation, « Ma semaine », inscription au Desert Storm.
 
 Un officer crée un **lien d'invitation** à usage unique (7 jours) depuis *Configuration → Membres → Compte* ; le même bouton sert pour un mot de passe oublié.
+
+Mot de passe perdu sans autre compte propriétaire (en local) : `php scripts/reset-password.php <identifiant>` (saisie masquée, ligne de commande uniquement).
 Toutes les autorisations sont vérifiées côté serveur (CSRF, sessions régénérées, limitation des tentatives de connexion, journal `audit_log`).

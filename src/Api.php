@@ -26,7 +26,7 @@ final class Api
         'settings.set' => self::OFFICER, 'settings.lists' => self::OFFICER,
         'ds.create' => self::OFFICER, 'ds.delete' => self::OFFICER, 'ds.field' => self::OFFICER, 'ds.plan' => self::OFFICER,
         'ds.pref' => self::OFFICER, 'ds.note' => self::OFFICER, 'ds.review' => self::OFFICER, 'ds.put' => self::OFFICER,
-        'ds.role' => self::OFFICER, 'ds.zone' => self::OFFICER, 'ds.dispatch' => self::OFFICER, 'ds.zones' => self::OFFICER,
+        'ds.role' => self::OFFICER, 'ds.absent' => self::OFFICER, 'ds.zone' => self::OFFICER, 'ds.dispatch' => self::OFFICER, 'ds.zones' => self::OFFICER,
         'user.invite' => self::OFFICER, 'user.role' => self::OFFICER, 'user.delete' => self::OFFICER,
     ];
 
@@ -61,7 +61,7 @@ final class Api
             'settings' => $this->store->settings(),
             'members' => $this->membersFor($officer) ?: new stdClass(),
             'weeks' => $this->weeksFor($user, $officer) ?: new stdClass(),
-            'ds' => $this->dsFrom() ?: new stdClass(),
+            'ds' => $this->dsFrom($officer) ?: new stdClass(),
             'today' => date('Y-m-d'),
             'tz' => date_default_timezone_get(),
             'prefs' => $this->prefs((int)$user['id']),
@@ -76,9 +76,11 @@ final class Api
     }
 
     /** Desert Storm à partir du dimanche de la première semaine affichée. */
-    private function dsFrom(): array
+    private function dsFrom(bool $officer = true): array
     {
         $E = $this->store->ds();
+        // les absences sont internes aux R4/R5
+        if (!$officer) foreach ($E as &$e) { foreach ($e['assign'] as &$a) unset($a['absent']); unset($a); } unset($e);
         $start = (string)($this->store->settings()['startWeek'] ?? '');
         if ($start === '') return $E;
         $from = Rules::tDate($start, 0)->format('Y-m-d');
@@ -354,8 +356,13 @@ final class Api
                     $this->member(['member' => $v]);
                     // un exclu (§5.3 sur S-1) ne peut pas être choisi
                     $wk = self::week($p);
-                    $el = Rules::eligibility($S->data(), $wk);
+                    $data = $S->data();
+                    $el = Rules::eligibility($data, $wk);
                     if (isset($el['banned'][$v])) throw new ApiError('err_banned', 409);
+                    // une même personne ne peut pas être conducteur ET VIP dans la semaine
+                    $other = $f === 'conductor' ? 'vip' : 'conductor';
+                    foreach ($data['weeks'][$wk]['train'] ?? [] as $d)
+                        if ((string)($d[$other] ?? '') === $v) throw new ApiError('err_cond_vip', 409);
                 }
                 $S->setTrainField(self::week($p), self::int($p, 'day', 0, 6), $f, $v);
                 return null;
@@ -658,6 +665,7 @@ final class Api
                 $S->dsPut($this->event($p), $this->member($p), self::oneOf(self::str($p, 'team', 1), ['A', 'B', '']));
                 return null;
             case 'ds.role': $S->dsToggleRole($this->event($p), $this->member($p)); return null;
+            case 'ds.absent': $S->dsAbsent($this->event($p), $this->member($p), !empty($p['value'])); return null;
             case 'ds.zone': $S->dsZone($this->event($p), $this->member($p), self::str($p, 'value', 80)); return null;
             case 'ds.dispatch': {
                 $ev = $this->event($p);

@@ -4,6 +4,16 @@ Numérotation **X.Y.Z** : Z = correctif, Y = nouvelle fonctionnalité, X = chang
 Le numéro courant est dans [APP_VERSION](APP_VERSION) ; chaque version publiée a un tag git `vX.Y.Z`.
 Il s'affiche dans l'application, menu du compte, sous « Déconnexion ».
 
+## 1.3.0 — 25/11/2026
+- Connexion persistante : on reste connecté 30 jours sans visite (délai prolongé à chaque visite), même après fermeture du navigateur ou de l'application. Réglage `session_days` dans config.php.
+- Bouton « afficher le mot de passe » (œil) dans les champs mot de passe ; le texte se masque de nouveau après 10 s ou à l'envoi.
+- Résultats (R4+) : les tableaux de chaque jour VS et des dons sont toujours classés par score décroissant (l'ordre reste figé seulement pendant la saisie d'une case).
+- Trains : une même personne ne peut pas être conducteur ET VIP dans la semaine (bloqué à l'écran et par le serveur) ; avertissement quand quelqu'un est conducteur, ou VIP, plusieurs jours.
+- Desert Storm : les R4/R5 notent les joueurs affectés qui ne sont pas venus ; tableau de présence glissant sur les 5 dernières semaines (1 = venu, 0 = pas venu, vide = pas affecté) et compteur d'absences affiché pendant l'affectation. Visible des R4/R5 uniquement.
+- Desert Storm : « Composition des équipes », « Plan de la carte » et « Stratégie » sont pliables (état retenu sur l'appareil).
+- Mobile : l'application peut passer en paysage ; sur un téléphone en paysage, la barre du bas devient un menu burger.
+- Outil local `scripts/reset-password.php` pour réinitialiser le mot de passe d'un compte en ligne de commande.
+
 ## 1.2.1 — 23/11/2026
 - Versions logiques : numéro X.Y.Z affiché dans le menu du compte (avec le commit et la date de publication), cache de l'application nommé d'après la version, journal des versions.
 - GitHub Actions : les pushes ne lancent plus que les tests ; la publication se fait depuis le Mac (`scripts/ftp.sh deploy`) ou à la main dans GitHub (Run workflow).

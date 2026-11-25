@@ -14,11 +14,25 @@ final class Auth
     public static function startSession(): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) return;
-        $secure = (bool)(app_config()['secure_cookies'] ?? true);
+        $cfg = app_config();
+        $secure = (bool)($cfg['secure_cookies'] ?? true);
+        // Connexion persistante : le cookie survit à la fermeture du navigateur / de la PWA,
+        // et le délai repart de zéro à chaque visite (déconnexion seulement après N jours sans visite).
+        $lifetime = max(1, (int)($cfg['session_days'] ?? 30)) * 86400;
+        ini_set('session.gc_maxlifetime', (string)$lifetime);
+        // Fichiers de session à nous : le dossier temporaire partagé de l'hébergeur est purgé après 24 min.
+        $dir = APP_ROOT . '/data/sessions';
+        if (!is_dir($dir) && @mkdir($dir, 0700, true))
+            @file_put_contents($dir . '/.htaccess', "Require all denied\n");
+        if (is_dir($dir) && is_writable($dir)) session_save_path($dir);
         session_name('lwhq');
-        session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax']);
+        $params = ['path' => '/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax'];
+        session_set_cookie_params(['lifetime' => $lifetime] + $params);
         ini_set('session.use_strict_mode', '1');
         session_start();
+        // Prolonge le cookie à chaque requête d'un membre connecté (PHP ne le renvoie sinon qu'à la création).
+        if (!empty($_SESSION['uid']) && !headers_sent())
+            setcookie(session_name(), session_id(), ['expires' => time() + $lifetime] + $params);
     }
 
     public function user(): ?array

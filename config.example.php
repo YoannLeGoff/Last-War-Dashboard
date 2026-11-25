@@ -17,6 +17,8 @@ return [
     'timezone' => 'Europe/Paris',
     // Cookies de session « Secure » : true en production (HTTPS obligatoire)
     'secure_cookies' => true,
+    // Connexion persistante : jours sans visite avant de devoir se reconnecter (prolongée à chaque visite)
+    'session_days' => 30,
     // Jeton d'installation : requis pour ouvrir /install.php (laisser vide = installation désactivée)
     'setup_token' => '',
 ];

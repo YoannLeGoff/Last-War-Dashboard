@@ -62,7 +62,7 @@ final class Branding
     {
         return [
             'id' => '../', 'name' => 'QG Alliance — Last War', 'short_name' => 'QG Alliance', 'description' => 'QG Alliance — Last War',
-            'start_url' => '../', 'scope' => '../', 'display' => 'standalone', 'orientation' => 'portrait',
+            'start_url' => '../', 'scope' => '../', 'display' => 'standalone', 'orientation' => 'any',
             'background_color' => '#12161B', 'theme_color' => '#12161B',
             'icons' => [
                 ['src' => '../icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],

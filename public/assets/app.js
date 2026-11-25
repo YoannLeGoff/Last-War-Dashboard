@@ -87,11 +87,15 @@ const S = {
   me:null, accounts:{users:[],invites:{}}, csrf:"", auth:null,
   ui:{ tab:"accueil", r45:"trains", week:THIS_WEEK, dsId:null, bulkDay:"d1", msgLang:null }
 };
-try{ const lw=localStorage.getItem("lw_ui"); if(lw){ const o=JSON.parse(lw); if(o.msgLang&&LANG_CODES.includes(o.msgLang)) S.ui.msgLang=o.msgLang; } }catch(e){}
+try{ const lw=localStorage.getItem("lw_ui"); if(lw){ const o=JSON.parse(lw); if(o.msgLang&&LANG_CODES.includes(o.msgLang)) S.ui.msgLang=o.msgLang; if(o.fold&&typeof o.fold==="object") S.ui.fold=o.fold; } }catch(e){}
 // Identité : le pseudo rattaché au compte connecté
 const meId = () => { const id=(S.me&&S.me.member_id)||""; return S.members[id]?id:""; };
-function saveLocal(){ try{ localStorage.setItem("lw_ui",JSON.stringify({msgLang:S.ui.msgLang||""})); localStorage.setItem("lw_lang",LANG); }catch(e){} }
+function saveLocal(){ try{ localStorage.setItem("lw_ui",JSON.stringify({msgLang:S.ui.msgLang||"",fold:S.ui.fold||{}})); localStorage.setItem("lw_lang",LANG); }catch(e){} }
 const msgLang = () => S.ui.msgLang || LANG;
+// Blocs pliables (<details data-fold="clé">) : ouverts par défaut, état retenu sur l'appareil
+const foldOpen = k => (S.ui.fold||{})[k]===false ? "" : "open";
+document.addEventListener("toggle",e=>{ const d=e.target; if(!d.dataset||!d.dataset.fold) return;
+  const F=S.ui.fold||(S.ui.fold={}); const k=d.dataset.fold; if((F[k]!==false)===d.open) return; F[k]=d.open; saveLocal(); },true);
 
 /* ================= API ================= */
 class ApiErr extends Error{ constructor(key,status,data){ super(key); this.key=key; this.status=status; this.data=data||{}; } }
@@ -156,9 +160,11 @@ const dis = () => S.edit ? "" : "disabled";
 const isAct = m => !!m && m.active!==false && m.rank!=="EX";   // un EX n'est jamais actif
 const membersList = (activeOnly) => Object.entries(S.members).map(([id,m])=>({id,...m})).filter(m=>!activeOnly||isAct(m)).sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{sensitivity:"base"}));
 const mname = (id,lang) => (S.members[id]&&S.members[id].name) || (id?t("deleted",{},lang):"");
-function memberOptions(sel, allowEmpty=true, banned=null){
+// banned : exclus (grisés) ; taken : Map id→suffixe, grisés (déjà pris dans l'autre rôle) ; noted : Map id→suffixe, choix possible avec ⚠
+function memberOptions(sel, allowEmpty=true, banned=null, taken=null, noted=null){
   let h = allowEmpty?`<option value="">—</option>`:"";
-  for(const m of membersList(true)){ const b=banned&&banned.has(m.id); h+=`<option value="${esc(m.id)}" ${m.id===sel?"selected":""} ${b&&m.id!==sel?"disabled":""}>${b?"⛔ ":""}${esc(m.name)}${b?t("banned_opt"):""}</option>`; }
+  for(const m of membersList(true)){ const b=banned&&banned.has(m.id), tk=!b&&taken&&taken.get(m.id), nt=!b&&!tk&&noted&&noted.get(m.id);
+    h+=`<option value="${esc(m.id)}" ${m.id===sel?"selected":""} ${(b||tk)&&m.id!==sel?"disabled":""}>${b?"⛔ ":nt?"⚠ ":""}${esc(m.name)}${b?t("banned_opt"):tk||nt||""}</option>`; }
   if(sel && !isAct(S.members[sel])) h+=`<option value="${esc(sel)}" selected>${esc(mname(sel))}</option>`;
   return h;
 }
@@ -256,6 +262,8 @@ const ICO = {
   ds:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff:'<path d="M2 12s3.5-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.5 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 14.1a3 3 0 0 1 4.2-4.2M3 21L21 3"/>',
+  burger:'<path d="M4 6h16M4 12h16M4 18h16"/>', close:'<path d="M6 6l12 12M18 6L6 18"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   back:'<path d="M15 6l-6 6 6 6"/>', next:'<path d="M9 6l6 6-6 6"/>',
   drop:'<path d="M12 3.5c3.2 4 6 7.3 6 10.5a6 6 0 0 1-12 0c0-3.2 2.8-6.5 6-10.5z"/>',
@@ -274,6 +282,18 @@ function applyBrand(){
   const want = S.logoV ? `<img class="logo" src="api/?r=logo&v=${S.logoV}" alt="">` : LOGO_SVG;
   if(box.dataset.v!==String(S.logoV)){ box.innerHTML=want; box.dataset.v=String(S.logoV); }
 }
+/* Champ mot de passe avec bouton « afficher » : le texte réapparaît masqué après PW_PEEK_MS ou à l'envoi */
+const PW_PEEK_MS = 10000;
+function pwInput(id, attrs){
+  return `<div class="pwbox"><input id="${id}" type="password" ${attrs}><button type="button" class="pweye" data-act="pwPeek" data-for="${id}" aria-controls="${id}" aria-pressed="false" aria-label="${esc(t("pw_show"))}" title="${esc(t("pw_show"))}">${ico("eye")}</button></div>`;
+}
+function pwMask(inp, show){
+  const b=inp.parentElement.querySelector(".pweye"); clearTimeout(inp._peek);
+  inp.type = show ? "text" : "password";
+  if(b){ b.setAttribute("aria-pressed",String(show)); const l=t(show?"pw_hide":"pw_show"); b.setAttribute("aria-label",l); b.title=l; b.innerHTML=ico(show?"eyeoff":"eye"); }
+  if(show) inp._peek=setTimeout(()=>pwMask(inp,false),PW_PEEK_MS);
+}
+document.addEventListener("submit",e=>{ e.target.querySelectorAll?.(".pwbox input").forEach(i=>pwMask(i,false)); },true);
 /* ---------- connexion / invitation ---------- */
 // Sans connexion : uniquement le logo et le formulaire (la langue sert à lire l'écran)
 function authLogo(){ return `<div class="authlogo">${S.logoV?`<img src="api/?r=logo&v=${S.logoV}" alt="">`:EMBLEM_SVG}</div>`; }
@@ -290,14 +310,14 @@ function vAuthForm(){
       ${info.member?`<label>${t("inv_member")}</label><div class="chip ok" style="font-size:15px">${esc(info.member)}</div>`:""}
       <label for="invLogin">${t("login_user")}</label><input id="invLogin" name="username" autocomplete="username" value="${esc(info.reset?info.login:(A.login??info.member??""))}" ${info.reset?"readonly":""} maxlength="40" required>
       ${info.reset?"":`<div class="small muted">${t("inv_login_help")}</div>`}
-      <label for="invPass">${t("login_pass")}</label><input id="invPass" type="password" name="new-password" autocomplete="new-password" minlength="8" required>
-      <label for="invPass2">${t("inv_pass2")}</label><input id="invPass2" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="invPass">${t("login_pass")}</label>${pwInput("invPass",'name="new-password" autocomplete="new-password" minlength="8" required')}
+      <label for="invPass2">${t("inv_pass2")}</label>${pwInput("invPass2",'autocomplete="new-password" minlength="8" required')}
       <div class="small muted" style="margin-top:6px">${t("inv_help")}</div>
       ${err}<button class="btn pri" type="submit">${t("inv_btn")}</button></form></div>`;
   }
   return `<div class="auth"><form class="card" id="loginForm" autocomplete="on"><h2>${t("login_title")}</h2>
     <label for="lgUser">${t("login_user")}</label><input id="lgUser" name="username" autocomplete="username" value="${esc(A.login||"")}" required>
-    <label for="lgPass">${t("login_pass")}</label><input id="lgPass" type="password" name="password" autocomplete="current-password" required>
+    <label for="lgPass">${t("login_pass")}</label>${pwInput("lgPass",'name="password" autocomplete="current-password" required')}
     ${err}<button class="btn pri" type="submit">${t("login_btn")}</button>
     <p class="small muted" style="margin-bottom:0">${t("login_help")}</p></form></div>`;
 }
@@ -359,6 +379,11 @@ function renderChrome(){
   document.getElementById("tabbar").innerHTML = !logged || S.excluded ? ""
     : `<div class="tabs">${TABS.map(([k,l,ic])=>`<a href="#${k}" ${!r45&&S.ui.tab===k?'aria-current="page"':""}>${ico(ic)}<span>${t(l)}</span></a>`).join("")}</div>`;
   document.getElementById("tabbar").setAttribute("aria-label",t("nav_main"));
+  // téléphone en paysage : la barre du bas devient un menu burger (affiché par le CSS seulement dans ce cas)
+  const nb=document.getElementById("navBurger");
+  if(nb) nb.innerHTML = !logged || S.excluded ? ""
+    : `<button class="iconbtn" data-act="navMenu" aria-haspopup="true" aria-expanded="${S.ui.nav?"true":"false"}" aria-label="${esc(t("nav_main"))}">${ico(S.ui.nav?"close":"burger")}</button>`
+      + (S.ui.nav ? `<nav class="menu" aria-label="${esc(t("nav_main"))}">${TABS.map(([k,l,ic])=>`<a href="#${k}" data-act="navClose" ${!r45&&S.ui.tab===k?'aria-current="page"':""}>${ico(ic)} ${t(l)}</a>`).join("")}</nav>` : "");
 }
 function render(){
   const a=document.activeElement; const fid=a&&a.id; const sel=(a&&a.selectionStart!=null)?[a.selectionStart,a.selectionEnd]:null;
@@ -377,7 +402,7 @@ function render(){
   if(S.space==="r45"){
     if(!r45Allowed(S.ui.r45)) S.ui.r45="trains";   // Identité et Journal : propriétaire uniquement (le serveur vérifie aussi)
     const c=S.ui.r45;
-    h += S.ui.r45==="journal"?vAudit(): c==="identite"?vIdentity(): c==="trains"?vTrains()+vForecast(): c==="resultats"?vResults(): c==="membres"?vMembers(): c==="annonces"?vAnnAdmin(): c==="ds"?vDS(): vRules();
+    h += S.ui.r45==="journal"?vAudit(): c==="identite"?vIdentity(): c==="trains"?vTrains()+vForecast(): c==="resultats"?vResults(): c==="membres"?vMembers(): c==="annonces"?vAnnAdmin(): c==="ds"?vDS()+dsAttendance(): vRules();
   } else {
     const tab=S.ui.tab;
     h += tab==="train"?vAlliance(): tab==="vs"?vVS(): tab==="desert-storm"?vDS(): vHome();
@@ -747,11 +772,22 @@ function vTrains(){
   if(!trainVisible(wk)) h+=pubHidden();
   else {
   h+=`<div class="days">`;
+  // jours de la semaine où chacun est conducteur / VIP
+  const condDays=new Map(), vipDays=new Map(), sd=j=>dayName(tDate(wk,j),LANG,"short");
+  for(let j=0;j<7;j++){ const x=tr[TK[j]]||{};
+    if(x.conductor){ if(!condDays.has(x.conductor)) condDays.set(x.conductor,[]); condDays.get(x.conductor).push(j); }
+    if(x.vip){ if(!vipDays.has(x.vip)) vipDays.set(x.vip,[]); vipDays.get(x.vip).push(j); } }
+  // libellés « (VIP lun., mer.) » ; skip = jour à ne pas citer (le jour affiché)
+  const tagMap=(days,key,skip)=>{ const o=new Map(); for(const [id,js] of days){ const l=js.filter(j=>j!==skip); if(l.length) o.set(id,t(key,{d:l.map(sd).join(", ")})); } return o; };
+  // conducteur ET VIP dans la semaine : interdit (grisé) ; même rôle un autre jour : permis, avec avertissement
+  const condOf=tagMap(condDays,"opt_is_cond",-1), vipOf=tagMap(vipDays,"opt_is_vip",-1);
   for(let i=0;i<7;i++){
     const d=tr[TK[i]]||{}; const dt=tDate(wk,i);
+    const both=id=>id&&condDays.has(id)&&vipDays.has(id)?`<span class="chip bad">${t("cond_and_vip")}</span>`:"";
+    const again=(id,days,key)=>{ const l=S.edit&&id&&days.has(id)?days.get(id).filter(j=>j!==i):[]; return l.length?`<span class="chip warn">⚠ ${t(key,{d:l.map(sd).join(", ")})}</span>`:""; };
     h+=`<div class="day ${i===ti?"today":""}"><div class="dname">${dayName(dt)} <span class="muted small">${ddmm(dt)}</span>${i===ti?` <span class="chip ok">${t("today")}</span>`:""}</div>
-      <label>${t("conductor")} ${el.banned.has(d.conductor)?`<span class="chip bad">${t("not_reached")}</span>`:""}</label><select id="tc_${i}" data-act="train" data-d="${TK[i]}" data-f="conductor" ${dis()}>${memberOptions(d.conductor,true,el.banned)}</select>
-      <label>${t("vip_seat")} ${el.banned.has(d.vip)?`<span class="chip bad">${t("not_reached")}</span>`:""}</label><select id="tv_${i}" data-act="train" data-d="${TK[i]}" data-f="vip" ${dis()}>${memberOptions(d.vip,true,el.banned)}</select>
+      <label>${t("conductor")} ${el.banned.has(d.conductor)?`<span class="chip bad">${t("not_reached")}</span>`:""}${both(d.conductor)}${again(d.conductor,condDays,"also_cond")}</label><select id="tc_${i}" data-act="train" data-d="${TK[i]}" data-f="conductor" ${dis()}>${memberOptions(d.conductor,true,el.banned,vipOf,tagMap(condDays,"opt_is_cond",i))}</select>
+      <label>${t("vip_seat")} ${el.banned.has(d.vip)?`<span class="chip bad">${t("not_reached")}</span>`:""}${both(d.vip)}${again(d.vip,vipDays,"also_vip")}</label><select id="tv_${i}" data-act="train" data-d="${TK[i]}" data-f="vip" ${dis()}>${memberOptions(d.vip,true,el.banned,condOf,tagMap(vipDays,"opt_is_vip",i))}</select>
       <label>${t("note")}</label><input id="tn_${i}" data-act="train" data-d="${TK[i]}" data-f="note" value="${esc(d.note||"")}" placeholder="${S.edit?esc(t("note_ph")):""}" ${dis()}></div>`;
   }
   h+=`</div>`;
@@ -1005,9 +1041,12 @@ function lockNote(wk,sl){ const L=lockOf(wk,sl); if(!L||!S.edit) return "";
   return `<div class="banner info small">${ico("lock","lockhint")} ${esc(t("lock_by",{d:pubWhen(L.at),u:L.by||"?"}))}. ${t("lock_unlock_hint")}</div>`; }
 const rankChip = m => m.rank==="R4"||m.rank==="R5"||m.rank==="EX"?` <span class="chip ${m.rank}">${m.rank}</span>`:"";
 // ordre des lignes figé tant que l'accordéon reste ouvert (la ligne ne saute pas pendant la saisie)
+// Classement par score décroissant (puis pseudo), recalculé à chaque affichage ;
+// figé seulement pendant la saisie dans une case du tableau, pour que les lignes ne bougent pas sous le curseur.
 function rowOrder(key,list,score){
   const C=S.ui.resOrd||(S.ui.resOrd={});
-  if(!C[key]) C[key]=list.slice().sort((a,b)=>score(b)-score(a)||(a.name||"").localeCompare(b.name||"")).map(m=>m.id);
+  const typing=document.activeElement&&document.activeElement.matches&&document.activeElement.matches(".restbl input.cell");
+  if(!C[key]||!typing) C[key]=list.slice().sort((a,b)=>score(b)-score(a)||(a.name||"").localeCompare(b.name||"")).map(m=>m.id);
   const ids=C[key].filter(id=>list.some(m=>m.id===id)); for(const m of list) if(!ids.includes(m.id)) ids.push(m.id);
   return ids.map(id=>list.find(m=>m.id===id));
 }
@@ -1439,7 +1478,7 @@ function dsMap(ev){
   const legend=DS_MAP.filter(b=>names.includes(b.n)).map(b=>{ const A=cnt(b.n,"A"), B=cnt(b.n,"B"), fx=seen.has(b.k)?"":bldFx(b.n); seen.add(b.k);
     return `<li><b class="mk" style="color:${col[b.k]}">${b.c}</b><span class="ln"><b>${esc(tb(b.n))}</b>${fx}</span>${A||B?`<span class="lc"><span class="chip A">A ${A}</span><span class="chip B">B ${B}</span></span>`:""}</li>`; }).join("");
   const wells=names.includes("Champs de puits de pétrole")?`<li><b class="mk">P</b><span class="ln"><b>${esc(tb("Champs de puits de pétrole"))}</b><div class="bfx">${t("map_wells")}</div></span></li>`:"";
-  return `<details class="card" open><summary><span class="sumtitle">${t("map_title")}</span></summary>${svg}<ul class="maplegend">${legend}${wells}</ul><p class="hint" style="margin-bottom:0">${t("map_note")}</p></details>`;
+  return `<details class="card" data-fold="dsMap" ${foldOpen("dsMap")}><summary><span class="sumtitle">${t("map_title")}</span></summary>${svg}<ul class="maplegend">${legend}${wells}</ul><p class="hint" style="margin-bottom:0">${t("map_note")}</p></details>`;
 }
 // Rappel des règles de l'événement (guide)
 function dsRules(ev){ return `<details class="card"><summary><span class="sumtitle">${t("dsr_title")}</span></summary><ul class="dsrules">${["dsr_vote","dsr_match","dsr_prio1","dsr_prio2","dsr_points","dsr_rewards"].map(k=>`<li>${t(k,{d:ev?dsCloseLbl(ev):""})}</li>`).join("")}</ul></details>`; }
@@ -1526,24 +1565,28 @@ function vDS(){
 
   const as=ev.assign||{};
   const team=(T)=>Object.entries(as).filter(([mid,a])=>a&&a.team===T&&S.members[mid]).map(([mid,a])=>({mid,...a,power:Number(S.members[mid].power)||0})).sort((a,b)=>(a.role==="sub")-(b.role==="sub")||b.power-a.power);
+  const attEvs=S.isAdmin?dsAttEvents():[];
   const pool=Object.entries(su).filter(([mid,s])=>isIn(s) && S.members[mid] && !(as[mid]&&as[mid].team)).map(([mid,s])=>({mid,pref:s.pref,role:s.role,power:Number(S.members[mid].power)||0})).sort((a,b)=>b.power-a.power);
-  h+=`<div class="card"><h2>${t("comp_title")}<span class="spacer"></span>${S.edit?`<button class="btn pri" data-act="autoDispatch">${t("auto_dispatch")}</button><button class="btn" data-act="autoZones">${t("auto_zones")}</button>`:""}</h2>
+  h+=`<details class="card" data-fold="dsComp" ${foldOpen("dsComp")}><summary><span class="sumtitle">${t("comp_title")}</span></summary>
+    ${S.edit?`<div class="row" style="margin-bottom:8px"><button class="btn pri" data-act="autoDispatch">${t("auto_dispatch")}</button><button class="btn" data-act="autoZones">${t("auto_zones")}</button></div>`:""}
     <p class="muted small" style="margin-top:0">${S.edit?t("comp_help_admin",{m:S.settings.dsMain,s:S.settings.dsSubs}):t("comp_help_ro")}</p>`;
-  if(pool.length) h+=`<h3>${t("pool_title",{n:pool.length})}</h3>${pool.map(x=>`<div class="mrow"><span class="nm">${esc(mname(x.mid))} <span class="chip ${x.pref==="AB"?"":x.pref}">${esc(prefLabel(x.pref))}</span> ${roleChip(x.role)}</span><span class="muted small">${fmt(x.power)}</span>${S.edit?`<button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="A">→ A</button><button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="B">→ B</button>`:""}</div>`).join("")}`;
+  if(pool.length) h+=`<h3>${t("pool_title",{n:pool.length})}</h3>${pool.map(x=>`<div class="mrow"><span class="nm">${esc(mname(x.mid))} <span class="chip ${x.pref==="AB"?"":x.pref}">${esc(prefLabel(x.pref))}</span> ${roleChip(x.role)}${S.edit?dsAbsChip(x.mid,attEvs):""}</span><span class="muted small">${fmt(x.power)}</span>${S.edit?`<button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="A">→ A</button><button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="B">→ B</button>`:""}</div>`).join("")}`;
   h+=`<div class="grid2" style="margin-top:10px">`;
   for(const T of ["A","B"]){
     const tm=team(T); const main=tm.filter(x=>x.role!=="sub"), subs=tm.filter(x=>x.role==="sub");
     const pw=main.reduce((a,x)=>a+x.power,0);
     h+=`<div class="card team ${T}" style="margin:0"><h2>${t("team",{t:T})} <span class="cnt">${esc(ev["time"+T]?stClock(ev.date,ev["time"+T]):"")}${ev["opp"+T]?" · vs "+esc(ev["opp"+T]):""}</span><span class="spacer"></span><span class="cnt ${main.length>S.settings.dsMain?"over":""}">${main.length}/${S.settings.dsMain} ${t("tit_short")}</span><span class="cnt ${subs.length>S.settings.dsSubs?"over":""}">${subs.length}/${S.settings.dsSubs} ${t("sub_short")}</span></h2>
-      <div class="muted small">${t("main_power")} <b>${fmt(pw)}</b></div>`;
+      <div class="muted small">${t("main_power")} <b>${fmt(pw)}</b>${S.isAdmin&&tm.some(x=>x.absent)?` · <span class="chip bad">${t("ds_absent_n",{n:tm.filter(x=>x.absent).length})}</span>`:""}</div>`;
     for(const [lab,arr] of [[t("mains"),main],[t("subs"),subs]]){
       h+=`<h3>${lab}</h3>`;
       if(!arr.length) h+=`<div class="muted small">—</div>`;
       for(const x of arr){
-        h+=`<div class="mrow"><span class="nm">${esc(mname(x.mid))} <span class="muted small">${fmt(x.power)}</span></span>`;
+        const ab=S.isAdmin&&x.absent;
+        h+=`<div class="mrow ${ab?"absent":""}"><span class="nm">${esc(mname(x.mid))} <span class="muted small">${fmt(x.power)}</span>${ab&&!S.edit?` <span class="chip bad">${t("ds_absent")}</span>`:""}${S.edit?dsAbsChip(x.mid,attEvs):""}</span>`;
         if(S.edit){
           h+=`<select id="z_${esc(x.mid)}" data-act="zone" data-m="${esc(x.mid)}"><option value="">${t("post_ph")}</option>${S.settings.buildings.map(b=>`<option value="${esc(b.n)}" ${x.zone===b.n?"selected":""}>${esc(tb(b.n))}</option>`).join("")}</select>
             <button class="btn sm" data-act="role" data-m="${esc(x.mid)}" title="${esc(t("role_tt"))}">${x.role==="sub"?t("to_main"):t("to_sub")}</button>
+            <button class="btn sm absbtn" data-act="dsAbsent" data-m="${esc(x.mid)}" aria-pressed="${!!x.absent}" title="${esc(t("ds_absent_tt"))}">${t("ds_absent")}</button>
             <button class="btn sm" data-act="put" data-m="${esc(x.mid)}" data-t="${T==="A"?"B":"A"}" title="${esc(t("swap_tt"))}">⇄</button>
             <button class="btn sm danger" data-act="put" data-m="${esc(x.mid)}" data-t="" title="${esc(t("remove_tt"))}">✕</button>`;
         } else if(x.zone) h+=`<span class="chip">${esc(tb(x.zone))}</span>`;
@@ -1552,10 +1595,10 @@ function vDS(){
     }
     h+=`</div>`;
   }
-  h+=`</div></div>`;
+  h+=`</div></details>`;
 
   h+=dsMap(ev);
-  h+=`<div class="card"><h2>${t("strat_title")}</h2><div class="grid2">`;
+  h+=`<details class="card" data-fold="dsStrat" ${foldOpen("dsStrat")}><summary><span class="sumtitle">${t("strat_title")}</span></summary><div class="grid2">`;
   for(const T of ["A","B"]){
     const tm=team(T).filter(x=>x.role!=="sub");
     h+=`<div><h3 style="color:var(--${T})">${t("team_posts",{t:T})}</h3><div class="bld">`;
@@ -1573,10 +1616,44 @@ function vDS(){
     });
     h+=`<label class="small muted" style="display:block;margin-top:8px">${t("result")}</label><input id="res_${T}" data-act="dsRes" data-t="${T}" value="${esc((ev.result&&ev.result[T])||"")}" placeholder="${S.edit?esc(t("result_ph")):""}" style="width:100%" ${dis()}></div>`;
   }
-  h+=`</div></div>`;
+  h+=`</div></details>`;
   if(S.edit) h+=msgCard("ann_title","dsMsg",dsMessage(ev,msgLang()),14);
   h+=dsRules(ev);
   return h;
+}
+/* ---------- Présence Desert Storm : fenêtre glissante des 5 dernières semaines (R4/R5) ---------- */
+const DS_ATT_WEEKS = 5;
+// événements passés (ou du jour) des 5 dernières semaines, du plus ancien au plus récent
+function dsAttEvents(){ const from=isoDay(tDate(weekShift(THIS_WEEK,-(DS_ATT_WEEKS-1)),0)), today=todayIso();
+  return dsList().filter(e=>e.date&&e.date>=from&&e.date<=today).reverse(); }
+// case d'un joueur pour un événement : null = pas affecté (vide), 0 = affecté mais pas venu, 1 = venu
+function dsAttCell(ev,mid){ const a=(ev.assign||{})[mid]; return a&&a.team ? (a.absent?0:1) : null; }
+function dsAbsCount(mid,evs=dsAttEvents()){ return evs.filter(e=>dsAttCell(e,mid)===0).length; }
+function dsAbsChip(mid,evs){ const n=S.isAdmin?dsAbsCount(mid,evs):0;
+  return n?` <span class="chip bad" title="${esc(t("att_abs_tt",{n,w:DS_ATT_WEEKS}))}">${t("att_abs_short",{n})}</span>`:""; }
+function dsAttendance(){
+  if(!S.isAdmin) return "";
+  const evs=dsAttEvents(), open=!!S.ui.dsAtt;
+  const rows=membersList(true).map(m=>{ const c=evs.map(e=>dsAttCell(e,m.id));
+    return {m,c,abs:c.filter(x=>x===0).length,pres:c.filter(x=>x===1).length}; })
+    .sort((a,b)=>b.abs-a.abs||b.pres-a.pres||(a.m.name||"").localeCompare(b.m.name||""));
+  const nAbs=rows.filter(r=>r.abs).length;
+  const sum=!evs.length?`<span class="muted">${t("att_none")}</span>`
+    :`${t("att_sum",{e:evs.length})}${nAbs?` · <span class="bad">${t("att_sum_abs",{n:nAbs})}</span>`:""}`;
+  let h=`<section class="racc ${open?"open":""}"><div class="racc-h"><button class="racc-tg" data-act="dsAtt" aria-expanded="${open}"><span class="chev" aria-hidden="true">${ico("next")}</span><span class="racc-t">${t("att_title",{w:DS_ATT_WEEKS})}</span><span class="racc-sum">${sum}</span></button></div>`;
+  if(open){
+    h+=`<div class="racc-b">`;
+    if(!evs.length) h+=`<p class="muted">${t("att_none")}</p>`;
+    else {
+      h+=`<p class="muted small">${t("att_legend")}</p><div class="tbl-wrap"><table class="restbl atttbl"><tr><th>${t("member")}</th>${evs.map(e=>`<th class="n">${esc(ddmmIso(e.date))}</th>`).join("")}<th class="n">${t("att_col_abs")}</th></tr>`;
+      for(const r of rows){
+        h+=`<tr class="${r.m.id===meId()?"merow":""}"><td>${esc(r.m.name)}${rankChip(r.m)}</td>${r.c.map(x=>`<td class="n">${x===null?"":x===0?`<span class="chip bad">0</span>`:`<span class="chip ok">1</span>`}</td>`).join("")}<td class="n">${r.abs?`<b class="bad">${r.abs}</b>`:`<span class="muted">0</span>`}</td></tr>`;
+      }
+      h+=`</table></div>`;
+    }
+    h+=`</div>`;
+  }
+  return h+`</section>`;
 }
 function dsMessage(ev,L){
   const as=ev.assign||{};
@@ -1658,6 +1735,10 @@ function untb(name){
 const wkP = () => ({week:S.ui.week});
 // le menu du compte se ferme au clic ailleurs et à chaque changement de page
 document.addEventListener("click",e=>{ if(S.ui.menu && !e.target.closest("#meChip")){ S.ui.menu=false; renderChrome(); } },true);
+document.addEventListener("click",e=>{ if(S.ui.nav && !e.target.closest("#navBurger")){ S.ui.nav=false; renderChrome(); } },true);
+document.addEventListener("keydown",e=>{ if(e.key==="Escape" && S.ui.nav){ S.ui.nav=false; renderChrome(); document.querySelector("#navBurger .iconbtn")?.focus(); } });
+// retour en portrait : on referme le menu burger
+matchMedia("(orientation:landscape) and (max-height:540px)").addEventListener?.("change",e=>{ if(!e.matches && S.ui.nav){ S.ui.nav=false; renderChrome(); } });
 function fromHash(){
   let h=location.hash.slice(1);
   if(h.startsWith("invite=")) return;
@@ -1666,7 +1747,7 @@ function fromHash(){
   h=legacy[h]||h;
   if(h.startsWith("r45-")){ const c=h.slice(4); if(R45.some(x=>x[0]===c)){ S.space="r45"; S.ui.r45=r45Allowed(c)?c:"trains"; } }
   else if(TABS.some(x=>x[0]===h)){ S.space="public"; S.ui.tab=h; }
-  S.ui.menu=false;
+  S.ui.menu=false; S.ui.nav=false;
   window.scrollTo(0,0);
   render();
 }
@@ -1703,6 +1784,8 @@ document.addEventListener("click",async e=>{
   else if(a==="tzToggle"){ savePrefs({mode:isST()?"local":"st"}); }
   else if(a==="menu"){ S.ui.menu=!S.ui.menu; renderChrome(); }
   else if(a==="menuClose"){ S.ui.menu=false; }
+  else if(a==="navMenu"){ S.ui.nav=!S.ui.nav; S.ui.menu=false; renderChrome(); }
+  else if(a==="navClose"){ S.ui.nav=false; renderChrome(); }
   else if(a==="pwaInstall"){ const ev=PWA.evt; PWA.evt=null; renderChrome(); if(ev){ ev.prompt(); try{ const c=await ev.userChoice; if(c&&c.outcome==="accepted") toast(t("pwa_installed"),"ok"); }catch(_){} } }
   else if(a==="pwaReload"){ location.reload(); }
   else if(a==="pwaIosHide"){ try{ localStorage.setItem("lw_ios_hint","0"); }catch(_){} render(); }
@@ -1711,6 +1794,7 @@ document.addEventListener("click",async e=>{
     Object.assign(S,{me:null,ready:false,auth:{mode:"login"},members:{},weeks:{},ds:{},groups:{},notes:{},accounts:{users:[],invites:{}},space:"public"});
     S.settings={...DEFAULT_SETTINGS,color:S.settings.color}; S.ui.tab="accueil";
     history.replaceState(null,"",location.pathname); render(); }
+  else if(a==="pwPeek"){ const i=document.getElementById(b.dataset.for); if(i){ pwMask(i,i.type==="password"); i.focus(); } }
   else if(a==="toLogin"){ history.replaceState(null,"",location.pathname); S.auth={mode:"login"}; render(); }
   else if(a==="copyInv"){ copyText(document.getElementById("invLink").value); }
   else if(a==="closeInv"){ S.ui.invite=null; render(); }
@@ -1804,6 +1888,8 @@ document.addEventListener("click",async e=>{
   }
   else if(a==="put"){ await api("ds.put",{event:S.ui.dsId,member:b.dataset.m,team:b.dataset.t}); }
   else if(a==="role"){ await api("ds.role",{event:S.ui.dsId,member:b.dataset.m}); }
+  else if(a==="dsAtt"){ S.ui.dsAtt=!S.ui.dsAtt; render(); }
+  else if(a==="dsAbsent"){ await api("ds.absent",{event:S.ui.dsId,member:b.dataset.m,value:b.getAttribute("aria-pressed")!=="true"}); }
   else if(a==="autoDispatch") autoDispatch();
   else if(a==="autoZones") autoZones();
   else if(a==="saveLists"){
