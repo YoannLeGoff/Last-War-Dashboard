@@ -109,12 +109,12 @@ async function http(route, body){
   if(!r.ok) throw new ApiErr(j.error||"w_err", r.status, j);
   return j;
 }
-function errText(e){ const k=(e&&e.key)||"w_err"; if(k==="err_don_week"&&e.data&&e.data.week) return t(k,{w:rangeLbl(e.data.week)}); const s=t(k); return s===k?t("w_err"):s; }
+function errText(e){ const k=(e&&e.key)||"w_err"; if(k==="err_don_week"&&e.data&&e.data.week) return t(k,{w:rangeLbl(e.data.week)}); const s=t(k,e.data||{}); return s===k?t("w_err"):s; }
 // Charge tout l'état de l'alliance
 async function load(){
   const j=await http("state");
   S.settings={...DEFAULT_SETTINGS,...j.settings}; S.members=j.members||{}; S.weeks=j.weeks||{}; S.ds=j.ds||{};
-  S.me=j.me; S.accounts=j.accounts||{users:[],invites:{}}; S.groups=j.groups||{}; S.notes=j.notes||{};
+  S.me=j.me; S.photos=j.photos||[]; S.myPhotos=j.myPhotos||[]; S.accounts=j.accounts||{users:[],invites:{}}; S.groups=j.groups||{}; S.notes=j.notes||{};
   S.imp=j.impersonating||null; S.tz=j.tz||""; S.prefs=j.prefs||{tz:"",mode:"st"};      // « voir comme » (propriétaire, lecture seule)
   S.excluded=!!j.excluded;          // ancien membre (EX) : message seulement
   S.version=j.version||"";
@@ -245,7 +245,7 @@ function conductorCount(mid, upto, n=8){
 // Espace alliance : Accueil (ce qui me concerne), Alliance (vue générale), Desert Storm, Résultats
 const TABS=[["accueil","nav_home","home"],["vs","nav_vs","vs"],["train","nav_train","train"],["desert-storm","nav_ds","ds"]];
 // Espace R4/R5 : toute la saisie et la gestion
-const R45=[["trains","r45_trains"],["resultats","r45_results"],["membres","r45_members"],["annonces","r45_ann"],["ds","r45_ds"],["regles","r45_rules"],["identite","r45_identity"],["journal","r45_audit"]];
+const R45=[["trains","r45_trains"],["resultats","r45_results"],["membres","r45_members"],["photos","r45_photos"],["annonces","r45_ann"],["ds","r45_ds"],["regles","r45_rules"],["identite","r45_identity"],["journal","r45_audit"]];
 // rubriques réservées au propriétaire (admin), affichées en fin de menu sous forme d'icônes
 const R45_OWNER={identite:"drop",journal:"book"};
 const r45Allowed = k => !R45_OWNER[k] || S.isOwner;
@@ -263,6 +263,7 @@ const ICO = {
   shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff:'<path d="M2 12s3.5-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.5 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 14.1a3 3 0 0 1 4.2-4.2M3 21L21 3"/>',
+  bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   burger:'<path d="M4 6h16M4 12h16M4 18h16"/>', close:'<path d="M6 6l12 12M18 6L6 18"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   back:'<path d="M15 6l-6 6 6 6"/>', next:'<path d="M9 6l6 6-6 6"/>',
@@ -402,13 +403,14 @@ function render(){
   if(S.space==="r45"){
     if(!r45Allowed(S.ui.r45)) S.ui.r45="trains";   // Identité et Journal : propriétaire uniquement (le serveur vérifie aussi)
     const c=S.ui.r45;
-    h += S.ui.r45==="journal"?vAudit(): c==="identite"?vIdentity(): c==="trains"?vTrains()+vForecast(): c==="resultats"?vResults(): c==="membres"?vMembers(): c==="annonces"?vAnnAdmin(): c==="ds"?vDS()+dsAttendance(): vRules();
+    h += S.ui.r45==="journal"?vAudit(): c==="identite"?vIdentity(): c==="trains"?vTrains()+vForecast(): c==="resultats"?vResults(): c==="membres"?vMembers(): c==="photos"?vPhotos(): c==="annonces"?vAnnAdmin(): c==="ds"?vDS()+dsAttendance(): vRules();
   } else {
     const tab=S.ui.tab;
     h += tab==="train"?vAlliance(): tab==="vs"?vVS(): tab==="desert-storm"?vDS(): vHome();
   }
   app.innerHTML=h;
   restoreFocus(fid,sel,typed);
+  phGrow(document.getElementById("phText"));
 }
 function restoreFocus(fid,sel,typed){
   if(fid && fid!=="langSel"){ const el=document.getElementById(fid); if(el){ if(typed!=null && el.value!==typed && !el.readOnly) el.value=typed; el.focus(); if(sel&&el.setSelectionRange) try{el.setSelectionRange(sel[0],sel[1]);}catch(e){} } }
@@ -614,7 +616,9 @@ function vHome(){
     }
     h+=`<section class="card"><h2>Desert Storm<span class="spacer"></span><span class="chip">${esc(dsDate(ev.date))}</span></h2>${body}${cta}</section>`;
   }
-  // 7. Rampage Boss (un dimanche sur deux), en bas de l'accueil
+  // 7. Ma dernière photo de l'alliance (rang, puissance, évolution depuis la précédente)
+  h+=myPhotoCard();
+  // 8. Rampage Boss (un dimanche sur deux), en bas de l'accueil
   h+=rampageCard(wk);
   return h;
 }
@@ -1222,7 +1226,7 @@ function logoUpload(file){
 /* ---------- ESPACE R4+ : JOURNAL D'AUDIT (propriétaire) ---------- */
 const AU_CATS=[["","au_all"],["access","au_cat_access"],["entry","au_cat_entry"],["admin","au_cat_admin"],["denied","au_cat_denied"]];
 function auditCat(a){ if(["login","login.fail","logout","invite.accept","export","impersonate.start","impersonate.stop","install"].includes(a)) return "access";
-  if(a==="denied") return "denied"; if(/^(vs|don|book|mvp|forecast|ds|rampage)\./.test(a)||a==="train.set"||a==="train.generate") return "entry"; return "admin"; }
+  if(a==="denied") return "denied"; if(/^(vs|don|book|mvp|forecast|ds|rampage|photo)\./.test(a)||a==="train.set"||a==="train.generate") return "entry"; return "admin"; }
 async function auditLoad(more){
   const A=S.ui.audit; A.loading=true; render();
   const last=more&&A.rows.length?A.rows[A.rows.length-1].id:null;
@@ -1372,13 +1376,113 @@ function delMemberForm(list){
     <input id="delConfirm" autocomplete="off" style="width:100%;margin:6px 0 12px">
     <button type="button" class="btn danger-solid" id="delBtn" data-act="delMem" data-m="${esc(sel)}" disabled>${t("del_btn")}</button>`:""}</section>`;
 }
+/* ---------- Photos de l'alliance : relevé daté rang + puissance (R4/R5), repris sur les fiches et l'accueil ---------- */
+const phAtLbl = at => at ? `${at.slice(8,10)}/${at.slice(5,7)}/${at.slice(0,4)} ${at.slice(11,16)}` : "";
+// maintenant, dans le fuseau de l'alliance (celui du serveur), au format datetime-local
+function phNow(){ try{ const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:S.tz||undefined,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; }catch(e){ return new Date().toISOString().slice(0,16); } }
+// nombre de lignes non vides collées (pour vérifier que tout le jeu de données est là)
+const phCountLbl = txt => { const n=String(txt||"").split(/\r?\n/).filter(l=>l.trim()).length; return n?t("ph_count",{n}):""; };
+// zone de collage : grandit avec le contenu (jusqu'à 70 % de l'écran, ensuite elle défile)
+function phGrow(el){ if(!el) return; el.style.height="auto"; el.style.height=Math.min(el.scrollHeight+4, Math.round(innerHeight*.7))+"px"; }
+const PH_ST = {"":"ok", unknown:"warn", dup:"bad", format:"bad", rank:"bad", power:"bad", hq:"bad"};
+// rapprochement de pseudos : minuscules, sans espaces ni ponctuation, puis distance d'édition
+const phNorm = s => String(s||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/^\[.*?\]\s*/,"").replace(/[^\p{L}\p{N}]/gu,"");
+function phDist(a,b){ const m=a.length,n=b.length; if(!m||!n) return m||n; let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){ const c=[i]; for(let j=1;j<=n;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=c; } return p[n]; }
+function phSuggest(name,pool){ const x=phNorm(name); if(!x) return [];
+  return pool.map(m=>{ const y=phNorm(m.name); const d=y===x?0:(y.includes(x)||x.includes(y))?1:phDist(x,y); return {m,d}; })
+    .filter(o=>o.d<=Math.max(2,Math.floor(x.length/4))).sort((a,b)=>a.d-b.d).slice(0,3).map(o=>o.m); }
+// explication d'une ligne ignorée (format, rang, puissance, QG, doublon)
+const phWhy = r => r.why==="dup" ? t("ph_why_dup",{name:r.name,first:r.dupOf||"?"}) : t("ph_why_"+r.why);
+function phBadBox(bad){
+  return `<div class="phbad-wrap"><h3>${ico("alert","",3)} ${t("ph_bad_title",{n:bad.length})}</h3><p class="muted small" style="margin:0 0 6px">${t("ph_bad_fix")}</p>
+    ${bad.map(r=>`<div class="phbad"><div><b>${t("ph_bad_line",{n:r.n})}</b> · <span class="chip bad">${t("ph_st_"+r.why)}</span></div>
+      <code dir="ltr">${esc(r.line)}</code><div class="small">${esc(phWhy(r))}</div></div>`).join("")}</div>`;
+}
+// pseudos téléversés sans fiche membre : rattacher à un membre, corriger le pseudo, ou créer le membre
+function phUnknownBox(unk,prev){
+  const used=new Set(prev.filter(r=>r.mid).map(r=>r.mid)), pool=membersList(true).filter(m=>!used.has(m.id));
+  let h=`<div class="phfix-wrap"><h3>${ico("alert","",3)} ${t("ph_nf_title",{n:unk.length})}</h3>`;
+  for(const r of unk){
+    const sug=phSuggest(r.name,pool), rest=pool.filter(m=>!sug.includes(m));
+    const data=[r.rank,r.hq?t("my_photo_hq",{n:r.hq}):"",r.power?fmtDmg(r.power):""].filter(Boolean).join(" · ");
+    h+=`<div class="phfix"><p><b>${t("ph_nf_msg",{name:esc(r.name)})}</b> <span class="muted small">${t("ph_nf_line",{n:r.n})} · ${esc(data)}</span></p>
+      <div class="phfix-opts">
+        <div><label class="small muted" for="phLink_${r.n}">${t("ph_nf_link")}</label>
+          <select id="phLink_${r.n}" data-act="phLink" data-n="${r.n}"><option value="">—</option>
+          ${sug.length?`<optgroup label="${esc(t("ph_nf_suggest"))}">${sug.map(m=>`<option value="${esc(m.id)}">★ ${esc(m.name)}</option>`).join("")}</optgroup>`:""}
+          <optgroup label="${esc(t("ph_nf_all"))}">${rest.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}</optgroup></select></div>
+        <div><label class="small muted" for="phName_${r.n}">${t("ph_nf_rename")}</label>
+          <div class="row" style="flex-wrap:nowrap"><input id="phName_${r.n}" value="${esc(r.name)}" maxlength="100"><button class="btn sm" data-act="phRename" data-n="${r.n}">${t("ph_nf_apply")}</button></div></div>
+        <div><span class="small muted">${t("ph_nf_or")}</span><button class="btn pri" data-act="phCreateOne" data-n="${r.n}">${t("ph_nf_create")}</button></div>
+      </div></div>`;
+  }
+  if(unk.length>1) h+=`<div class="row"><button class="btn" data-act="phCreate">${t("ph_create",{n:unk.length})}</button></div>`;
+  return h+`</div>`;
+}
+// réécrit la ligne n du texte téléversé avec un autre pseudo (mêmes rang, puissance, QG), puis relance l'aperçu
+async function phRewrite(n,name){
+  const r=(S.ui.phPrev||[]).find(x=>x.n===n); if(!r||!name.trim()) return;
+  const L=(S.ui.phText||"").split(/\r?\n/); L[n-1]=[name.trim(),r.rank,r.hq||"",r.power].filter(x=>x!=="").join(" ; ");
+  S.ui.phText=L.join("\n"); await phPreview();
+}
+async function phPreview(){ const p=await api("photo.preview",{at:S.ui.phAt||phNow(),text:S.ui.phText||""}); if(p){ S.ui.phPrev=p.rows; render(); } }
+// ligne de création de membre (format « member.bulkAdd » : pseudo;rang;puissance;QG)
+const phLine = r => [r.name,r.rank,r.power,r.hq||""].join(";");
+function vPhotos(){
+  const at=S.ui.phAt||phNow(), prev=S.ui.phPrev;
+  let h=`<div class="card"><h2>${t("ph_title")}</h2><p class="muted small" style="margin-top:0">${t("ph_help")}</p>
+    <label for="phAt" class="small muted">${t("ph_at",{tz:esc(S.tz||"")})}</label>
+    <div class="row" style="margin:4px 0 10px"><input type="datetime-local" id="phAt" value="${esc(at)}" max="${esc(phNow())}"></div>
+    <textarea id="phText" class="phtext" rows="14" dir="ltr" wrap="off" spellcheck="false" placeholder="DarkWolf ; R4 ; 30 ; 123 456 789&#10;Lyra	R3	28	98,5M&#10;Kraken R2 25 45.2M">${esc(S.ui.phText||"")}</textarea>
+    <div class="muted small" id="phCount" aria-live="polite">${phCountLbl(S.ui.phText)}</div>
+    <div class="row" style="margin-top:8px"><button class="btn ${prev?"":"pri"}" data-act="phCheck">${t("ph_check")}</button>
+    <span class="muted small">${t("ph_latest_note")}</span></div>`;
+  if(prev){
+    const ok=prev.filter(r=>r.why===""), unk=prev.filter(r=>r.why==="unknown"), bad=prev.filter(r=>r.why!==""&&r.why!=="unknown");
+    h+=`<p style="margin:12px 0 6px"><b>${t("ph_sum",{ok:ok.length,u:unk.length,e:bad.length})}</b></p>`;
+    if(bad.length) h+=phBadBox(bad);
+    if(unk.length) h+=phUnknownBox(unk,prev);
+    h+=`<div class="tbl-wrap"><table class="restbl"><tr><th class="n">#</th><th>${t("member")}</th><th>${t("ph_th_rank")}</th><th class="n">${t("ph_th_hq")}</th><th class="n">${t("ph_th_power")}</th><th>${t("ph_th_status")}</th></tr>`;
+    for(const r of prev) h+=`<tr><td class="n muted">${r.n}</td><td>${esc(r.mid?mname(r.mid):r.name)}${r.why==="format"?`<div class="muted small">${esc(r.line)}</div>`:""}</td><td>${r.rank?`<span class="chip ${r.rank}">${r.rank}</span>`:"—"}</td><td class="n">${r.hq||"—"}</td><td class="n">${r.power?fmt(r.power):"—"}</td><td><span class="chip ${PH_ST[r.why]||"bad"}" ${r.why&&r.why!=="unknown"?`title="${esc(phWhy(r))}"`:""}>${t("ph_st_"+(r.why||"ok"))}</span></td></tr>`;
+    h+=`</table></div><div class="row" style="margin-top:10px">
+      <button class="btn pri" data-act="phSave" ${ok.length+unk.length?"":"disabled"}>${t("ph_save",{n:ok.length+unk.length})}</button>
+      ${unk.length?`<span class="muted small">${t("ph_nf_keep")}</span>`:""}</div>`;
+  }
+  h+=`</div>`;
+  // historique
+  const L=S.photos||[], V=S.ui.phView;
+  h+=`<div class="card"><h2>${t("ph_hist")}</h2>`;
+  if(!L.length) h+=`<div class="empty">${t("ph_none")}</div>`;
+  for(const p of L){
+    h+=`<div class="mrow"><span class="nm">${esc(phAtLbl(p.at))} <span class="muted small">${p.by?esc(t("ph_by",{u:p.by})):""}</span></span>
+      <span class="muted small">${t("ph_row",{n:p.n,m:p.matched,p:fmtDmg(p.total)})}</span>
+      <button class="btn sm" data-act="phView" data-id="${p.id}" aria-expanded="${V&&V.id===p.id}">${V&&V.id===p.id?t("ph_hide"):t("ph_view")}</button>
+      <button class="btn sm danger" data-act="phDel" data-id="${p.id}" data-at="${esc(p.at)}" title="${esc(t("delete"))}">✕</button></div>`;
+    if(V&&V.id===p.id) h+=`<div class="tbl-wrap" style="margin:6px 0 10px"><table class="restbl"><tr><th>${t("member")}</th><th>${t("ph_th_rank")}</th><th class="n">${t("ph_th_hq")}</th><th class="n">${t("ph_th_power")}</th></tr>${(V.rows||[]).map(r=>`<tr><td>${esc(r.mid&&S.members[r.mid]?mname(r.mid):r.name)}${r.mid?"":` <span class="chip warn">${t("ph_st_unknown")}</span>`}</td><td><span class="chip ${r.rank}">${esc(r.rank||"—")}</span></td><td class="n">${r.hq||"—"}</td><td class="n">${fmt(r.power)}</td></tr>`).join("")}</table></div>`;
+  }
+  return h+`</div>`;
+}
+// Accueil du membre : sa dernière photo (et l'évolution depuis la précédente)
+function myPhotoCard(){
+  const P=S.myPhotos||[], a=P[0]; if(!a) return "";
+  const b=P[1], d=b?a.power-b.power:0;
+  return `<section class="card"><h2>${t("my_photo_title")}<span class="spacer"></span><span class="chip">${esc(phAtLbl(a.at))}</span></h2>
+    <div class="figure-row"><span class="figure">${fmtDmg(a.power)}</span><span class="of">${t("ph_th_power")} · <span class="chip ${a.rank}">${esc(a.rank)}</span>${a.hq?` · <span class="chip">${t("my_photo_hq",{n:a.hq})}</span>`:""}</span></div>
+    ${b?`<div class="kv"><span class="k">${t("my_photo_since",{at:esc(phAtLbl(b.at).slice(0,10))})}</span><span class="v ${d<0?"bad":""}">${d>=0?"+":"−"}${fmtDmg(Math.abs(d))}</span></div>`:""}</section>`;
+}
+// pictogramme « puissance » (éclair), lu « Puissance » par les lecteurs d'écran
+const pwIco = () => `<span class="pwico" role="img" aria-label="${esc(t("ph_th_power"))}">${ico("bolt","ic",2.2)}</span>`;
 function vMembers(){
   const list=membersList(false);
   const prev=weekShift(THIS_WEEK,-1); const tot=vsTotals(prev);
   let h="";
-  const act=list.filter(isAct); const exN=list.filter(m=>m.rank==="EX").length;
+  const act=list.filter(isAct);
   const pw=act.reduce((a,m)=>a+(Number(m.power)||0),0);
-  h+=`<div class="kpis"><div class="kpi"><div class="v">${act.length}</div><div class="l">${t("k_active")}</div></div><div class="kpi"><div class="v">${act.filter(m=>m.rank==="R4"||m.rank==="R5").length}</div><div class="l">${t("k_r45")}</div></div><div class="kpi"><div class="v">${fmt(pw)}</div><div class="l">${t("k_power")}</div></div><div class="kpi"><div class="v">${exN}</div><div class="l">${t("k_ex")}</div></div></div>`;
+  // puissance des rangs R3, R4 et R5 (membres actifs)
+  const pw345=act.filter(m=>["R3","R4","R5"].includes(m.rank)).reduce((a,m)=>a+(Number(m.power)||0),0);
+  h+=`<div class="kpis"><div class="kpi"><div class="v">${act.length}</div><div class="l">${t("k_active")}</div></div><div class="kpi"><div class="v">${fmt(pw)}</div><div class="l kpi-pw" title="${esc(t("k_power"))}">${pwIco()}${t("k_pw_total")}</div></div><div class="kpi"><div class="v">${fmt(pw345)}</div><div class="l kpi-pw" title="${esc(t("k_power_r345"))}">${pwIco()}R3 / R4 / R5</div></div></div>`;
   // filtre libre : pseudo, rang ou note (sans tenir compte des majuscules ni des accents)
   const norm = x => String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   const q=norm(S.ui.memFilter||"").trim();
@@ -1390,21 +1494,22 @@ function vMembers(){
   else if(!shown.length) h+=`<div class="empty">${t("mem_no_match")}</div>`;
   else{
     const list2=[...shown].sort((a,b)=>(a.rank==="EX")-(b.rank==="EX"));
-    h+=`<div class="tbl-wrap"><table><tr><th>${t("th_name")}</th><th>${t("th_rank")}</th><th class="n">${t("th_power")}</th><th>${t("th_active")}</th><th>🔒 ${t("th_note")}</th><th class="n">${t("th_vs_prev")}</th>${S.edit?`<th>${t("th_account")}</th><th></th>`:""}</tr>`;
+    h+=`<div class="tbl-wrap"><table><tr><th>${t("th_name")}</th><th>${t("th_rank")}</th><th class="n">${t("th_power")}</th><th class="n">${t("ph_th_hq")}</th><th>${t("th_active")}</th><th>🔒 ${t("th_note")}</th><th class="n">${t("th_vs_prev")}</th>${S.edit?`<th>${t("th_account")}</th><th></th>`:""}</tr>`;
     for(const m of list2){
       const isEx=m.rank==="EX";
       h+=`<tr class="${isEx?"exrow":""} ${m.id===meId()?"merow":""}" style="${!isAct(m)?"opacity:.6":""}"><td>${S.edit?`<input id="mn_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="name" value="${esc(m.name)}" style="width:140px">`:esc(m.name)}</td>
         <td>${S.edit?`<select id="mr_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="rank">${["R1","R2","R3","R4","R5","EX"].map(r=>`<option ${m.rank===r?"selected":""}>${r}</option>`).join("")}</select>`:`<span class="chip ${m.rank||""}">${m.rank||"R1"}</span>`}</td>
         <td class="n">${S.edit?`<input class="cell" id="mp_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="power" value="${m.power?fmt(m.power):""}" placeholder="85M">`:fmt(m.power)}</td>
+        <td class="n">${S.edit?`<input class="cell" id="mq_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="hq" value="${m.hq||""}" inputmode="numeric" maxlength="2" style="width:52px" aria-label="${esc(t("ph_th_hq")+" — "+m.name)}">`:(m.hq||"—")}</td>
         <td>${S.edit?`<input type="checkbox" id="ma_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="active" ${m.active!==false?"checked":""}>`:(m.active!==false?"✔":"—")}</td>
         <td>${S.edit?`<input id="mo_${esc(m.id)}" data-act="mem" data-m="${esc(m.id)}" data-f="note" value="${esc(m.note||"")}" placeholder="${isEx?esc(t("ex_note_ph")):""}" style="width:${isEx?260:150}px;${isEx&&!m.note?"border-color:var(--red)":""}">`:esc(m.note||"")}
           ${S.edit?`<button class="btn sm ${S.ui.notesFor===m.id?"pri":""}" data-act="notesOpen" data-m="${esc(m.id)}" title="${esc(t("notes_btn"))}">📝${(S.notes[m.id]||[]).length?" "+(S.notes[m.id]||[]).length:""}</button>`:""}</td>
         <td class="n">${fmt(tot[m.id])}</td>
         ${S.edit?`<td>${accountCell(m)}</td><td>${S.isOwner?`<button class="btn sm" data-act="impStart" data-m="${esc(m.id)}" title="${esc(t("imp_start"))}" aria-label="${esc(t("imp_start")+" "+m.name)}">${ico("eye")}</button>`:""}</td>`:""}</tr>`;
-      if(S.edit && S.ui.notesFor===m.id) h+=`<tr><td colspan="9">${notesBox(m)}</td></tr>`;
+      if(S.edit && S.ui.notesFor===m.id) h+=`<tr><td colspan="10">${notesBox(m)}</td></tr>`;
       if(S.edit && S.ui.invite && S.ui.invite.mid===m.id){
         const link=location.origin+location.pathname+"#invite="+S.ui.invite.token;
-        h+=`<tr><td colspan="9"><div class="invite-box"><div class="small">${t("acc_link",{name:esc(m.name)})}</div>
+        h+=`<tr><td colspan="10"><div class="invite-box"><div class="small">${t("acc_link",{name:esc(m.name)})}</div>
           <div class="row" style="margin-top:6px;flex-wrap:nowrap"><input id="invLink" readonly value="${esc(link)}" dir="ltr"><button class="btn sm pri" data-act="copyInv">${t("copy")}</button><button class="btn sm" data-act="closeInv">✕</button></div></div></td></tr>`;
       }
     }
@@ -1888,6 +1993,21 @@ document.addEventListener("click",async e=>{
   }
   else if(a==="put"){ await api("ds.put",{event:S.ui.dsId,member:b.dataset.m,team:b.dataset.t}); }
   else if(a==="role"){ await api("ds.role",{event:S.ui.dsId,member:b.dataset.m}); }
+  else if(a==="phCheck"){ const text=(document.getElementById("phText")||{}).value||"", at=(document.getElementById("phAt")||{}).value||phNow();
+    S.ui.phText=text; S.ui.phAt=at; if(!text.trim()){ toast(t("err_photo_empty")); return; }
+    const r=await api("photo.preview",{at,text}); if(r){ S.ui.phPrev=r.rows; render(); } }
+  else if(a==="phSave"){ const r=await api("photo.import",{at:S.ui.phAt||phNow(),text:S.ui.phText||""});
+    if(r){ toast(r.latest?t("ph_saved",{n:r.n,u:r.updated}):t("ph_saved_old",{n:r.n}),"ok"); S.ui.phText=""; S.ui.phPrev=null; S.ui.phAt=null; render(); } }
+  else if(a==="phCreate"){ const unk=(S.ui.phPrev||[]).filter(r=>r.why==="unknown");
+    const r=await api("member.bulkAdd",{text:unk.map(phLine).join("\n")});
+    if(r){ toast(t("ph_created",{n:r.n}),"ok"); await phPreview(); } }
+  else if(a==="phCreateOne"){ const x=(S.ui.phPrev||[]).find(r=>r.n===Number(b.dataset.n)); if(!x) return;
+    const r=await api("member.bulkAdd",{text:phLine(x)}); if(r){ toast(t("ph_created_one",{name:x.name}),"ok"); await phPreview(); } }
+  else if(a==="phRename"){ const n=Number(b.dataset.n), v=(document.getElementById("phName_"+n)||{}).value||""; await phRewrite(n,v); }
+  else if(a==="phView"){ const id=Number(b.dataset.id); if(S.ui.phView&&S.ui.phView.id===id){ S.ui.phView=null; render(); return; }
+    const r=await api("photo.rows",{id}); if(r){ S.ui.phView={id,rows:r.rows}; render(); } }
+  else if(a==="phDel"){ if(!(await confirmBox(t("ph_del_confirm",{d:phAtLbl(b.dataset.at)})))) return;
+    const id=Number(b.dataset.id); if(S.ui.phView&&S.ui.phView.id===id) S.ui.phView=null; await api("photo.delete",{id}); }
   else if(a==="dsAtt"){ S.ui.dsAtt=!S.ui.dsAtt; render(); }
   else if(a==="dsAbsent"){ await api("ds.absent",{event:S.ui.dsId,member:b.dataset.m,value:b.getAttribute("aria-pressed")!=="true"}); }
   else if(a==="autoDispatch") autoDispatch();
@@ -1906,6 +2026,7 @@ document.addEventListener("change",async e=>{
   if(!a && el.id!=="logoFile") return;
   if(a==="msgLangSel"){ S.ui.msgLang=el.value; saveLocal(); render(); return; }
   if(a==="rQuick"){ S.ui.rQuick=el.value; render(); return; }
+  if(a==="phLink"){ if(el.value&&S.members[el.value]) await phRewrite(Number(el.dataset.n),S.members[el.value].name); return; }
   if(a==="dsSel"){ S.ui.dsId=el.value; render(); return; }
   // saisies ouvertes à tous les membres (leurs propres scores Rampage Boss et leur rang serveur)
   if(a==="rampage"){ await saveDmg(el,"rampage.set",{week:S.ui.week,boss:Number(el.dataset.b),attempt:Number(el.dataset.a)}); return; }
@@ -1955,6 +2076,7 @@ function annKeep(){ const x=document.getElementById("annText"); if(x) S.ui.annTe
 document.addEventListener("input",e=>{ const id=e.target.id;
   if(id==="memFilter"){ S.ui.memFilter=e.target.value; render(); } if(id==="rFilter"){ S.ui.rFilter=e.target.value; render(); }
   if(id==="annText") S.ui.annText=e.target.value;
+  if(id==="phText"){ S.ui.phText=e.target.value; S.ui.phPrev=null; phGrow(e.target); const c=document.getElementById("phCount"); if(c) c.textContent=phCountLbl(e.target.value); } if(id==="phAt") S.ui.phAt=e.target.value;
   if(e.target.dataset && e.target.dataset.fix){ const f=(S.ui.bulkFail||[])[Number(e.target.dataset.i)]; if(f){ if(e.target.dataset.fix==="name") f.name=e.target.value; else f.valTxt=e.target.value; } }
   if(e.target.dataset && e.target.dataset.bulk){ (S.ui.bulkTexts||(S.ui.bulkTexts={}))[e.target.dataset.bulk]=e.target.value; }
   if(id==="delConfirm"){ const bt=document.getElementById("delBtn"); if(bt) bt.disabled = e.target.value.trim()!==mname(bt.dataset.m); }

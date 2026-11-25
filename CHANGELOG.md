@@ -4,6 +4,14 @@ Numérotation **X.Y.Z** : Z = correctif, Y = nouvelle fonctionnalité, X = chang
 Le numéro courant est dans [APP_VERSION](APP_VERSION) ; chaque version publiée a un tag git `vX.Y.Z`.
 Il s'affiche dans l'application, menu du compte, sous « Déconnexion ».
 
+## 1.4.0 — 25/11/2026
+- Photos (espace R4+) : relevé daté de l'alliance, une ligne par commandant « pseudo, rang, niveau de QG, puissance » (collage depuis un tableur ou texte). Aperçu avant enregistrement, explication de chaque ligne ignorée (format, rang, QG, puissance, doublon), historique consultable et supprimable. Jusqu'à 2 000 lignes, sans coupure silencieuse.
+- Photos : un pseudo sans fiche membre est signalé avec trois choix — rattacher à un membre existant (pseudos proches suggérés), corriger le pseudo, ou créer le membre avec les données téléversées.
+- La photo la plus récente met à jour rang, puissance et niveau de QG des fiches membres ; toutes les photos sont gardées pour un futur suivi en graphique (export et restauration compris).
+- Accueil du membre : « Ma dernière photo » (rang, QG, puissance, évolution depuis la précédente). Un membre ne voit que ses propres données.
+- Membres (R4+) : colonne « QG » ; chiffres clés revus — case « Ex-membres » et nombre de R4/R5 retirés, ajout de la puissance R3/R4/R5, pictogramme éclair pour la puissance.
+- CLAUDE.md : consignes et règles métier du projet.
+
 ## 1.3.0 — 25/11/2026
 - Connexion persistante : on reste connecté 30 jours sans visite (délai prolongé à chaque visite), même après fermeture du navigateur ou de l'application. Réglage `session_days` dans config.php.
 - Bouton « afficher le mot de passe » (œil) dans les champs mot de passe ; le texte se masque de nouveau après 10 s ou à l'envoi.

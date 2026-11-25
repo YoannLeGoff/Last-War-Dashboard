@@ -501,3 +501,22 @@ input.bad,input[aria-invalid=true]{border-color:var(--mrc-alert)!important;box-s
   .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
   .top{padding-inline:max(var(--mrc-space-4),env(safe-area-inset-left)) max(var(--mrc-space-4),env(safe-area-inset-right))}
 }
+/* Photos : commandants téléversés sans fiche membre */
+.phfix-wrap{margin:10px 0 14px;padding:10px 12px;border:1px solid rgba(242,163,58,.45);border-radius:var(--mrc-radius-md);background:rgba(242,163,58,.06)}
+.phfix-wrap h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;color:var(--mrc-accent)}
+.phfix{padding:8px 0;border-top:1px solid var(--mrc-border)}
+.phfix p{margin:0 0 6px}
+.phfix-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end}
+.phfix-opts label,.phfix-opts .small{display:block;margin-bottom:4px}
+.phfix-opts select,.phfix-opts input{width:100%;min-height:40px}
+/* Photos : lignes ignorées et leur explication */
+.phbad-wrap{margin:10px 0 14px;padding:10px 12px;border:1px solid var(--mrc-alert);border-radius:var(--mrc-radius-md);background:var(--mrc-alert-bg)}
+.phbad-wrap h3{display:flex;align-items:center;gap:6px;margin:0 0 4px;color:var(--mrc-alert)}
+.phbad{padding:8px 0;border-top:1px solid var(--mrc-border);display:flex;flex-direction:column;gap:4px}
+.phbad code{display:block;padding:4px 8px;border-radius:var(--mrc-radius-sm);background:var(--mrc-bg);font-size:13px;white-space:pre-wrap;word-break:break-all}
+/* Photos : grande zone de collage, sans retour à la ligne (une ligne = un commandant) */
+.phtext{width:100%;min-height:300px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow:auto;tab-size:12}
+/* Chiffres clés : pictogramme « puissance » (éclair) devant le libellé */
+.kpi-pw{display:flex;align-items:center;gap:6px}
+.pwico{display:inline-flex;color:var(--mrc-accent)}
+.pwico svg{width:16px;height:16px;fill:currentColor}

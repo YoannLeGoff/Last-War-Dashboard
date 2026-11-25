@@ -399,6 +399,38 @@ final class Rules
         return $out;
     }
 
+    /**
+     * Ligne de photo : pseudo, rang, niveau de QG (facultatif), puissance.
+     *  - avec séparateurs (tabulation ; |) : « Pseudo ; R4 ; 30 ; 123 456 789 » — à 3 champs : « Pseudo ; R4 ; 123 456 789 » (sans QG)
+     *  - avec espaces : « Pseudo R4 30 98,5M » ou « Pseudo R4 30 123456789 » (puissance d'un seul bloc),
+     *    « Pseudo R4 QG30 123 456 789 » (QG ou HQ devant le niveau, obligatoire si la puissance contient des espaces),
+     *    ou sans QG : « Pseudo R4 123 456 789 ».
+     * Numérotation de tête (« 1. ») ignorée. Puissance : comme le VS (« 123,4 » = 123,4 millions).
+     * @return array{name:string,rank:string,power:int,hq:int,why:string} why = '' (valide), 'format', 'rank', 'power' ou 'hq' ; hq 0 = non indiqué
+     */
+    public static function parsePhotoLine(string $line): array
+    {
+        $line = trim((string)preg_replace('/[\x{00A0}\x{202F}]/u', ' ', (string)preg_replace('/^#?\d+\s*[.)\-–]\s+/u', '', trim($line))));
+        $p = array_values(array_filter(array_map('trim', preg_split('/\s*[\t;|]\s*/u', $line)), fn($x) => $x !== ''));
+        if (count($p) >= 4) $p = [$p[0], $p[1], $p[3], $p[2]];          // pseudo, rang, QG, puissance → [pseudo, rang, puissance, QG]
+        elseif (count($p) < 3) {
+            $rk = '(R\s?[1-5]|[1-5])';
+            if (preg_match('/^(.+?)\s+' . $rk . '\s+(?:QG|HQ)\s?(\d+)\s+(\d[\d\s.,]*[kKmMgGbB]?)$/iu', $line, $m)
+                || preg_match('/^(.+?)\s+' . $rk . '\s+(\d{1,2})\s+(\d[\d.,]*[kKmMgGbB]?)$/u', $line, $m)) $p = [$m[1], $m[2], $m[4], $m[3]];
+            elseif (preg_match('/^(.+?)\s+' . $rk . '\s+(\d[\d\s.,]*[kKmMgGbB]?)$/u', $line, $m)) $p = array_slice($m, 1);
+            else return ['name' => mb_substr($line, 0, 100), 'rank' => '', 'power' => 0, 'hq' => 0, 'why' => 'format'];
+        }
+        $name = mb_substr(trim($p[0]), 0, 100);
+        $r = strtoupper((string)preg_replace('/\s/', '', $p[1]));
+        if (preg_match('/^[1-5]$/', $r)) $r = 'R' . $r;
+        $power = self::parseBig($p[2]);
+        $hqRaw = trim((string)preg_replace('/^(QG|HQ)\s*/i', '', (string)($p[3] ?? '')));
+        $hq = preg_match('/^\d{1,2}$/', $hqRaw) ? (int)$hqRaw : 0;
+        $why = $name === '' ? 'format' : (!preg_match('/^R[1-5]$/', $r) ? 'rank' : ($power <= 0 ? 'power'
+            : ($hqRaw !== '' && ($hq < 1 || $hq > 99) ? 'hq' : '')));
+        return ['name' => $name, 'rank' => preg_match('/^R[1-5]$/', $r) ? $r : '', 'power' => $power, 'hq' => $why === 'hq' ? 0 : $hq, 'why' => $why];
+    }
+
     /** Recherche d'un membre par pseudo exact (insensible à la casse, préfixe [TAG] ignoré). */
     public static function findMember(array $members, string $name): ?string
     {

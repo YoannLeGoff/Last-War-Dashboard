@@ -25,7 +25,7 @@ final class Store
     {
         $out = [];
         foreach ($this->db->all('SELECT * FROM members ORDER BY name') as $r) {
-            $out[$r['id']] = ['name' => $r['name'], 'rank' => $r['rank_code'], 'power' => (int)$r['power'], 'active' => (bool)$r['active'], 'note' => (string)$r['note']];
+            $out[$r['id']] = ['name' => $r['name'], 'rank' => $r['rank_code'], 'power' => (int)$r['power'], 'hq' => (int)($r['hq'] ?? 0), 'active' => (bool)$r['active'], 'note' => (string)$r['note']];
         }
         return $out;
     }
@@ -125,7 +125,7 @@ final class Store
     public const AUDIT_CATS = [
         'access' => ['login', 'login.fail', 'logout', 'invite.accept', 'export', 'impersonate.start', 'impersonate.stop', 'install'],
         'denied' => ['denied'],
-        'entry'  => ['vs.', 'don.', 'book.', 'mvp.', 'train.set', 'train.generate', 'forecast.', 'ds.', 'rampage.'],
+        'entry'  => ['vs.', 'don.', 'book.', 'mvp.', 'train.set', 'train.generate', 'forecast.', 'ds.', 'rampage.', 'photo.'],
     ];
 
     /** Lecture du journal, du plus récent au plus ancien (pagination par id). */
@@ -317,21 +317,21 @@ final class Store
 
     public function updateMember(string $id, string $field, $v): void
     {
-        $col = ['name' => 'name', 'rank' => 'rank_code', 'power' => 'power', 'active' => 'active', 'note' => 'note'][$field];
+        $col = ['name' => 'name', 'rank' => 'rank_code', 'power' => 'power', 'hq' => 'hq', 'active' => 'active', 'note' => 'note'][$field];
         $this->db->run("UPDATE members SET $col = ? WHERE id = ?", [$v, $id]);
     }
 
-    public function addMember(string $name, string $rank, int $power): string
+    public function addMember(string $name, string $rank, int $power, int $hq = 0): string
     {
         do { $id = 'm' . substr(bin2hex(random_bytes(6)), 0, 7); } while ($this->memberExists($id));
-        $this->db->run('INSERT INTO members (id, name, rank_code, power, active, note) VALUES (?,?,?,?,1,?)', [$id, $name, $rank, $power, '']);
+        $this->db->run('INSERT INTO members (id, name, rank_code, power, hq, active, note) VALUES (?,?,?,?,?,1,?)', [$id, $name, $rank, $power, $hq, '']);
         return $id;
     }
 
     /** Supprime un membre et toutes ses données (comptes compris). */
     public function deleteMember(string $id): void
     {
-        foreach (['vs_scores', 'donations', 'book', 'ds_signups', 'ds_assign', 'alliance_group_members', 'member_notes', 'rampage_scores', 'rampage_player_rank'] as $t) $this->db->run("DELETE FROM $t WHERE member_id = ?", [$id]);
+        foreach (['vs_scores', 'donations', 'book', 'ds_signups', 'ds_assign', 'alliance_group_members', 'member_notes', 'rampage_scores', 'rampage_player_rank', 'photo_rows'] as $t) $this->db->run("DELETE FROM $t WHERE member_id = ?", [$id]);
         $this->db->run('UPDATE trains SET conductor_id = NULL WHERE conductor_id = ?', [$id]);
         $this->db->run('UPDATE trains SET vip_id = NULL WHERE vip_id = ?', [$id]);
         $this->db->run('UPDATE week_meta SET mvp_member_id = NULL WHERE mvp_member_id = ?', [$id]);
@@ -443,6 +443,60 @@ final class Store
             $this->db->run('INSERT INTO ds_assign (event_id, member_id, team, role, zone) VALUES (?,?,?,?,?)', [$ev, $mid, $a['team'], $a['role'], $a['zone'] ?? '']);
     }
 
+    /* ======================= photos de l'alliance ======================= */
+
+    /** Liste des photos (plus récente d'abord) : date, auteur, lignes, membres reconnus, puissance totale. */
+    public function photos(int $limit = 60): array
+    {
+        return array_map(fn($r) => ['id' => (int)$r['id'], 'at' => $r['taken_at'], 'by' => (string)($r['login'] ?? ''), 'n' => (int)$r['n'],
+            'matched' => (int)$r['matched'], 'total' => (int)$r['total']],
+            $this->db->all('SELECT p.id, p.taken_at, u.login, COUNT(r.line) AS n, SUM(CASE WHEN r.member_id IS NULL THEN 0 ELSE 1 END) AS matched, COALESCE(SUM(r.power),0) AS total
+                FROM photos p LEFT JOIN photo_rows r ON r.photo_id = p.id LEFT JOIN users u ON u.id = p.created_by
+                GROUP BY p.id, p.taken_at, u.login ORDER BY p.taken_at DESC, p.id DESC LIMIT ' . max(1, $limit)));
+    }
+
+    /** Lignes d'une photo. */
+    public function photoRows(int $id): array
+    {
+        return array_map(fn($r) => ['mid' => $r['member_id'], 'name' => $r['name'], 'rank' => $r['rank_code'], 'power' => (int)$r['power'], 'hq' => (int)$r['hq']],
+            $this->db->all('SELECT member_id, name, rank_code, power, hq FROM photo_rows WHERE photo_id = ? ORDER BY power DESC, line', [$id]));
+    }
+
+    /**
+     * Enregistre une photo. Si c'est la plus récente, la fiche des membres reconnus prend sa puissance et son rang
+     * (le rang d'un ancien membre « EX » n'est pas modifié). Renvoie [id, latest, updated].
+     */
+    public function photoAdd(string $takenAt, array $rows, int $by): array
+    {
+        $this->db->run('INSERT INTO photos (taken_at, created_at, created_by) VALUES (?,?,?)', [$takenAt, now_iso(), $by]);
+        $id = (int)$this->db->pdo->lastInsertId();
+        foreach (array_values($rows) as $i => $r)
+            $this->db->run('INSERT INTO photo_rows (photo_id, line, member_id, name, rank_code, power, hq) VALUES (?,?,?,?,?,?,?)', [$id, $i + 1, $r['mid'], $r['name'], $r['rank'], $r['power'], (int)($r['hq'] ?? 0)]);
+        $latest = !$this->db->value('SELECT 1 FROM photos WHERE taken_at > ? OR (taken_at = ? AND id > ?)', [$takenAt, $takenAt, $id]);
+        $updated = 0;
+        if ($latest) foreach ($rows as $r) if ($r['mid'] !== null) {
+            // niveau de QG : seulement s'il est indiqué (une photo sans QG n'efface pas celui de la fiche)
+            $hq = (int)($r['hq'] ?? 0);
+            $this->db->run("UPDATE members SET power = ?, rank_code = CASE WHEN rank_code = 'EX' THEN rank_code ELSE ? END" . ($hq > 0 ? ', hq = ?' : '') . ' WHERE id = ?',
+                $hq > 0 ? [$r['power'], $r['rank'], $hq, $r['mid']] : [$r['power'], $r['rank'], $r['mid']]);
+            $updated++;
+        }
+        return ['id' => $id, 'latest' => $latest, 'updated' => $updated];
+    }
+
+    public function photoDelete(int $id): void
+    {
+        $this->db->run('DELETE FROM photo_rows WHERE photo_id = ?', [$id]);
+        $this->db->run('DELETE FROM photos WHERE id = ?', [$id]);
+    }
+
+    /** Dernière photo où figure un membre (et la précédente, pour l'évolution) : [{at, rank, power}, …]. */
+    public function memberPhotos(string $mid, int $n = 2): array
+    {
+        return array_map(fn($r) => ['at' => $r['taken_at'], 'rank' => $r['rank_code'], 'power' => (int)$r['power'], 'hq' => (int)$r['hq']],
+            $this->db->all('SELECT p.taken_at, r.rank_code, r.power, r.hq FROM photo_rows r JOIN photos p ON p.id = r.photo_id WHERE r.member_id = ? ORDER BY p.taken_at DESC, p.id DESC LIMIT ' . max(1, $n), [$mid]));
+    }
+
     /* ======================= seed / export ======================= */
 
     /** Import idempotent d'un export JSON au format du prototype (lastwar-alliance-hq/v1). */
@@ -453,7 +507,7 @@ final class Store
             foreach (($d['settings'] ?? []) as $k => $v) { if ($k === 'eligPct') continue; $this->setSetting($k, $v); $n['settings']++; }
             foreach (($d['members'] ?? []) as $id => $m) {
                 $rank = in_array($m['rank'] ?? 'R1', Rules::RANKS, true) ? $m['rank'] : 'R1';
-                $this->db->upsert('members', ['id' => (string)$id, 'name' => (string)$m['name'], 'rank_code' => $rank, 'power' => (int)($m['power'] ?? 0),
+                $this->db->upsert('members', ['id' => (string)$id, 'name' => (string)$m['name'], 'rank_code' => $rank, 'power' => (int)($m['power'] ?? 0), 'hq' => (int)($m['hq'] ?? 0),
                     'active' => ($m['active'] ?? true) ? 1 : 0, 'note' => (string)($m['note'] ?? '')], ['id']);
                 $n['members']++;
             }
@@ -508,6 +562,17 @@ final class Store
                     $this->db->upsert('ds_assign', ['event_id' => (string)$id, 'member_id' => (string)$mid, 'team' => $a['team'], 'role' => ($a['role'] ?? 'main') === 'sub' ? 'sub' : 'main', 'zone' => (string)($a['zone'] ?? ''), 'absent' => empty($a['absent']) ? 0 : 1], ['event_id', 'member_id']);
                 $n['ds']++;
             }
+            // photos (sauvegarde complète) : ajoutées si cette date n'existe pas déjà
+            foreach (($d['photos'] ?? []) as $ph) {
+                $at = (string)($ph['at'] ?? '');
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $at) || $this->db->value('SELECT 1 FROM photos WHERE taken_at = ?', [$at])) continue;
+                $this->db->run('INSERT INTO photos (taken_at, created_at, created_by) VALUES (?,?,NULL)', [$at, now_iso()]);
+                $pid = (int)$this->db->pdo->lastInsertId();
+                foreach (array_values((array)($ph['rows'] ?? [])) as $i => $r)
+                    $this->db->run('INSERT INTO photo_rows (photo_id, line, member_id, name, rank_code, power, hq) VALUES (?,?,?,?,?,?,?)',
+                        [$pid, $i + 1, isset($r['mid']) && $this->memberExists((string)$r['mid']) ? (string)$r['mid'] : null, mb_substr((string)($r['name'] ?? ''), 0, 100), (string)($r['rank'] ?? ''), (int)($r['power'] ?? 0), (int)($r['hq'] ?? 0)]);
+                $n['photos'] = ($n['photos'] ?? 0) + 1;
+            }
             return $n;
         });
     }
@@ -525,7 +590,8 @@ final class Store
                 'signups' => $sig ?: new stdClass(), 'assign' => $e['assign'], 'plan' => $e['plan'], 'result' => $e['result']];
         }
         return ['schema' => 'lastwar-alliance-hq/v1', 'exportedAt' => now_iso(), 'settings' => $this->settings(),
-            'members' => $this->members() ?: new stdClass(), 'weeks' => $weeks ?: new stdClass(), 'desertStorm' => $ds ?: new stdClass()];
+            'members' => $this->members() ?: new stdClass(), 'weeks' => $weeks ?: new stdClass(), 'desertStorm' => $ds ?: new stdClass()]
+            + ($onlyWeek ? [] : ['photos' => array_map(fn($p) => ['at' => $p['at'], 'rows' => $this->photoRows($p['id'])], array_reverse($this->photos(100000)))]);
     }
 }
 

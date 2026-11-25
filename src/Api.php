@@ -26,6 +26,7 @@ final class Api
         'settings.set' => self::OFFICER, 'settings.lists' => self::OFFICER,
         'ds.create' => self::OFFICER, 'ds.delete' => self::OFFICER, 'ds.field' => self::OFFICER, 'ds.plan' => self::OFFICER,
         'ds.pref' => self::OFFICER, 'ds.note' => self::OFFICER, 'ds.review' => self::OFFICER, 'ds.put' => self::OFFICER,
+        'photo.preview' => self::OFFICER, 'photo.import' => self::OFFICER, 'photo.rows' => self::OFFICER, 'photo.delete' => self::OFFICER,
         'ds.role' => self::OFFICER, 'ds.absent' => self::OFFICER, 'ds.zone' => self::OFFICER, 'ds.dispatch' => self::OFFICER, 'ds.zones' => self::OFFICER,
         'user.invite' => self::OFFICER, 'user.role' => self::OFFICER, 'user.delete' => self::OFFICER,
     ];
@@ -66,8 +67,11 @@ final class Api
             'tz' => date_default_timezone_get(),
             'prefs' => $this->prefs((int)$user['id']),
             'version' => app_version(),
+            // ma dernière photo (et la précédente, pour l'évolution)
+            'myPhotos' => ($user['member_id'] ?? '') !== '' ? $this->store->memberPhotos((string)$user['member_id']) : [],
         ];
         if ($officer) {
+            $out['photos'] = $this->store->photos();
             $out['accounts'] = $this->store->users();
             $out['groups'] = $this->store->groups() ?: new stdClass();
             $out['notes'] = $this->store->memberNotes() ?: new stdClass();
@@ -202,7 +206,9 @@ final class Api
         // un ancien membre (EX) ne peut plus rien modifier (inscription Desert Storm comprise)
         if ($need === self::MEMBER && !in_array($op, ['me.lang', 'me.prefs', 'impersonate.stop'], true) && !Auth::isOfficer($user) && $this->isExMember($user)) throw new ApiError('w_denied', 403);
         $res = $this->db->tx(fn() => $this->run($user, $op, $p)) ?? [];
-        $this->store->audit($user['id'], $op, $p + ($as !== null ? ['_as' => $as] : []));
+        // lectures pures (aperçu, consultation) : rien à tracer
+        if (!in_array($op, ['photo.preview', 'photo.rows'], true))
+            $this->store->audit($user['id'], $op, $p + ($as !== null ? ['_as' => $as] : []));
         return ['ok' => true] + $res;
     }
 
@@ -299,6 +305,29 @@ final class Api
     {
         if (!in_array($v, $allowed, true)) throw new ApiError('err_bad_request');
         return $v;
+    }
+
+    /**
+     * Lignes collées d'une photo → [{n, name, rank, power, mid, why}] ; why : '' valide, 'unknown' pseudo inconnu
+     * (gardé, rattachable plus tard), 'format' / 'rank' / 'power' illisible, 'dup' membre déjà présent plus haut.
+     */
+    private const PHOTO_MAX_LINES = 2000, PHOTO_MAX_CHARS = 250000;
+
+    private function photoParse(string $text): array
+    {
+        $members = $this->store->members(); $out = []; $seen = [];
+        foreach (preg_split('/\r?\n/', $text) as $i => $line) {
+            if (trim($line) === '') continue;
+            $r = Rules::parsePhotoLine($line);
+            $mid = $r['why'] === '' ? Rules::findMember($members, $r['name']) : null;
+            $why = $r['why'] !== '' ? $r['why'] : ($mid === null ? 'unknown' : (isset($seen[$mid]) ? 'dup' : ''));
+            $dupOf = $why === 'dup' ? $seen[$mid] : null;          // ligne où ce membre figure déjà
+            if ($mid !== null && !isset($seen[$mid])) $seen[$mid] = $i + 1;
+            $out[] = ['n' => $i + 1, 'line' => mb_substr(trim($line), 0, 120), 'name' => $r['name'], 'rank' => $r['rank'], 'power' => $r['power'], 'hq' => $r['hq'], 'mid' => $why === 'dup' ? null : $mid, 'why' => $why]
+                + ($dupOf !== null ? ['dupOf' => $dupOf] : []);
+            if (count($out) > self::PHOTO_MAX_LINES) throw new ApiError('err_photo_too_big', 413, ['max' => self::PHOTO_MAX_LINES]);
+        }
+        return $out;
     }
 
     /* ---------------- opérations ---------------- */
@@ -489,12 +518,13 @@ final class Api
 
             case 'member.update': {
                 $id = $this->member($p, 'id');
-                $f = self::oneOf(self::str($p, 'field', 10), ['name', 'rank', 'power', 'active', 'note']);
+                $f = self::oneOf(self::str($p, 'field', 10), ['name', 'rank', 'power', 'hq', 'active', 'note']);
                 $raw = $p['value'] ?? '';
                 $v = match ($f) {
                     'name' => self::str($p, 'value', 100),
                     'rank' => self::oneOf(self::str($p, 'value', 2), Rules::RANKS),
                     'power' => Rules::parseBig((string)$raw),
+                    'hq' => min(99, max(0, (int)preg_replace('/\D/', '', (string)$raw))),
                     'active' => !empty($raw) && $raw !== 'false' ? 1 : 0,
                     'note' => self::str($p, 'value', 500),
                 };
@@ -514,7 +544,7 @@ final class Api
                     $name = mb_substr(trim($parts[0] ?? ''), 0, 100);
                     if ($name === '' || Rules::findMember($members, $name) !== null) continue;
                     $r = strtoupper(trim($parts[1] ?? ''));
-                    $id = $S->addMember($name, in_array($r, Rules::RANKS, true) ? $r : 'R1', Rules::parseBig($parts[2] ?? ''));
+                    $id = $S->addMember($name, in_array($r, Rules::RANKS, true) ? $r : 'R1', Rules::parseBig($parts[2] ?? ''), min(99, max(0, (int)preg_replace('/\D/', '', (string)($parts[3] ?? '')))));
                     $members[$id] = ['name' => $name];
                     $n++;
                 }
@@ -664,6 +694,24 @@ final class Api
             case 'ds.put':
                 $S->dsPut($this->event($p), $this->member($p), self::oneOf(self::str($p, 'team', 1), ['A', 'B', '']));
                 return null;
+            case 'photo.preview':
+            case 'photo.import': {
+                $at = self::str($p, 'at', 16);
+                $ts = preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $at) ? strtotime($at) : false;
+                if ($ts === false || $ts > time() + 86400) throw new ApiError('err_photo_date');
+                // jamais de coupure silencieuse : au-delà des limites, refus explicite
+                $raw = (string)($p['text'] ?? '');
+                if (mb_strlen($raw) > self::PHOTO_MAX_CHARS) throw new ApiError('err_photo_too_big', 413, ['max' => self::PHOTO_MAX_LINES]);
+                $rows = $this->photoParse(self::str($p, 'text', self::PHOTO_MAX_CHARS));
+                if ($op === 'photo.preview') return ['rows' => $rows];
+                $ok = array_values(array_filter($rows, fn($r) => $r['why'] === '' || $r['why'] === 'unknown'));
+                if (!$ok) throw new ApiError('err_photo_empty');
+                $res = $S->photoAdd($at, array_map(fn($r) => ['mid' => $r['mid'], 'name' => $r['name'], 'rank' => $r['rank'], 'power' => $r['power'], 'hq' => $r['hq']], $ok), (int)$user['id']);
+                return $res + ['n' => count($ok), 'unknown' => count(array_filter($ok, fn($r) => $r['mid'] === null)), 'skipped' => count($rows) - count($ok)];
+            }
+            case 'photo.rows': return ['rows' => $S->photoRows(self::int($p, 'id', 1, PHP_INT_MAX))];
+            case 'photo.delete': $S->photoDelete(self::int($p, 'id', 1, PHP_INT_MAX)); return null;
+
             case 'ds.role': $S->dsToggleRole($this->event($p), $this->member($p)); return null;
             case 'ds.absent': $S->dsAbsent($this->event($p), $this->member($p), !empty($p['value'])); return null;
             case 'ds.zone': $S->dsZone($this->event($p), $this->member($p), self::str($p, 'value', 80)); return null;
