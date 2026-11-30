@@ -650,3 +650,4 @@ select.ocw{border-color:var(--mrc-ok);color:var(--mrc-ok)}select.ocl{border-colo
 td.excl{color:var(--mrc-text-2);text-decoration:line-through;opacity:.7}
 .exclh{color:var(--mrc-info)}
 .vsd.excl{opacity:.5;border-style:dashed}
+.vsmodebar{flex-wrap:wrap}

@@ -318,3 +318,7 @@ Object.assign(I18N.pt,{"vm_title": "Modos dos objetivos VS", "vm_help": "Cada mo
 Object.assign(I18N.pt,{"syn_empty": "Nenhuma pontuação inserida nesta semana."});
 /* Objectifs VS : exclure un jour de la semaine */
 Object.assign(I18N.pt,{"excl_do": "Excluir este dia dos objetivos", "excl_undo": "Reintegrar este dia", "excl_help": "Ex.: um dia em que tentamos vencer antes de passar ao modo economia: as pontuações continuam visíveis mas não contam nos objetivos da semana.", "excl_on_help": "Este dia não conta nos objetivos da semana (nem % VS, nem mínimos, nem exclusões dos trens).", "excl_chip": "Excluído dos objetivos", "excl_legend": "dia excluído dos objetivos da semana: as pontuações continuam visíveis mas não contam."});
+/* Réglages de la semaine : type de ligue et adversaire du VS */
+Object.assign(I18N.pt,{"wk_league": "Tipo de liga", "wk_league_ph": "ex. Ouro", "wk_opp": "Adversário", "wk_opp_ph": "ex. #123 [ABC]"});
+Object.assign(I18N.pt,{"wk_mode_title": "Configurações da semana · {w}", "wk_mode_set": "Configurações da semana"});
+Object.assign(I18N.pt,{"wk_tier": "Tier", "wk_tier_ph": "ex. 2", "wk_server": "Servidor do adversário", "wk_server_ph": "ex. 1234", "wk_server_short": "servidor"});

@@ -34,7 +34,7 @@ final class Store
     public function weeks(): array
     {
         $W = [];
-        $w = function (string $k) use (&$W) { if (!isset($W[$k])) $W[$k] = ['vs' => [], 'don' => [], 'donAt' => [], 'locks' => [], 'rampage' => [], 'rampageAlliance' => null, 'rampageRank' => [], 'train' => [], 'trainPub' => null, 'book' => [], 'bookVal' => [], 'weekMvp' => '', 'ann' => [], 'vsMode' => 'normal', 'vsMax' => 0, 'vsExcl' => []]; return $k; };
+        $w = function (string $k) use (&$W) { if (!isset($W[$k])) $W[$k] = ['vs' => [], 'don' => [], 'donAt' => [], 'locks' => [], 'rampage' => [], 'rampageAlliance' => null, 'rampageRank' => [], 'train' => [], 'trainPub' => null, 'book' => [], 'bookVal' => [], 'weekMvp' => '', 'ann' => [], 'vsMode' => 'normal', 'vsMax' => 0, 'vsExcl' => [], 'vsLeague' => '', 'vsTier' => '', 'vsOpp' => '', 'vsOppServer' => '']; return $k; };
         foreach ($this->db->all('SELECT week, member_id, day, points FROM vs_scores WHERE points IS NOT NULL') as $r)
             $W[$w($r['week'])]['vs'][$r['member_id']]['d' . $r['day']] = (int)$r['points'];
         foreach ($this->db->all('SELECT week, member_id, amount, measured_on FROM donations') as $r) {
@@ -63,6 +63,11 @@ final class Store
             // objectifs VS : mode choisi pour cette semaine (normal par défaut) et limite haute du mode économie
             $W[$k]['vsMode'] = (string)($r['vs_mode'] ?? '') !== '' ? (string)$r['vs_mode'] : 'normal';   // identifiant d'un mode des Règles
             $W[$k]['vsMax'] = (int)($r['vs_max'] ?? 0);
+            // VS de la semaine : type de ligue et adversaire
+            $W[$k]['vsLeague'] = (string)($r['vs_league'] ?? '');
+            $W[$k]['vsOpp'] = (string)($r['vs_opp'] ?? '');
+            $W[$k]['vsTier'] = (string)($r['vs_tier'] ?? '');
+            $W[$k]['vsOppServer'] = (string)($r['vs_opp_server'] ?? '');
             // jours exclus du calcul des objectifs (ex. jour de test avant de passer en économie)
             $W[$k]['vsExcl'] = array_values(array_filter(explode(',', (string)($r['vs_excl'] ?? '')), fn($d) => preg_match('/^d[1-5]$/', $d)));
             // planning des trains publié par un R4/R5 : visible par les membres
@@ -265,6 +270,13 @@ final class Store
     public function setMvp(string $wk, string $mid): void
     {
         $this->db->upsert('week_meta', ['week' => $wk, 'mvp_member_id' => $mid === '' ? null : $mid], ['week']);
+    }
+
+    /** VS de la semaine : type de ligue, tier, nom et serveur de l'adversaire. */
+    public function setWeekVsInfo(string $wk, string $league, string $opp, string $tier = '', string $server = ''): void
+    {
+        $this->db->upsert('week_meta', ['week' => $wk, 'vs_league' => mb_substr($league, 0, 40), 'vs_opp' => mb_substr($opp, 0, 80),
+            'vs_tier' => mb_substr($tier, 0, 20), 'vs_opp_server' => mb_substr($server, 0, 20)], ['week']);
     }
 
     /** Exclut (ou réintègre) un jour VS (d1…d5) du calcul des objectifs de la semaine. */
@@ -623,6 +635,8 @@ final class Store
                 }
                 if (!empty($w['weekMvp'])) $this->setMvp($wk, (string)$w['weekMvp']);
                 if (preg_match('/^[a-z0-9]{1,8}$/', (string)($w['vsMode'] ?? '')) && $w['vsMode'] !== 'normal') $this->setWeekVsMode($wk, (string)$w['vsMode'], (int)($w['vsMax'] ?? 0));
+                if (($w['vsLeague'] ?? '') . ($w['vsOpp'] ?? '') . ($w['vsTier'] ?? '') . ($w['vsOppServer'] ?? '') !== '')
+                    $this->setWeekVsInfo($wk, (string)($w['vsLeague'] ?? ''), (string)($w['vsOpp'] ?? ''), (string)($w['vsTier'] ?? ''), (string)($w['vsOppServer'] ?? ''));
                 foreach ((array)($w['vsExcl'] ?? []) as $d) if (preg_match('/^d[1-5]$/', (string)$d)) $this->setWeekVsExcl($wk, (string)$d, true);
                 if (isset($w['rampageAlliance']) && is_numeric($w['rampageAlliance'])) $this->setRampageAlliance($wk, (int)$w['rampageAlliance'], null);
                 foreach (($w['rampage'] ?? []) as $mid => $bosses) foreach ((array)$bosses as $b => $atts) foreach ((array)$atts as $a => $v)

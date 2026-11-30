@@ -903,7 +903,7 @@ function vVS(){
   // -1 = aucun jour sélectionné : vue de la semaine (classement combiné + tableau détaillé)
   if(S.ui.vsDay==null || S.ui.vsWeek!==wk){ S.ui.vsWeek=wk; S.ui.vsDay=-1; }
   const di=S.ui.vsDay;
-  let h=noMembersHint()+`<div class="screen-head"><div class="kicker">${esc(rangeLbl(wk))}</div><h1>${t("vs_title")}</h1></div>`;
+  let h=noMembersHint()+`<div class="screen-head"><div class="kicker">${esc(rangeLbl(wk))}</div><h1>${t("vs_title")}</h1>${vsInfoChips(wk)?`<div class="row" style="gap:6px;margin-top:6px">${vsInfoChips(wk)}</div>`:""}</div>`;
   const dT=rules().dT;
   h+=`<div class="daypick ${dT?"six":""}" role="group" aria-label="${esc(t("imp_day"))}">${Array.from({length:VS_DAYS},(_,i)=>`<button type="button" data-act="vsDay" data-i="${i}" aria-pressed="${i===di}">${esc(dayName(dayDate(wk,i),LANG,"short"))}</button>`).join("")}${dT?`<button type="button" data-act="vsDay" data-i="5" aria-pressed="${di===5}">${t("lbl_don")}</button>`:""}</div>`;
   if(me && di===5){
@@ -1011,12 +1011,24 @@ function rfWord(w,m,nrm){
 // pictogramme (i) : bulle d'aide sur les mots-clés de la recherche
 const rfHelp = () => `<span class="infowrap"><button type="button" class="infobtn" data-act="rfHelp" aria-expanded="${!!S.ui.rfHelp}" aria-controls="rfHelpBox" aria-label="${esc(t("rf_help_title"))}" title="${esc(t("rf_help_title"))}">${ico("info")}</button>
   ${S.ui.rfHelp?`<div class="infobubble" id="rfHelpBox" role="note"><b>${t("rf_help_title")}</b><ul>${["rf_h_name","rf_h_rank","rf_h_hq","rf_h_hqplus","rf_h_combo"].map(k=>`<li>${t(k)}</li>`).join("")}</ul></div>`:""}</span>`;
-// Résultats (R4/R5) : mode des objectifs VS de la semaine — rappel + roue dentée qui ouvre le réglage (Mode, limite haute)
+// VS de la semaine : type de ligue et adversaire (pastilles, vides = rien)
+const vsInfoChips = wk => { const W=S.weeks[wk]||{}, lg=[W.vsLeague,W.vsTier?t("wk_tier")+" "+W.vsTier:""].filter(Boolean).join(" · "), op=[W.vsOpp,W.vsOppServer?`(${t("wk_server_short")} ${W.vsOppServer})`:""].filter(Boolean).join(" ");
+  return (lg?`<span class="chip">${t("wk_league")} : ${esc(lg)}</span>`:"")+(op?`<span class="chip">vs ${esc(op)}</span>`:""); };
+// Résultats (R4/R5) : réglages de la semaine — type de ligue, adversaire et mode des objectifs VS (roue dentée)
 function vsModeBar(wk,R){
   const open=S.ui.vsModeOpen===wk, modes=vsModesList(), cur=R.mode?R.mode.id:"normal";
-  let h=`<div class="vsmodebar"><span class="chip ${R.eco?"warn":""}">${R.eco?esc(vsModeName(R.mode)):t("wk_mode_normal")}${R.eco&&R.max?` · ${vsMaxLine(R)}`:""}</span>
+  const W=S.weeks[wk]||{};
+  let h=`<div class="vsmodebar">${vsInfoChips(wk)}<span class="chip ${R.eco?"warn":""}">${R.eco?esc(vsModeName(R.mode)):t("wk_mode_normal")}${R.eco&&R.max?` · ${vsMaxLine(R)}`:""}</span>
     <button type="button" class="iconbtn sm gearbtn" data-act="vsModeOpen" aria-expanded="${open}" aria-controls="vsModePanel" title="${esc(t("wk_mode_set"))}" aria-label="${esc(t("wk_mode_set"))}">${ico("gear")}</button></div>`;
   if(open) h+=`<div class="card vsmodepanel" id="vsModePanel"><h3 style="margin-top:0">${t("wk_mode_title",{w:esc(rangeLbl(wk))})}</h3>
+    <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <label for="wkLeague" class="small muted">${t("wk_league")}</label><input id="wkLeague" list="wkLeagues" value="${esc(W.vsLeague||"")}" maxlength="40" placeholder="${esc(t("wk_league_ph"))}" style="width:150px">
+      <datalist id="wkLeagues">${[...new Set(Object.values(S.weeks).map(x=>x&&x.vsLeague).filter(Boolean))].sort().map(l=>`<option value="${esc(l)}"></option>`).join("")}</datalist>
+      <label for="wkTier" class="small muted">${t("wk_tier")}</label><input id="wkTier" list="wkTiers" value="${esc(W.vsTier||"")}" maxlength="20" placeholder="${esc(t("wk_tier_ph"))}" style="width:80px">
+      <datalist id="wkTiers">${[...new Set(Object.values(S.weeks).map(x=>x&&x.vsTier).filter(Boolean))].sort().map(l=>`<option value="${esc(l)}"></option>`).join("")}</datalist></div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <label for="wkOpp" class="small muted">${t("wk_opp")}</label><input id="wkOpp" value="${esc(W.vsOpp||"")}" maxlength="80" placeholder="${esc(t("wk_opp_ph"))}" style="width:200px">
+      <label for="wkOppSrv" class="small muted">${t("wk_server")}</label><input id="wkOppSrv" value="${esc(W.vsOppServer||"")}" maxlength="20" placeholder="${esc(t("wk_server_ph"))}" inputmode="numeric" style="width:90px"></div>
     <div class="row" style="gap:10px;flex-wrap:wrap"><label for="wkMode" class="small muted">${t("obj_mode")}</label>
       <select id="wkMode"><option value="normal" ${cur==="normal"?"selected":""}>${t("obj_mode_normal")}</option>${modes.map(m=>`<option value="${esc(m.id)}" ${cur===m.id?"selected":""}>${esc(vsModeName(m))} — ${t("obj_max")} ${fmt(m.max)}</option>`).join("")}</select>
       <button class="btn pri sm" data-act="vsModeSave">${t("save")}</button></div>
@@ -1528,22 +1540,24 @@ function vPhotos(){
 // et, à partir de la 2e photo, l'écart avec la précédente écrit en léger au-dessus du point
 const PH_Y0 = 10e9;
 function phChart(L){
-  const P=L.slice().reverse(), dense=P.length>12, W=600, H=dense?230:200, l=44, r=14, top=dense?62:26, bot=26;   // écarts écrits à la verticale quand les photos sont nombreuses
+  const P=L.slice().reverse(), dense=P.length>12, W=600, H=dense?230:200, l=44, r=10, top=dense?62:26, bot=26;   // écarts écrits à la verticale quand les photos sont nombreuses
   const vs=P.map(p=>p.total), mn=Math.min(...vs), mx=Math.max(...vs);
   const y0=mn>=PH_Y0?PH_Y0:0;   // une alliance sous 10G garde un axe à partir de 0
   const raw=Math.max(1,(mx-y0)/4), mag=Math.pow(10,Math.floor(Math.log10(raw))), tk=[1,2,2.5,5,10].map(m=>m*mag).find(v=>v>=raw)||10*mag, y1=y0+Math.max(1,Math.ceil((mx-y0)/tk))*tk;
-  const x=i=>l+(P.length>1?i*(W-l-r)/(P.length-1):(W-l-r)/2), y=v=>top+(H-top-bot)*(1-(v-y0)/(y1-y0));
+  // marge intérieure : premier et dernier point décollés des bords, pour que leurs écarts et dates restent lisibles
+  const pad=dense?16:34, x0=l+pad, x1=W-r-pad;
+  const x=i=>P.length>1?x0+i*(x1-x0)/(P.length-1):(x0+x1)/2, y=v=>top+(H-top-bot)*(1-(v-y0)/(y1-y0));
   const pts=P.map((p,i)=>`${x(i).toFixed(1)},${y(p.total).toFixed(1)}`).join(" ");
   const d=s=>esc(phAtLbl(s).slice(0,10));
   let g="";
   for(let v=y0;v<=y1+1;v+=tk) g+=`<line x1="${l}" x2="${W-r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="${v===y0?"ax":"gr"}"/><text x="${l-6}" y="${(y(v)+4).toFixed(1)}" class="lb" text-anchor="end">${fmtDmg(v)}</text>`;
-  g+=`<polyline points="${l},${H-bot} ${pts} ${W-r},${H-bot}" class="area"/><polyline points="${pts}" class="ln"/>`;
+  g+=`<polyline points="${x(0).toFixed(1)},${H-bot} ${pts} ${x(P.length-1).toFixed(1)},${H-bot}" class="area"/><polyline points="${pts}" class="ln"/>`;
   P.forEach((p,i)=>{ const cx=x(i), cy=y(p.total), dl=i?p.total-P[i-1].total:null;
     g+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4"><title>${d(p.at)} · ${fmtDmg(p.total)}${dl!=null?` (${dl>=0?"+":"−"}${fmtDmg(Math.abs(dl))})`:""}</title></circle>`;
     if(dl!=null){ const txt=`${dl>=0?"+":"−"}${fmtDmg(Math.abs(dl))}`, cls=`dl ${dl<0?"neg":""}`;
       g+= dense ? `<text x="${cx.toFixed(1)}" y="${(cy-8).toFixed(1)}" class="${cls}" transform="rotate(-90 ${cx.toFixed(1)} ${(cy-8).toFixed(1)})">${txt}</text>`
                 : `<text x="${cx.toFixed(1)}" y="${(cy-9).toFixed(1)}" class="${cls}" text-anchor="middle">${txt}</text>`; } });
-  g+=`<text x="${l}" y="${H-8}" class="lb">${d(P[0].at)}</text><text x="${W-r}" y="${H-8}" class="lb" text-anchor="end">${d(P[P.length-1].at)}</text>`;
+  g+=`<text x="${x(0).toFixed(1)}" y="${H-8}" class="lb" text-anchor="${P.length>1?"start":"middle"}">${d(P[0].at)}</text>${P.length>1?`<text x="${x(P.length-1).toFixed(1)}" y="${H-8}" class="lb" text-anchor="end">${d(P[P.length-1].at)}</text>`:""}`;
   return `<svg class="phchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("ph_chart")+" : "+P.map(p=>phAtLbl(p.at).slice(0,10)+" "+fmtDmg(p.total)).join(", "))}">${g}</svg>`;
 }
 // Répartition des niveaux de QG, photo après photo (barres empilées : nombre de commandants par niveau)
@@ -2418,6 +2432,8 @@ document.addEventListener("click",async e=>{
   else if(a==="vsModeOpen"){ S.ui.vsModeOpen=S.ui.vsModeOpen===S.ui.week?null:S.ui.week; render(); }
   else if(a==="vsModeSave"){ const mode=(document.getElementById("wkMode")||{}).value||"normal";
     const md=vsModesList().find(x=>x.id===mode); if(md&&!(Number(md.max)>=rules().min)){ toast(t("obj_max_bad")); return; }
+    const val=id=>((document.getElementById(id)||{}).value||"").trim();
+    if(!(await api("week.vsInfo",{week:S.ui.week,league:val("wkLeague"),tier:val("wkTier"),opp:val("wkOpp"),server:val("wkOppSrv")}))) return;
     const r=await api("week.vsMode",{week:S.ui.week,mode}); if(r){ S.ui.vsModeOpen=null; toast(t("wk_mode_saved"),"ok"); render(); } }
   else if(a==="dshView"){ S.ui.dshView=b.dataset.v; render(); }
   else if(a==="dsTeamV"){ S.ui.dsTeam=b.dataset.t; render(); }

@@ -570,3 +570,19 @@ Object.assign(I18N.en,{"excl_do": "Exclude this day from targets", "excl_undo": 
 Object.assign(I18N.ar,{"excl_do": "استبعاد هذا اليوم من الأهداف", "excl_undo": "إعادة هذا اليوم", "excl_help": "مثال: يوم حاولنا فيه الفوز قبل الانتقال إلى الوضع الاقتصادي: تبقى النقاط ظاهرة لكنها لا تُحتسب في أهداف الأسبوع.", "excl_on_help": "هذا اليوم لا يُحتسب في أهداف الأسبوع (لا نسبة VS ولا الحدود الدنيا ولا استبعاد القطارات).", "excl_chip": "مستبعد من الأهداف", "excl_legend": "يوم مستبعد من أهداف الأسبوع: نقاطه ظاهرة لكنها لا تُحتسب."});
 Object.assign(I18N.id,{"excl_do": "Kecualikan hari ini dari target", "excl_undo": "Masukkan kembali hari ini", "excl_help": "Mis. hari ketika kita mencoba menang sebelum beralih ke mode hemat: skor tetap tampil tetapi tidak dihitung dalam target minggu ini.", "excl_on_help": "Hari ini tidak dihitung dalam target minggu ini (% VS, batas minimum, maupun pengecualian kereta).", "excl_chip": "Dikecualikan dari target", "excl_legend": "hari dikecualikan dari target minggu ini: skornya tetap tampil tetapi tidak dihitung."});
 Object.assign(I18N.de,{"excl_do": "Diesen Tag aus den Zielen ausnehmen", "excl_undo": "Tag wieder einbeziehen", "excl_help": "Z. B. ein Tag, an dem wir vor dem Sparmodus gewinnen wollten: die Punkte bleiben sichtbar, zählen aber nicht mehr für die Wochenziele.", "excl_on_help": "Dieser Tag zählt nicht für die Wochenziele (weder VS-%, Untergrenzen noch Zug-Ausschlüsse).", "excl_chip": "Aus den Zielen ausgenommen", "excl_legend": "Tag aus den Wochenzielen ausgenommen: Punkte bleiben sichtbar, zählen aber nicht."});
+/* Réglages de la semaine : type de ligue et adversaire du VS */
+Object.assign(I18N.fr,{"wk_league": "Type de ligue", "wk_league_ph": "ex. Or", "wk_opp": "Adversaire", "wk_opp_ph": "ex. #123 [ABC]"});
+Object.assign(I18N.en,{"wk_league": "League type", "wk_league_ph": "e.g. Gold", "wk_opp": "Opponent", "wk_opp_ph": "e.g. #123 [ABC]"});
+Object.assign(I18N.ar,{"wk_league": "نوع الدوري", "wk_league_ph": "مثل: ذهبي", "wk_opp": "الخصم", "wk_opp_ph": "مثل: #123 [ABC]"});
+Object.assign(I18N.id,{"wk_league": "Jenis liga", "wk_league_ph": "mis. Emas", "wk_opp": "Lawan", "wk_opp_ph": "mis. #123 [ABC]"});
+Object.assign(I18N.de,{"wk_league": "Ligatyp", "wk_league_ph": "z. B. Gold", "wk_opp": "Gegner", "wk_opp_ph": "z. B. #123 [ABC]"});
+Object.assign(I18N.fr,{"wk_mode_title": "Réglages de la semaine · {w}", "wk_mode_set": "Réglages de la semaine"});
+Object.assign(I18N.en,{"wk_mode_title": "Week settings · {w}", "wk_mode_set": "Week settings"});
+Object.assign(I18N.ar,{"wk_mode_title": "إعدادات الأسبوع · {w}", "wk_mode_set": "إعدادات الأسبوع"});
+Object.assign(I18N.id,{"wk_mode_title": "Pengaturan minggu · {w}", "wk_mode_set": "Pengaturan minggu"});
+Object.assign(I18N.de,{"wk_mode_title": "Wocheneinstellungen · {w}", "wk_mode_set": "Wocheneinstellungen"});
+Object.assign(I18N.fr,{"wk_tier": "Tier", "wk_tier_ph": "ex. 2", "wk_server": "Serveur de l'adversaire", "wk_server_ph": "ex. 1234", "wk_server_short": "serveur"});
+Object.assign(I18N.en,{"wk_tier": "Tier", "wk_tier_ph": "e.g. 2", "wk_server": "Opponent's server", "wk_server_ph": "e.g. 1234", "wk_server_short": "server"});
+Object.assign(I18N.ar,{"wk_tier": "المستوى", "wk_tier_ph": "مثل: 2", "wk_server": "خادم الخصم", "wk_server_ph": "مثل: 1234", "wk_server_short": "الخادم"});
+Object.assign(I18N.id,{"wk_tier": "Tier", "wk_tier_ph": "mis. 2", "wk_server": "Server lawan", "wk_server_ph": "mis. 1234", "wk_server_short": "server"});
+Object.assign(I18N.de,{"wk_tier": "Tier", "wk_tier_ph": "z. B. 2", "wk_server": "Server des Gegners", "wk_server_ph": "z. B. 1234", "wk_server_short": "Server"});

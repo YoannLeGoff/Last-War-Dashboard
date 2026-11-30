@@ -4,6 +4,11 @@ Numérotation **X.Y.Z** : Z = correctif, Y = nouvelle fonctionnalité, X = chang
 Le numéro courant est dans [APP_VERSION](APP_VERSION) ; chaque version publiée a un tag git `vX.Y.Z`.
 Il s'affiche dans l'application, menu du compte, sous « Déconnexion ».
 
+## 1.7.0 — 30/11/2026
+- Réglages de la semaine (R4+ > Résultats > roue dentée) : type de ligue, tier, adversaire du VS et serveur de l'adversaire, en plus du mode des objectifs (ligues et tiers déjà utilisés proposés en suggestion). Affichés dans Résultats et, pour les membres, sur la page Objectifs.
+- Photos : la courbe « Évolution de la puissance totale » a une marge de chaque côté ; l'écart de la dernière photo n'est plus coupé.
+- Schéma : migrations 009 et 010 (ligue, tier, adversaire et serveur de la semaine), appliquées automatiquement.
+
 ## 1.6.0 — 30/11/2026
 - Objectifs VS — modes : les modes (nom + limite haute par jour, jusqu'à 10) se définissent dans R4+ > Règles ; chaque semaine on choisit seulement le mode dans R4+ > Résultats > roue dentée (Normal par défaut). Au-delà de la limite haute, le dépassement est retiré de l'atteinte du jour en part de l'objectif. L'ancienne limite unique devient un premier mode « Économie ».
 - Objectifs VS : un jour peut être exclu des objectifs de la semaine (Résultats > bloc du jour), par ex. un jour de tentative de victoire avant de passer en économie ; ses scores restent affichés (barrés, ⊘) mais ne comptent plus.

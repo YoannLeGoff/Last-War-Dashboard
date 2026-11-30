@@ -17,7 +17,7 @@ final class Api
         'me.lang' => self::MEMBER, 'me.prefs' => self::MEMBER, 'ds.self' => self::MEMBER, 'rampage.set' => self::MEMBER, 'rampage.rank' => self::MEMBER,
         'vs.set' => self::OFFICER, 'vs.import' => self::OFFICER, 'don.set' => self::OFFICER,
         'train.set' => self::OFFICER, 'train.generate' => self::OFFICER, 'train.publish' => self::OFFICER, 'forecast.validate' => self::OFFICER,
-        'book.set' => self::OFFICER, 'mvp.set' => self::OFFICER, 'week.vsMode' => self::OFFICER, 'week.vsExcl' => self::OFFICER, 'settings.vsModes' => self::OFFICER,
+        'book.set' => self::OFFICER, 'mvp.set' => self::OFFICER, 'week.vsMode' => self::OFFICER, 'week.vsExcl' => self::OFFICER, 'week.vsInfo' => self::OFFICER, 'settings.vsModes' => self::OFFICER,
         'ann.add' => self::OFFICER, 'ann.toggle' => self::OFFICER, 'ann.delete' => self::OFFICER,
         'group.create' => self::OFFICER, 'group.rename' => self::OFFICER, 'group.delete' => self::OFFICER, 'group.member' => self::OFFICER,
         'note.add' => self::OFFICER, 'note.delete' => self::OFFICER, 'identity.logo' => self::OFFICER,
@@ -439,6 +439,10 @@ final class Api
                 // mode des objectifs VS choisi chaque semaine (Résultats > roue dentée)
                 // seul le mode se choisit ici ; sa limite haute est définie dans les Règles
                 $S->setWeekVsMode(self::week($p), self::oneOf(self::str($p, 'mode', 8), array_merge(['normal'], array_map('strval', array_keys(Rules::vsModes($S->settings()))))), 0);
+                return null;
+            case 'week.vsInfo':
+                // réglages de la semaine : type de ligue, tier, adversaire du VS et son serveur
+                $S->setWeekVsInfo(self::week($p), trim(self::str($p, 'league', 40)), trim(self::str($p, 'opp', 80)), trim(self::str($p, 'tier', 20)), trim(self::str($p, 'server', 20)));
                 return null;
             case 'week.vsExcl':
                 // exclure un jour VS du calcul des objectifs de la semaine (ex. jour de test avant de passer en économie)
