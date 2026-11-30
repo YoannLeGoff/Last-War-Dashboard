@@ -34,7 +34,7 @@ final class Store
     public function weeks(): array
     {
         $W = [];
-        $w = function (string $k) use (&$W) { if (!isset($W[$k])) $W[$k] = ['vs' => [], 'don' => [], 'donAt' => [], 'locks' => [], 'rampage' => [], 'rampageAlliance' => null, 'rampageRank' => [], 'train' => [], 'trainPub' => null, 'book' => [], 'bookVal' => [], 'weekMvp' => '', 'ann' => []]; return $k; };
+        $w = function (string $k) use (&$W) { if (!isset($W[$k])) $W[$k] = ['vs' => [], 'don' => [], 'donAt' => [], 'locks' => [], 'rampage' => [], 'rampageAlliance' => null, 'rampageRank' => [], 'train' => [], 'trainPub' => null, 'book' => [], 'bookVal' => [], 'weekMvp' => '', 'ann' => [], 'vsMode' => 'normal', 'vsMax' => 0, 'vsExcl' => []]; return $k; };
         foreach ($this->db->all('SELECT week, member_id, day, points FROM vs_scores WHERE points IS NOT NULL') as $r)
             $W[$w($r['week'])]['vs'][$r['member_id']]['d' . $r['day']] = (int)$r['points'];
         foreach ($this->db->all('SELECT week, member_id, amount, measured_on FROM donations') as $r) {
@@ -60,6 +60,11 @@ final class Store
         foreach ($this->db->all('SELECT m.*, u.login AS pub_login FROM week_meta m LEFT JOIN users u ON u.id = m.trains_pub_by') as $r) {
             $k = $w($r['week']);
             $W[$k]['weekMvp'] = (string)$r['mvp_member_id'];
+            // objectifs VS : mode choisi pour cette semaine (normal par défaut) et limite haute du mode économie
+            $W[$k]['vsMode'] = (string)($r['vs_mode'] ?? '') !== '' ? (string)$r['vs_mode'] : 'normal';   // identifiant d'un mode des Règles
+            $W[$k]['vsMax'] = (int)($r['vs_max'] ?? 0);
+            // jours exclus du calcul des objectifs (ex. jour de test avant de passer en économie)
+            $W[$k]['vsExcl'] = array_values(array_filter(explode(',', (string)($r['vs_excl'] ?? '')), fn($d) => preg_match('/^d[1-5]$/', $d)));
             // planning des trains publié par un R4/R5 : visible par les membres
             if (!empty($r['trains_pub_at'])) $W[$k]['trainPub'] = ['at' => strtotime($r['trains_pub_at']) * 1000, 'by' => (string)($r['pub_login'] ?? '')];
         }
@@ -75,13 +80,15 @@ final class Store
         $E = [];
         foreach ($this->db->all('SELECT * FROM ds_events') as $r) {
             $E[$r['id']] = ['date' => $r['ev_date'], 'timeA' => $r['time_a'], 'timeB' => $r['time_b'], 'oppA' => $r['opp_a'], 'oppB' => $r['opp_b'],
-                'result' => ['A' => $r['result_a'], 'B' => $r['result_b']], 'plan' => json_decode($r['plan'] ?: '{}', true) ?: new stdClass(),
+                'result' => ['A' => $r['result_a'], 'B' => $r['result_b']],
+                'outcome' => ['A' => (string)($r['outcome_a'] ?? ''), 'B' => (string)($r['outcome_b'] ?? '')], 'plan' => json_decode($r['plan'] ?: '{}', true) ?: new stdClass(),
                 'signups' => [], 'assign' => []];
         }
         foreach ($this->db->all('SELECT * FROM ds_signups') as $r) if (isset($E[$r['event_id']]))
             $E[$r['event_id']]['signups'][$r['member_id']] = ['pref' => $r['pref'], 'role' => (string)($r['role_pref'] ?? ''), 'note' => $r['note'], 'self' => $r['source'] === 'self', 'status' => $r['status']];
         foreach ($this->db->all('SELECT * FROM ds_assign') as $r) if (isset($E[$r['event_id']]))
-            $E[$r['event_id']]['assign'][$r['member_id']] = ['team' => $r['team'], 'role' => $r['role'], 'zone' => $r['zone'], 'absent' => !empty($r['absent'])];
+            $E[$r['event_id']]['assign'][$r['member_id']] = ['team' => $r['team'], 'role' => $r['role'], 'zone' => $r['zone'], 'absent' => !empty($r['absent']),
+                'score' => isset($r['score']) && $r['score'] !== null ? (int)$r['score'] : null];
         // clôture du vote (heure du serveur, ISO 8601)
         $st = $this->settings(); $tz = new DateTimeZone(date_default_timezone_get());
         foreach ($E as &$e) $e['closeAt'] = Rules::dsVoteClose((string)$e['date'], (int)($st['dsCloseDay'] ?? 3), (string)($st['dsCloseTime'] ?? '20:00'), $tz)->format('c');
@@ -260,6 +267,21 @@ final class Store
         $this->db->upsert('week_meta', ['week' => $wk, 'mvp_member_id' => $mid === '' ? null : $mid], ['week']);
     }
 
+    /** Exclut (ou réintègre) un jour VS (d1…d5) du calcul des objectifs de la semaine. */
+    public function setWeekVsExcl(string $wk, string $day, bool $on): void
+    {
+        $cur = array_filter(explode(',', (string)$this->db->value('SELECT vs_excl FROM week_meta WHERE week = ?', [$wk])));
+        $cur = $on ? array_unique(array_merge($cur, [$day])) : array_diff($cur, [$day]);
+        sort($cur);
+        $this->db->upsert('week_meta', ['week' => $wk, 'vs_excl' => implode(',', $cur)], ['week']);
+    }
+
+    /** Objectifs VS de la semaine : mode (normal / eco) et limite haute par jour du mode économie. */
+    public function setWeekVsMode(string $wk, string $mode, int $max): void
+    {
+        $this->db->upsert('week_meta', ['week' => $wk, 'vs_mode' => $mode === 'normal' ? '' : mb_substr($mode, 0, 8), 'vs_max' => max(0, $max)], ['week']);
+    }
+
     /** $aud : all | rank | team | group | members ; $targets : rangs, « idEvénement:A », ids de groupe ou de membre. */
     public function addAnnouncement(string $wk, string $text, ?int $day, bool $imp, ?int $uid, string $aud = 'all', array $targets = []): void
     {
@@ -362,7 +384,7 @@ final class Store
 
     public function dsField(string $id, string $f, string $v): void
     {
-        $col = ['timeA' => 'time_a', 'timeB' => 'time_b', 'oppA' => 'opp_a', 'oppB' => 'opp_b', 'resultA' => 'result_a', 'resultB' => 'result_b'][$f];
+        $col = ['timeA' => 'time_a', 'timeB' => 'time_b', 'oppA' => 'opp_a', 'oppB' => 'opp_b', 'resultA' => 'result_a', 'resultB' => 'result_b', 'outcomeA' => 'outcome_a', 'outcomeB' => 'outcome_b'][$f];
         $this->db->run("UPDATE ds_events SET $col = ? WHERE id = ?", [mb_substr($v, 0, 200), $id]);
     }
 
@@ -436,6 +458,14 @@ final class Store
         $this->db->run('UPDATE ds_assign SET absent=? WHERE event_id=? AND member_id=?', [$absent ? 1 : 0, $ev, $mid]);
     }
 
+    /** Score individuel d'un joueur affecté (null = effacé). Faux si le joueur n'est pas affecté à l'événement. */
+    public function dsScore(string $ev, string $mid, ?int $score): bool
+    {
+        if (!$this->db->value('SELECT 1 FROM ds_assign WHERE event_id=? AND member_id=?', [$ev, $mid])) return false;
+        $this->db->run('UPDATE ds_assign SET score=? WHERE event_id=? AND member_id=?', [$score, $ev, $mid]);
+        return true;
+    }
+
     public function dsReplaceAssign(string $ev, array $assign): void
     {
         $this->db->run('DELETE FROM ds_assign WHERE event_id=?', [$ev]);
@@ -483,16 +513,49 @@ final class Store
         $id = (int)$this->db->pdo->lastInsertId();
         foreach (array_values($rows) as $i => $r)
             $this->db->run('INSERT INTO photo_rows (photo_id, line, member_id, name, rank_code, power, hq) VALUES (?,?,?,?,?,?,?)', [$id, $i + 1, $r['mid'], $r['name'], $r['rank'], $r['power'], (int)($r['hq'] ?? 0)]);
-        $latest = !$this->db->value('SELECT 1 FROM photos WHERE taken_at > ? OR (taken_at = ? AND id > ?)', [$takenAt, $takenAt, $id]);
-        $updated = 0;
-        if ($latest) foreach ($rows as $r) if ($r['mid'] !== null) {
-            // niveau de QG : seulement s'il est indiqué (une photo sans QG n'efface pas celui de la fiche)
+        $latest = $this->photoLatestId() === $id;
+        return ['id' => $id, 'latest' => $latest, 'updated' => $latest ? $this->photoToMembers($rows) : 0];
+    }
+
+    /** Photo la plus récente (date de prise, puis ordre d'enregistrement), 0 s'il n'y en a pas. */
+    private function photoLatestId(): int
+    {
+        return (int)$this->db->value('SELECT id FROM photos ORDER BY taken_at DESC, id DESC LIMIT 1');
+    }
+
+    /**
+     * Reporte une photo sur les fiches des membres reconnus : puissance, rang (sauf EX), QG s'il est indiqué
+     * (une photo sans QG n'efface pas celui de la fiche). Renvoie le nombre de fiches mises à jour.
+     */
+    private function photoToMembers(array $rows): int
+    {
+        $n = 0;
+        foreach ($rows as $r) if (($r['mid'] ?? null) !== null) {
             $hq = (int)($r['hq'] ?? 0);
             $this->db->run("UPDATE members SET power = ?, rank_code = CASE WHEN rank_code = 'EX' THEN rank_code ELSE ? END" . ($hq > 0 ? ', hq = ?' : '') . ' WHERE id = ?',
                 $hq > 0 ? [$r['power'], $r['rank'], $hq, $r['mid']] : [$r['power'], $r['rank'], $r['mid']]);
-            $updated++;
+            $n++;
         }
-        return ['id' => $id, 'latest' => $latest, 'updated' => $updated];
+        return $n;
+    }
+
+    /**
+     * Modifie une photo existante : date et contenu (toutes les lignes sont remplacées).
+     * Si la photo est (ou était) la plus récente, les fiches reprennent la photo désormais la plus récente.
+     * Renvoie [latest, updated] ou null si la photo n'existe pas.
+     */
+    public function photoUpdate(int $id, string $takenAt, array $rows): ?array
+    {
+        // appelé depuis l'API, déjà dans une transaction (Api::op) : tout ou rien
+        if (!$this->db->value('SELECT 1 FROM photos WHERE id = ?', [$id])) return null;
+        $wasLatest = $this->photoLatestId() === $id;
+        $this->db->run('UPDATE photos SET taken_at = ? WHERE id = ?', [$takenAt, $id]);
+        $this->db->run('DELETE FROM photo_rows WHERE photo_id = ?', [$id]);
+        foreach (array_values($rows) as $i => $r)
+            $this->db->run('INSERT INTO photo_rows (photo_id, line, member_id, name, rank_code, power, hq) VALUES (?,?,?,?,?,?,?)', [$id, $i + 1, $r['mid'], $r['name'], $r['rank'], $r['power'], (int)($r['hq'] ?? 0)]);
+        $latestId = $this->photoLatestId();
+        $updated = ($wasLatest || $latestId === $id) ? $this->photoToMembers($this->photoRows($latestId)) : 0;
+        return ['latest' => $latestId === $id, 'updated' => $updated];
     }
 
     public function photoDelete(int $id): void
@@ -559,6 +622,8 @@ final class Store
                     }
                 }
                 if (!empty($w['weekMvp'])) $this->setMvp($wk, (string)$w['weekMvp']);
+                if (preg_match('/^[a-z0-9]{1,8}$/', (string)($w['vsMode'] ?? '')) && $w['vsMode'] !== 'normal') $this->setWeekVsMode($wk, (string)$w['vsMode'], (int)($w['vsMax'] ?? 0));
+                foreach ((array)($w['vsExcl'] ?? []) as $d) if (preg_match('/^d[1-5]$/', (string)$d)) $this->setWeekVsExcl($wk, (string)$d, true);
                 if (isset($w['rampageAlliance']) && is_numeric($w['rampageAlliance'])) $this->setRampageAlliance($wk, (int)$w['rampageAlliance'], null);
                 foreach (($w['rampage'] ?? []) as $mid => $bosses) foreach ((array)$bosses as $b => $atts) foreach ((array)$atts as $a => $v)
                     if ((int)$b >= 1 && (int)$b <= 3 && (int)$a >= 1 && (int)$a <= 3 && is_numeric($v)) $this->setRampage($wk, (string)$mid, (int)$b, (int)$a, (int)$v);
@@ -574,11 +639,13 @@ final class Store
             foreach (($d['desertStorm'] ?? []) as $id => $e) {
                 $this->db->upsert('ds_events', ['id' => (string)$id, 'ev_date' => (string)($e['date'] ?? $id), 'time_a' => (string)($e['timeA'] ?? ''), 'time_b' => (string)($e['timeB'] ?? ''),
                     'opp_a' => (string)($e['oppA'] ?? ''), 'opp_b' => (string)($e['oppB'] ?? ''), 'result_a' => (string)($e['result']['A'] ?? ''), 'result_b' => (string)($e['result']['B'] ?? ''),
+                    'outcome_a' => in_array($e['outcome']['A'] ?? '', ['W', 'L'], true) ? $e['outcome']['A'] : '', 'outcome_b' => in_array($e['outcome']['B'] ?? '', ['W', 'L'], true) ? $e['outcome']['B'] : '',
                     'plan' => json_encode($e['plan'] ?: new stdClass(), JSON_UNESCAPED_UNICODE)], ['id']);
                 foreach (($e['signups'] ?? []) as $mid => $s) if (!empty($s['pref']) && in_array($s['pref'], self::PREFS, true))
                     $this->db->upsert('ds_signups', ['event_id' => (string)$id, 'member_id' => (string)$mid, 'pref' => $s['pref'], 'note' => (string)($s['note'] ?? ''), 'source' => 'officer', 'status' => 'ok', 'role_pref' => in_array($s['role'] ?? '', ['main', 'sub'], true) ? $s['role'] : ''], ['event_id', 'member_id']);
                 foreach (($e['assign'] ?? []) as $mid => $a) if (!empty($a['team']))
-                    $this->db->upsert('ds_assign', ['event_id' => (string)$id, 'member_id' => (string)$mid, 'team' => $a['team'], 'role' => ($a['role'] ?? 'main') === 'sub' ? 'sub' : 'main', 'zone' => (string)($a['zone'] ?? ''), 'absent' => empty($a['absent']) ? 0 : 1], ['event_id', 'member_id']);
+                    $this->db->upsert('ds_assign', ['event_id' => (string)$id, 'member_id' => (string)$mid, 'team' => $a['team'], 'role' => ($a['role'] ?? 'main') === 'sub' ? 'sub' : 'main', 'zone' => (string)($a['zone'] ?? ''), 'absent' => empty($a['absent']) ? 0 : 1,
+                        'score' => isset($a['score']) && is_numeric($a['score']) ? max(0, (int)$a['score']) : null], ['event_id', 'member_id']);
                 $n['ds']++;
             }
             // photos (sauvegarde complète) : ajoutées si cette date n'existe pas déjà
@@ -606,7 +673,7 @@ final class Store
             $sig = [];
             foreach ((array)$e['signups'] as $mid => $s) $sig[$mid] = ['pref' => $s['pref'], 'role' => $s['role'], 'note' => $s['note']];
             $ds[$id] = ['date' => $e['date'], 'timeA' => $e['timeA'], 'timeB' => $e['timeB'], 'oppA' => $e['oppA'], 'oppB' => $e['oppB'],
-                'signups' => $sig ?: new stdClass(), 'assign' => $e['assign'], 'plan' => $e['plan'], 'result' => $e['result']];
+                'signups' => $sig ?: new stdClass(), 'assign' => $e['assign'], 'plan' => $e['plan'], 'result' => $e['result'], 'outcome' => $e['outcome']];
         }
         return ['schema' => 'lastwar-alliance-hq/v1', 'exportedAt' => now_iso(), 'settings' => $this->settings(),
             'members' => $this->members() ?: new stdClass(), 'weeks' => $weeks ?: new stdClass(), 'desertStorm' => $ds ?: new stdClass()]

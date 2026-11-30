@@ -308,18 +308,51 @@ function test_seed_w47_matches_csv(): void
 
 function test_eco_mode(): void
 {
-    $R = Rules::rules(['vsMin' => 10000000, 'vsMax' => 20000000, 'vsMode' => 'eco']);
+    // le mode est celui de la SEMAINE (choisi chaque semaine), plus un réglage global
+    $modes = ['vsModes' => [['id' => 'eco', 'name' => 'Économie', 'max' => 20000000]]];
+    $wEco = ['vsMode' => 'eco'];
+    $R = Rules::rules(['vsMin' => 10000000] + $modes, $wEco);
     T::eq(0.8, round(Rules::vsDayRatio(22000000, $R), 6), 'basse 10M, haute 20M, 22M → 80 %');
     T::eq(1.0, Rules::vsDayRatio(20000000, $R), 'pile la limite haute → 100 %');
     T::eq(1.0, Rules::vsDayRatio(15000000, $R), 'entre les deux → 100 %');
-    T::eq(0.5, Rules::vsDayRatio(5000000, $R), 'sous la limite basse : inchangé');
-    T::eq(0.0, Rules::vsDayRatio(35000000, $R), 'dépassement ≥ limite basse → 0, jamais négatif');
-    T::eq(1.0, Rules::vsDayRatio(22000000, Rules::rules(['vsMin' => 10000000, 'vsMax' => 20000000])), 'mode normal : pas de pénalité');
-    T::eq(1.0, Rules::vsDayRatio(22000000, Rules::rules(['vsMin' => 10000000, 'vsMax' => 5000000, 'vsMode' => 'eco'])), 'limite haute < basse → économie inactive');
-    // bilan de la semaine : 22M chaque jour → VS 80 %, sous le plancher 90 requis
+    T::eq(0.5, Rules::vsDayRatio(5000000, $R), 'sous l\'objectif : inchangé');
+    T::eq(0.0, Rules::vsDayRatio(35000000, $R), 'dépassement ≥ objectif → 0, jamais négatif');
+    T::eq(1.0, Rules::vsDayRatio(22000000, Rules::rules(['vsMin' => 10000000], ['vsMode' => 'normal', 'vsMax' => 20000000])), 'semaine en mode normal : pas de pénalité');
+    T::eq(1.0, Rules::vsDayRatio(22000000, Rules::rules(['vsMin' => 10000000, 'vsMode' => 'eco', 'vsMax' => 20000000])), 'un ancien réglage global n\'active plus rien');
+    T::eq(1.0, Rules::vsDayRatio(22000000, Rules::rules(['vsMin' => 10000000], ['vsMode' => 'eco', 'vsMax' => 5000000])), 'limite haute < objectif → économie inactive');
+    // plusieurs modes définis dans les Règles : chacun sa limite haute, même calcul
+    $st = ['vsMin' => 10000000, 'vsModes' => [['id' => 'eco', 'name' => 'Économie', 'max' => 20000000], ['id' => 'm1', 'name' => 'Stricte', 'max' => 12000000]]];
+    T::eq(0.8, round(Rules::vsDayRatio(22000000, Rules::rules($st, ['vsMode' => 'eco'])), 6), 'mode Économie (20M) : 22M → 80 %');
+    T::eq(0.6, round(Rules::vsDayRatio(16000000, Rules::rules($st, ['vsMode' => 'm1'])), 6), 'mode Stricte (12M) : 16M → 4M de trop = 40 % → 60 %');
+    T::eq(1.0, Rules::vsDayRatio(16000000, Rules::rules($st, ['vsMode' => 'disparu'])), 'mode supprimé → normal');
+        // limite haute définie dans les Règles (alliance), mode activé pour la semaine
+    T::eq(0.8, round(Rules::vsDayRatio(22000000, Rules::rules(['vsMin' => 10000000, 'vsMax' => 20000000], ['vsMode' => 'eco'])), 6), 'limite des Règles + semaine en économie → 80 %');
+    T::eq(1.0, Rules::vsDayRatio(22000000, Rules::rules(['vsMin' => 10000000, 'vsMax' => 20000000], ['vsMode' => 'normal'])), 'limite des Règles + semaine normale → 100 %');
+    // bilan : la semaine W47 en économie, la W48 en normal, mêmes scores (22M/jour)
     $data = one(array_fill(0, 5, 22000000), null);
-    $data['settings'] = settings(['vsMin' => 10000000, 'vsMax' => 20000000, 'vsMode' => 'eco']);
+    $data['settings'] = settings(['vsMin' => 10000000] + $modes);
+    $data['weeks']['2026-W47'] += $wEco;
+    $data['weeks']['2026-W48'] = $data['weeks']['2026-W47']; $data['weeks']['2026-W48']['vsMode'] = 'normal';
     $a = Rules::assess($data, '2026-W47', false);
-    T::eq(80, $a['info']['x']['vp']);
+    T::eq(80, $a['info']['x']['vp'], 'W47 (économie) → 80 %');
     T::eq(true, $a['info']['x']['below']);
+    T::eq(100, Rules::assess($data, '2026-W48', false)['info']['x']['vp'], 'W48 (normal) → 100 %');
+}
+
+/* ---------- jour exclu des objectifs de la semaine ---------- */
+
+function test_day_excluded(): void
+{
+    // lundi 30M en « tentative de gagner » puis économie (limite 20M) : sans exclusion, lundi pénalise fortement
+    $modes = ['vsModes' => [['id' => 'eco', 'name' => 'Économie', 'max' => 20000000]]];
+    $data = one([30000000, 10000000, 10000000, 10000000, 10000000], null);
+    $data['settings'] = settings(['vsMin' => 10000000] + $modes);
+    $data['weeks']['2026-W47']['vsMode'] = 'eco';
+    $a = Rules::assess($data, '2026-W47', false);
+    T::eq(80, $a['info']['x']['vp'], 'lundi compté : (0 + 4×100) / 5 = 80 %');
+    $data['weeks']['2026-W47']['vsExcl'] = ['d1'];
+    $a = Rules::assess($data, '2026-W47', false);
+    T::eq(100, $a['info']['x']['vp'], 'lundi exclu : 4×100 / 4 = 100 %');
+    T::eq([1, 2, 3, 4], $a['days'], 'jours évalués : mardi à vendredi');
+    T::eq(false, $a['info']['x']['below']);
 }

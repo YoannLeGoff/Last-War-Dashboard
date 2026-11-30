@@ -502,14 +502,17 @@ input.bad,input[aria-invalid=true]{border-color:var(--mrc-alert)!important;box-s
   .top{padding-inline:max(var(--mrc-space-4),env(safe-area-inset-left)) max(var(--mrc-space-4),env(safe-area-inset-right))}
 }
 /* Photos : commandants téléversés sans fiche membre */
-.phfix-wrap{margin:10px 0 14px;padding:10px 12px;border:1px solid rgba(242,163,58,.45);border-radius:var(--mrc-radius-md);background:rgba(242,163,58,.06)}
-.phfix-wrap h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;color:var(--mrc-accent)}
-.phfix{padding:8px 0;border-top:1px solid var(--mrc-border)}
-.phfix p{margin:0 0 6px}
-.phfix-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end}
-.phfix-opts label,.phfix-opts .small{display:block;margin-bottom:4px}
-.phfix-opts select,.phfix-opts input{width:100%;min-height:40px}
-/* Photos : lignes ignorées et leur explication */
+.phfix-wrap{margin:10px 0 14px;padding:8px 12px;border:1px solid rgba(242,163,58,.45);border-radius:var(--mrc-radius-md);background:rgba(242,163,58,.06)}
+.phfix-wrap summary{cursor:pointer;list-style:none}
+.phfix-wrap summary::-webkit-details-marker{display:none}
+.phfix-wrap h3{display:flex;align-items:center;gap:6px;margin:0;color:var(--mrc-accent);font-size:15px}
+.phfix{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--mrc-border)}
+.phfix .phn{min-width:52px}
+.phfix .phin{display:inline-flex;gap:4px;flex:0 1 260px;min-width:200px}
+.phfix .phin input{flex:1;min-width:0;min-height:34px;padding:4px 8px}
+.phfix .phsugs{display:inline-flex;gap:4px;flex-wrap:wrap;flex:1 1 180px}
+.phfix .phsug{border-color:var(--mrc-accent);color:var(--mrc-accent)}
+.phfix .phdata{white-space:nowrap}
 .phbad-wrap{margin:10px 0 14px;padding:10px 12px;border:1px solid var(--mrc-alert);border-radius:var(--mrc-radius-md);background:var(--mrc-alert-bg)}
 .phbad-wrap h3{display:flex;align-items:center;gap:6px;margin:0 0 4px;color:var(--mrc-alert)}
 .phbad{padding:8px 0;border-top:1px solid var(--mrc-border);display:flex;flex-direction:column;gap:4px}
@@ -545,3 +548,105 @@ input.bad,input[aria-invalid=true]{border-color:var(--mrc-alert)!important;box-s
 .phhqchart .phbar:hover .hit{fill:rgba(255,255,255,.05)}
 .phhqtbl{margin-top:6px}
 .phhqtbl summary{cursor:pointer;color:var(--mrc-text-2)}
+/* Membres : lecture compacte, édition groupée, fiche plein écran */
+.membulk{display:inline-flex;align-items:center;gap:6px;font:600 14px var(--mrc-font-body);text-transform:none;letter-spacing:0;color:var(--mrc-text);cursor:pointer;white-space:nowrap}
+.memtbl th,.memtbl td{padding:5px 8px}
+.memtbl td.nm{font-weight:600;white-space:nowrap}
+.memtbl td.memnote{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mrc-text-2)}
+.memtbl td.memacts{white-space:nowrap;text-align:end}
+.memtbl td.memacts .btn{min-height:32px;padding:0 8px}
+.memfs{align-items:stretch;padding:0;z-index:60}
+.memfs-in{max-width:none;width:100%;height:100%;border-radius:0;overflow:auto;padding:var(--mrc-space-5) max(16px,calc((100% - 760px)/2))}
+.memfs-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:calc(-1 * var(--mrc-space-5));background:var(--mrc-surface);padding:8px 0;margin-bottom:8px;border-bottom:1px solid var(--mrc-border);z-index:1}
+.memfs-head h2{margin:0}
+.memfs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 16px}
+.memf{display:flex;flex-direction:column;gap:4px}
+.memf label,.memf>span{font:600 var(--mrc-fs-mini) var(--mrc-font-body);letter-spacing:.5px;text-transform:uppercase;color:var(--mrc-text-2)}
+/* Desert Storm : vue Résultats */
+.dsview{gap:6px}
+.dsview .btn[aria-pressed="true"]{border-color:var(--mrc-accent);color:var(--mrc-accent)}
+.dsres tr.absent td:first-child{text-decoration:line-through;text-decoration-color:var(--mrc-alert);opacity:.75}
+.dsres select{min-height:34px}
+.dsns{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.kpi.team.A{border-top:3px solid var(--A)}.kpi.team.B{border-top:3px solid var(--B)}
+/* Grand écran : menu R4+, navigation et infos perso fusionnés dans un seul burger en haut à droite */
+.bigburger{display:none}
+.bigmenu{min-width:280px;max-height:calc(100vh - 90px);overflow:auto}
+.bigmenu .msec{padding:4px 0;border-bottom:1px solid var(--mrc-border)}
+.bigmenu .msec:last-child{border-bottom:0}
+.bigmenu .mh{display:flex;align-items:center;gap:6px;padding:6px 10px 2px;font:600 var(--mrc-fs-mini) var(--mrc-font-body);letter-spacing:.5px;text-transform:uppercase;color:var(--mrc-text-2)}
+.bigmenu a[aria-current=page]{color:var(--mrc-accent)}
+.bigmenu .msec a{min-height:38px}
+.menu .tzpick select{width:100%}
+@media (min-width:1024px){
+  .bigburger{display:block}
+  #meChip,#r45Box,.navburger{display:none}
+  .tabbar{display:none}
+  body.has-tabbar main{padding-bottom:var(--mrc-space-5)}
+  .toast{bottom:16px}
+}
+.phchart .dl{fill:var(--mrc-text-2);opacity:.55;font:500 10px var(--mrc-font-body)}.phchart .dl.neg{fill:var(--mrc-alert)}
+/* Ma dernière photo : rang et QG (chips) détachés de la ligne du dessous */
+.figure-row.myph{align-items:center;row-gap:8px;margin-bottom:12px}
+.figure-row.myph .of{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}
+/* Objectifs : bulle d'aide (i) de la recherche */
+.infowrap{position:relative;display:inline-flex}
+.infobtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid var(--mrc-border);border-radius:var(--mrc-radius-pill);background:var(--mrc-surface);color:var(--mrc-text-2);cursor:pointer}
+.infobtn .ic{width:18px;height:18px}
+.infobtn[aria-expanded=true],.infobtn:hover{color:var(--mrc-accent);border-color:var(--mrc-accent)}
+.infobubble{position:absolute;top:calc(100% + 6px);inset-inline-start:0;z-index:35;width:min(300px,80vw);padding:10px 12px;background:var(--mrc-surface);border:1px solid var(--mrc-border-strong);border-radius:var(--mrc-radius-md);box-shadow:0 12px 32px rgba(0,0,0,.45);font-size:13px;line-height:1.45}
+.infobubble ul{margin:6px 0 0;padding-inline-start:18px}
+.infobubble code{font-size:12px;padding:0 4px;border-radius:var(--mrc-radius-sm);background:var(--mrc-bg)}
+/* Objectifs du jour sans résultat : message et objectif à atteindre */
+.vsnodata{margin:4px 0 2px;font-size:17px;font-weight:600;color:var(--mrc-text-2)}
+.vsreach{margin:0 0 6px;font-size:15px}
+.vsmax{color:#e0607a;text-decoration:underline;text-underline-offset:3px;font-weight:600}   /* bordeaux éclairci : lisible sur le fond sombre */
+.vsreach{color:#e0607a}   /* même bordeaux que « Limite haute » */
+/* Burger grand écran : section « Espace R4+ » mise en avant par une bordure dorée (côté début de ligne, gauche en LTR / droite en arabe) */
+.bigmenu .msec.r45sec{border-inline-start:3px solid var(--mrc-accent);border-start-start-radius:var(--mrc-radius-sm);border-end-start-radius:var(--mrc-radius-sm);padding-inline-start:4px;margin-bottom:4px;background:rgba(242,163,58,.05)}
+.bigmenu .msec.r45sec .mh{color:var(--mrc-accent)}
+/* Desert Storm (R4/R5) : trois vues en onglets */
+.dstabs{display:flex;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--mrc-border);overflow-x:auto}
+.dstab{flex:none;min-height:var(--mrc-touch);padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mrc-text-2);font:600 15px var(--mrc-font-body);cursor:pointer;white-space:nowrap}
+.dstab[aria-selected=true]{color:var(--mrc-accent);border-bottom-color:var(--mrc-accent)}
+.dstab:hover{color:var(--mrc-text)}
+.dsstep{margin:18px 0 8px}
+.chip.dsratio{font-variant-numeric:tabular-nums}
+.dslocked{opacity:.7;border-style:dashed}
+/* Desert Storm : bascule équipe A / B (carte et stratégie) */
+.dsteamsw{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.dsteam{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:6px 10px;border:1px solid var(--mrc-border-strong);border-radius:var(--mrc-radius-md);background:var(--mrc-surface);color:var(--mrc-text);font:700 16px var(--mrc-font-body);cursor:pointer}
+.dsteam .small{font-weight:500;color:var(--mrc-text-2)}
+.dsteam.A[aria-selected=true]{border:2px solid var(--A);background:rgba(242,163,58,.08)}
+.dsteam.B[aria-selected=true]{border:2px solid var(--B);background:rgba(90,169,255,.08)}
+.dsteamlbl.A{color:var(--A)}.dsteamlbl.B{color:var(--B)}
+.dsmap .mcn{font:700 10px var(--mrc-font-body);fill:#12161B;text-anchor:middle}
+/* Rubriques R4+ : texte sur téléphone ; à partir des écrans moyens (600 px), icône seule + infobulle (survol et focus clavier) */
+nav#tabs .tabi{display:none}
+@media (min-width:600px){
+  nav#tabs{overflow:visible;flex-wrap:wrap}
+  nav#tabs .tab{position:relative;padding:0;width:40px;justify-content:center}
+  nav#tabs .tabi{display:inline-flex}
+  nav#tabs .tabi svg,nav#tabs .tab.tabico svg{width:19px;height:19px}
+  nav#tabs .tabt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* lu par les lecteurs d'écran */
+  nav#tabs .tab[data-tip]:hover::after,nav#tabs .tab[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:45;padding:5px 9px;border-radius:var(--mrc-radius-sm);background:var(--mrc-text);color:var(--mrc-bg);font:600 12px var(--mrc-font-body);white-space:nowrap;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+}
+/* Desert Storm : issue du match et historique */
+select.ocw{border-color:var(--mrc-ok);color:var(--mrc-ok)}select.ocl{border-color:var(--mrc-alert);color:var(--mrc-alert)}
+.dsview .btn[aria-pressed="true"]{border-color:var(--mrc-accent);color:var(--mrc-accent)}
+/* Résultats : mode VS de la semaine (roue dentée) */
+.vsmodebar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 10px}
+.gearbtn{height:36px;min-width:36px;padding:0 8px}
+.gearbtn[aria-expanded=true]{color:var(--mrc-accent);border-color:var(--mrc-accent)}
+.vsmodepanel{border-color:var(--mrc-accent)}
+/* Règles : modes des objectifs VS */
+.vsmodes{margin-top:12px;padding-top:10px;border-top:1px solid var(--mrc-border)}
+.vsmodes h3{margin:0 0 4px}
+.vmrow{gap:8px;margin:6px 0;flex-wrap:wrap}
+.vmrow input:first-child{flex:1 1 160px;min-width:140px}
+/* Objectifs VS : jour exclu de la semaine */
+.exclrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:8px 10px;border:1px dashed var(--mrc-border-strong);border-radius:var(--mrc-radius-md)}
+.exclrow.on{border-color:var(--mrc-info);background:var(--mrc-info-bg)}
+td.excl{color:var(--mrc-text-2);text-decoration:line-through;opacity:.7}
+.exclh{color:var(--mrc-info)}
+.vsd.excl{opacity:.5;border-style:dashed}

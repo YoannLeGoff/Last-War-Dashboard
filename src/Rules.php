@@ -195,14 +195,31 @@ final class Rules
         return $out;
     }
 
-    public static function rules(array $settings): array
+    /**
+     * Modes VS définis par l'alliance (Règles) : [id => ['name', 'max']] — chacun = une limite haute par jour.
+     * Sans liste enregistrée, l'ancienne limite unique (vsMax) donne le mode « eco ».
+     */
+    public static function vsModes(array $settings): array
+    {
+        $out = [];
+        if (isset($settings['vsModes']) && is_array($settings['vsModes'])) {
+            foreach ($settings['vsModes'] as $m) if (is_array($m) && ($m['id'] ?? '') !== '')
+                $out[(string)$m['id']] = ['name' => (string)($m['name'] ?? ''), 'max' => (int)($m['max'] ?? 0)];
+        } elseif ((int)($settings['vsMax'] ?? 0) > 0) $out['eco'] = ['name' => '', 'max' => (int)$settings['vsMax']];
+        return $out;
+    }
+
+    /** Règles des objectifs ; $w = données de la semaine (mode VS choisi pour la semaine : normal ou un mode défini). */
+    public static function rules(array $settings, array $w = []): array
     {
         $n = function ($v, $d) { return (is_numeric($v) && $v !== '') ? (int)round((float)$v) : $d; };
         return [
             'min' => $n($settings['vsMin'] ?? null, 0), 'dT' => $n($settings['donMin'] ?? null, 0),
             'vsReq' => $n($settings['vsReq'] ?? null, 90), 'donReq' => $n($settings['donReq'] ?? null, 90),
             'vsFloor' => $n($settings['vsFloor'] ?? null, 70), 'donFloor' => $n($settings['donFloor'] ?? null, 50),
-            'eco' => ($settings['vsMode'] ?? 'normal') === 'eco', 'max' => $n($settings['vsMax'] ?? null, 0),
+            // mode : choisi chaque semaine parmi les modes définis dans les Règles (chacun = une limite haute) ; mode inconnu = normal
+            'eco' => isset(self::vsModes($settings)[$w['vsMode'] ?? '']),
+            'max' => ((int)($w['vsMax'] ?? 0)) > 0 ? (int)$w['vsMax'] : (self::vsModes($settings)[$w['vsMode'] ?? '']['max'] ?? 0),
         ];
     }
 
@@ -232,7 +249,7 @@ final class Rules
      */
     public static function assess(array $data, string $wk, bool $partial): array
     {
-        $R = self::rules($data['settings'] ?? []);
+        $R = self::rules($data['settings'] ?? [], self::week($data, $wk));
         $act = self::activeMembers($data);
         $don = self::week($data, $wk)['don'] ?? [];
 
@@ -241,6 +258,9 @@ final class Rules
             foreach ($act as $id => $_) if (self::vsHas($data, $wk, (string)$id, $i)) { $entered[] = $i; break; }
         }
         $days = $partial ? $entered : ($entered ? range(0, self::VS_DAYS - 1) : []);
+        // jours exclus des objectifs pour cette semaine (décision R4/R5 dans Résultats) : ignorés partout
+        $excl = (array)(self::week($data, $wk)['vsExcl'] ?? []);
+        $days = array_values(array_filter($days, fn($i) => !in_array('d' . ($i + 1), $excl, true)));
         $vsOn = $days && $R['min'] > 0;
         $donOn = $R['dT'] > 0 && count(array_filter($don, fn($v) => (float)$v > 0)) > 0;
         $req = ($vsOn ? $R['vsReq'] : 0) + ($donOn ? $R['donReq'] : 0);

@@ -17,7 +17,7 @@ final class Api
         'me.lang' => self::MEMBER, 'me.prefs' => self::MEMBER, 'ds.self' => self::MEMBER, 'rampage.set' => self::MEMBER, 'rampage.rank' => self::MEMBER,
         'vs.set' => self::OFFICER, 'vs.import' => self::OFFICER, 'don.set' => self::OFFICER,
         'train.set' => self::OFFICER, 'train.generate' => self::OFFICER, 'train.publish' => self::OFFICER, 'forecast.validate' => self::OFFICER,
-        'book.set' => self::OFFICER, 'mvp.set' => self::OFFICER,
+        'book.set' => self::OFFICER, 'mvp.set' => self::OFFICER, 'week.vsMode' => self::OFFICER, 'week.vsExcl' => self::OFFICER, 'settings.vsModes' => self::OFFICER,
         'ann.add' => self::OFFICER, 'ann.toggle' => self::OFFICER, 'ann.delete' => self::OFFICER,
         'group.create' => self::OFFICER, 'group.rename' => self::OFFICER, 'group.delete' => self::OFFICER, 'group.member' => self::OFFICER,
         'note.add' => self::OFFICER, 'note.delete' => self::OFFICER, 'identity.logo' => self::OFFICER,
@@ -26,8 +26,8 @@ final class Api
         'settings.set' => self::OFFICER, 'settings.lists' => self::OFFICER,
         'ds.create' => self::OFFICER, 'ds.delete' => self::OFFICER, 'ds.field' => self::OFFICER, 'ds.plan' => self::OFFICER,
         'ds.pref' => self::OFFICER, 'ds.note' => self::OFFICER, 'ds.review' => self::OFFICER, 'ds.put' => self::OFFICER,
-        'photo.preview' => self::OFFICER, 'photo.import' => self::OFFICER, 'photo.rows' => self::OFFICER, 'photo.delete' => self::OFFICER,
-        'ds.role' => self::OFFICER, 'ds.absent' => self::OFFICER, 'ds.zone' => self::OFFICER, 'ds.dispatch' => self::OFFICER, 'ds.zones' => self::OFFICER,
+        'photo.preview' => self::OFFICER, 'photo.import' => self::OFFICER, 'photo.update' => self::OFFICER, 'photo.rows' => self::OFFICER, 'photo.delete' => self::OFFICER,
+        'ds.role' => self::OFFICER, 'ds.absent' => self::OFFICER, 'ds.score' => self::OFFICER, 'ds.zone' => self::OFFICER, 'ds.dispatch' => self::OFFICER, 'ds.zones' => self::OFFICER,
         'user.invite' => self::OFFICER, 'user.role' => self::OFFICER, 'user.delete' => self::OFFICER,
     ];
 
@@ -84,8 +84,8 @@ final class Api
     private function dsFrom(bool $officer = true): array
     {
         $E = $this->store->ds();
-        // les absences sont internes aux R4/R5
-        if (!$officer) foreach ($E as &$e) { foreach ($e['assign'] as &$a) unset($a['absent']); unset($a); } unset($e);
+        // les absences (no-show) et scores individuels sont internes aux R4/R5
+        if (!$officer) foreach ($E as &$e) { foreach ($e['assign'] as &$a) unset($a['absent'], $a['score']); unset($a); } unset($e);
         $start = (string)($this->store->settings()['startWeek'] ?? '');
         if ($start === '') return $E;
         $from = Rules::tDate($start, 0)->format('Y-m-d');
@@ -435,6 +435,31 @@ final class Api
                 $S->setBook($wk, $day, $cat, $pos, $this->member($p, 'member', true));
                 return null;
             }
+            case 'week.vsMode':
+                // mode des objectifs VS choisi chaque semaine (Résultats > roue dentée)
+                // seul le mode se choisit ici ; sa limite haute est définie dans les Règles
+                $S->setWeekVsMode(self::week($p), self::oneOf(self::str($p, 'mode', 8), array_merge(['normal'], array_map('strval', array_keys(Rules::vsModes($S->settings()))))), 0);
+                return null;
+            case 'week.vsExcl':
+                // exclure un jour VS du calcul des objectifs de la semaine (ex. jour de test avant de passer en économie)
+                $S->setWeekVsExcl(self::week($p), self::oneOf(self::str($p, 'day', 2), ['d1', 'd2', 'd3', 'd4', 'd5']), !empty($p['value']));
+                return null;
+            case 'settings.vsModes': {
+                // modes VS de l'alliance (Règles) : nom + limite haute par jour ; 10 au plus
+                $list = []; $seen = [];
+                foreach (array_slice((array)($p['modes'] ?? []), 0, 10) as $m) {
+                    if (!is_array($m)) throw new ApiError('err_bad_request');
+                    $name = mb_substr(trim((string)($m['name'] ?? '')), 0, 40);
+                    $max = Rules::parseBig((string)($m['max'] ?? ''));
+                    if ($name === '' || $max <= 0) throw new ApiError('err_vs_mode');
+                    $id = (string)($m['id'] ?? '');
+                    if (!preg_match('/^[a-z0-9]{1,8}$/', $id) || $id === 'normal' || isset($seen[$id])) $id = 'm' . substr(bin2hex(random_bytes(4)), 0, 6);
+                    $seen[$id] = true;
+                    $list[] = ['id' => $id, 'name' => $name, 'max' => $max];
+                }
+                $S->setSetting('vsModes', $list);
+                return null;
+            }
             case 'mvp.set':
                 $this->unlocked($p, 'book');
                 $S->setMvp(self::week($p), $this->member($p, 'member', true));
@@ -560,7 +585,7 @@ final class Api
             case 'settings.set': {
                 // identité de l'alliance (nom, tag, sous-titre, couleur) : propriétaire uniquement
                 if (in_array((string)($p['key'] ?? ''), ['name', 'tag', 'subtitle', 'color'], true) && $user['role'] !== 'owner') throw new ApiError('w_denied', 403);
-                $k = self::oneOf(self::str($p, 'key', 20), ['name', 'tag', 'subtitle', 'color', 'startWeek', 'dsCloseDay', 'dsCloseTime', 'rampageAnchor', 'serverUtcOffset', 'vsMin', 'vsMax', 'vsMode', 'donMin', 'vsReq', 'donReq', 'vsFloor', 'donFloor', 'vipMode', 'avoidRepeat', 'dsMain', 'dsSubs']);
+                $k = self::oneOf(self::str($p, 'key', 20), ['name', 'tag', 'subtitle', 'color', 'startWeek', 'dsCloseDay', 'dsCloseTime', 'rampageAnchor', 'serverUtcOffset', 'vsMin', 'vsMax', 'vsChests', 'donMin', 'vsReq', 'donReq', 'vsFloor', 'donFloor', 'vipMode', 'avoidRepeat', 'dsMain', 'dsSubs']);
                 $raw = $p['value'] ?? '';
                 $v = match ($k) {
                     'name' => self::str($p, 'value', 60) ?: 'Mon alliance',
@@ -568,8 +593,8 @@ final class Api
                     'subtitle' => self::str($p, 'value', 80),
                     'color' => self::color(self::str($p, 'value', 20)),
                     'vsMin' => Rules::parseBig((string)$raw),
-                    'vsMax' => Rules::parseBig((string)$raw),
-                    'vsMode' => self::oneOf((string)$raw, ['normal', 'eco']),
+                    'vsMax' => Rules::parseBig((string)$raw),   // limite haute du mode économie (règle de l'alliance)
+                    'vsChests' => max(0, min(99, Rules::parseNum((string)$raw))),   // coffres VS obtenus en atteignant l'objectif du jour
                     'donMin' => Rules::parseNum((string)$raw),
                     'vsReq', 'donReq', 'vsFloor', 'donFloor' => max(0, min(100, Rules::parseNum((string)$raw))),
                     'dsMain', 'dsSubs' => max(0, min(100, Rules::parseNum((string)$raw))),
@@ -604,7 +629,10 @@ final class Api
             }
             case 'ds.delete': $S->dsDelete($this->event($p)); return null;
             case 'ds.field':
-                $S->dsField($this->event($p), self::oneOf(self::str($p, 'field', 10), ['timeA', 'timeB', 'oppA', 'oppB', 'resultA', 'resultB']), self::str($p, 'value', 200));
+                $f = self::oneOf(self::str($p, 'field', 10), ['timeA', 'timeB', 'oppA', 'oppB', 'resultA', 'resultB', 'outcomeA', 'outcomeB']);
+                // issue du match : W = victoire, L = défaite, vide = non renseignée
+                $v = str_starts_with($f, 'outcome') ? self::oneOf(self::str($p, 'value', 1), ['', 'W', 'L']) : self::str($p, 'value', 200);
+                $S->dsField($this->event($p), $f, $v);
                 return null;
             case 'ds.plan':
                 $S->dsPlan($this->event($p), self::oneOf(self::str($p, 'team', 1), ['A', 'B']), self::int($p, 'i', 0, 9), self::str($p, 'value', 2000));
@@ -698,7 +726,8 @@ final class Api
                 $S->dsPut($this->event($p), $this->member($p), self::oneOf(self::str($p, 'team', 1), ['A', 'B', '']));
                 return null;
             case 'photo.preview':
-            case 'photo.import': {
+            case 'photo.import':
+            case 'photo.update': {
                 $at = self::str($p, 'at', 16);
                 $ts = preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $at) ? strtotime($at) : false;
                 if ($ts === false || $ts > time() + 86400) throw new ApiError('err_photo_date');
@@ -709,7 +738,12 @@ final class Api
                 if ($op === 'photo.preview') return ['rows' => $rows];
                 $ok = array_values(array_filter($rows, fn($r) => $r['why'] === '' || $r['why'] === 'unknown'));
                 if (!$ok) throw new ApiError('err_photo_empty');
-                $res = $S->photoAdd($at, array_map(fn($r) => ['mid' => $r['mid'], 'name' => $r['name'], 'rank' => $r['rank'], 'power' => $r['power'], 'hq' => $r['hq']], $ok), (int)$user['id']);
+                $keep = array_map(fn($r) => ['mid' => $r['mid'], 'name' => $r['name'], 'rank' => $r['rank'], 'power' => $r['power'], 'hq' => $r['hq']], $ok);
+                if ($op === 'photo.update') {
+                    // modification d'une photo existante : date et contenu remplacés
+                    $res = $S->photoUpdate(self::int($p, 'id', 1, PHP_INT_MAX), $at, $keep);
+                    if ($res === null) throw new ApiError('err_not_found', 404);
+                } else $res = $S->photoAdd($at, $keep, (int)$user['id']);
                 return $res + ['n' => count($ok), 'unknown' => count(array_filter($ok, fn($r) => $r['mid'] === null)), 'skipped' => count($rows) - count($ok)];
             }
             case 'photo.rows': return ['rows' => $S->photoRows(self::int($p, 'id', 1, PHP_INT_MAX))];
@@ -717,6 +751,14 @@ final class Api
 
             case 'ds.role': $S->dsToggleRole($this->event($p), $this->member($p)); return null;
             case 'ds.absent': $S->dsAbsent($this->event($p), $this->member($p), !empty($p['value'])); return null;
+            case 'ds.score': {
+                // score du joueur : « 1,2M », « 850k », « 850000 » ; vide = effacé. Seulement pour un joueur affecté à une équipe.
+                $raw = trim(self::str($p, 'value', 20));
+                $sc = $raw === '' ? null : Rules::parseNum($raw);
+                if ($sc !== null && ($sc < 0 || $sc > 1e13)) throw new ApiError('err_bad_request');
+                if (!$S->dsScore($this->event($p), $this->member($p), $sc)) throw new ApiError('ds_score_unassigned', 409);
+                return null;
+            }
             case 'ds.zone': $S->dsZone($this->event($p), $this->member($p), self::str($p, 'value', 80)); return null;
             case 'ds.dispatch': {
                 $ev = $this->event($p);
