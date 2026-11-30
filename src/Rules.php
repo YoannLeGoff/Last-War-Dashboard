@@ -262,7 +262,8 @@ final class Rules
         $excl = (array)(self::week($data, $wk)['vsExcl'] ?? []);
         $days = array_values(array_filter($days, fn($i) => !in_array('d' . ($i + 1), $excl, true)));
         $vsOn = $days && $R['min'] > 0;
-        $donOn = $R['dT'] > 0 && count(array_filter($don, fn($v) => (float)$v > 0)) > 0;
+        // dons exclus des objectifs de la semaine (Résultats) : critère ignoré
+        $donOn = $R['dT'] > 0 && count(array_filter($don, fn($v) => (float)$v > 0)) > 0 && !in_array('don', (array)(self::week($data, $wk)['vsExcl'] ?? []), true);
         $req = ($vsOn ? $R['vsReq'] : 0) + ($donOn ? $R['donReq'] : 0);
 
         $out = ['days' => $days, 'vsOn' => $vsOn, 'donOn' => $donOn, 'req' => $req, 'active' => $vsOn || $donOn,

@@ -4,6 +4,9 @@ Numérotation **X.Y.Z** : Z = correctif, Y = nouvelle fonctionnalité, X = chang
 Le numéro courant est dans [APP_VERSION](APP_VERSION) ; chaque version publiée a un tag git `vX.Y.Z`.
 Il s'affiche dans l'application, menu du compte, sous « Déconnexion ».
 
+## 1.8.0 — 30/11/2026
+- Objectifs : les dons d'une semaine peuvent être exclus des objectifs (R4+ > Résultats > bloc des dons > « Exclure les dons des objectifs ») ; seul le VS est alors évalué. Dons barrés et ⊘ dans la synthèse, bandeau pour les membres sur la page Objectifs.
+
 ## 1.7.0 — 30/11/2026
 - Réglages de la semaine (R4+ > Résultats > roue dentée) : type de ligue, tier, adversaire du VS et serveur de l'adversaire, en plus du mode des objectifs (ligues et tiers déjà utilisés proposés en suggestion). Affichés dans Résultats et, pour les membres, sur la page Objectifs.
 - Photos : la courbe « Évolution de la puissance totale » a une marge de chaque côté ; l'écart de la dernière photo n'est plus coupé.

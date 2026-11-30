@@ -69,7 +69,7 @@ final class Store
             $W[$k]['vsTier'] = (string)($r['vs_tier'] ?? '');
             $W[$k]['vsOppServer'] = (string)($r['vs_opp_server'] ?? '');
             // jours exclus du calcul des objectifs (ex. jour de test avant de passer en économie)
-            $W[$k]['vsExcl'] = array_values(array_filter(explode(',', (string)($r['vs_excl'] ?? '')), fn($d) => preg_match('/^d[1-5]$/', $d)));
+            $W[$k]['vsExcl'] = array_values(array_filter(explode(',', (string)($r['vs_excl'] ?? '')), fn($d) => preg_match('/^(d[1-5]|don)$/', $d)));   // « don » = dons exclus
             // planning des trains publié par un R4/R5 : visible par les membres
             if (!empty($r['trains_pub_at'])) $W[$k]['trainPub'] = ['at' => strtotime($r['trains_pub_at']) * 1000, 'by' => (string)($r['pub_login'] ?? '')];
         }
@@ -637,7 +637,7 @@ final class Store
                 if (preg_match('/^[a-z0-9]{1,8}$/', (string)($w['vsMode'] ?? '')) && $w['vsMode'] !== 'normal') $this->setWeekVsMode($wk, (string)$w['vsMode'], (int)($w['vsMax'] ?? 0));
                 if (($w['vsLeague'] ?? '') . ($w['vsOpp'] ?? '') . ($w['vsTier'] ?? '') . ($w['vsOppServer'] ?? '') !== '')
                     $this->setWeekVsInfo($wk, (string)($w['vsLeague'] ?? ''), (string)($w['vsOpp'] ?? ''), (string)($w['vsTier'] ?? ''), (string)($w['vsOppServer'] ?? ''));
-                foreach ((array)($w['vsExcl'] ?? []) as $d) if (preg_match('/^d[1-5]$/', (string)$d)) $this->setWeekVsExcl($wk, (string)$d, true);
+                foreach ((array)($w['vsExcl'] ?? []) as $d) if (preg_match('/^(d[1-5]|don)$/', (string)$d)) $this->setWeekVsExcl($wk, (string)$d, true);
                 if (isset($w['rampageAlliance']) && is_numeric($w['rampageAlliance'])) $this->setRampageAlliance($wk, (int)$w['rampageAlliance'], null);
                 foreach (($w['rampage'] ?? []) as $mid => $bosses) foreach ((array)$bosses as $b => $atts) foreach ((array)$atts as $a => $v)
                     if ((int)$b >= 1 && (int)$b <= 3 && (int)$a >= 1 && (int)$a <= 3 && is_numeric($v)) $this->setRampage($wk, (string)$mid, (int)$b, (int)$a, (int)$v);

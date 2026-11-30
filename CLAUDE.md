@@ -4,8 +4,9 @@ Application PHP (API JSON + PWA en JavaScript sans framework) pour gérer l'alli
 
 ## Données : règle absolue
 
-- La **prod est la vraie base**. Ne jamais envoyer `data/`, `seed/`, `backups/`, `config.php` ni aucun `.sqlite/.json/.csv` vers GitHub ou le FTP.
-- En local (`data/app.sqlite`), ne jamais vider une table entière : ne supprimer que ses propres données de test. Tester sur une **copie** : `DB_PATH=<copie>.sqlite php …`.
+- La **prod est la vraie base** (<https://mrc3.x.tantad.net>, les membres y saisissent leurs résultats depuis le 23/11/2026). Ne jamais envoyer `data/`, `seed/`, `backups/`, `config.php` ni aucun `.sqlite/.json/.csv` vers GitHub ou le FTP.
+- Toute correction de données en prod passe par l'application (API), jamais en remplaçant la base. Les changements de schéma sont des migrations additives qui mettent la base de prod à niveau sur place.
+- En local (`data/app.sqlite`), ne jamais vider une table entière (`DELETE FROM …` sans clé) : je teste aussi dans mon navigateur sur le même serveur local. Avant tout nettoyage, lire `audit_log` (`SELECT action,payload,at FROM audit_log ORDER BY id DESC`) puis ne supprimer, par clé, que ses propres lignes de test. Tester de préférence sur une **copie** : `DB_PATH=<copie>.sqlite php …`.
 
 ## Outils sur ce Mac
 
@@ -29,12 +30,13 @@ Application PHP (API JSON + PWA en JavaScript sans framework) pour gérer l'alli
 
 - Numéro dans `APP_VERSION` (X.Y.Z : Z correctif, Y fonctionnalité, X majeur), entrée dans [CHANGELOG.md](CHANGELOG.md), tag git `vX.Y.Z`.
 - Publication FTP depuis le Mac : `PHP=/Applications/XAMPP/bin/php scripts/ftp.sh deploy` (code seul ; `DRY_RUN=1` pour voir la liste sans envoyer).
-- Ne commiter / publier que sur demande.
+- Ne commiter / publier que sur demande. « Commit et publi » = commit + tag + publication FTP du code seul (vérifier avec `DRY_RUN=1` si la liste des fichiers envoyés a pu changer).
+- Le dossier du projet peut être déplacé : aucun chemin absolu dans le code (la base est trouvée par rapport à `config.php`). Arrêter le serveur local avant, le relancer depuis le nouvel emplacement ; éviter un dossier synchronisé (iCloud, Dropbox) à cause de la base SQLite.
 
 ## Règles métier décidées
 
 - **Objectifs VS, modes** : les modes (nom + limite haute par jour, 10 max) se définissent dans R4+ > Règles (`settings.vsModes`) ; chaque semaine on choisit seulement le mode dans R4+ > Résultats > roue dentée (`week_meta.vs_mode`), Normal par défaut. Au-delà de la limite haute du mode, le dépassement est retiré de l'atteinte du jour en part de l'objectif (objectif 10M, limite 20M, 22M → 80 %, jamais sous 0). Inactif tant que limite < objectif ; mode supprimé = normal. Ancienne limite unique `vsMax` = mode « eco ».
-- **Jour exclu des objectifs** (R4+ > Résultats > bloc du jour > « Exclure ce jour des objectifs », `week_meta.vs_excl`) : les scores restent affichés (barrés, ⊘ dans la synthèse) mais le jour ne compte ni dans le % VS, ni dans les planchers, ni dans les exclusions des trains. Ex. : jour de test pour gagner avant de passer en économie. Le vocabulaire haut/bas ne sert qu'à la « limite haute ».
+- **Jour exclu des objectifs** (R4+ > Résultats > bloc du jour > « Exclure ce jour des objectifs », `week_meta.vs_excl`) : les scores restent affichés (barrés, ⊘ dans la synthèse) mais le jour ne compte ni dans le % VS, ni dans les planchers, ni dans les exclusions des trains. Ex. : jour de test pour gagner avant de passer en économie. Même principe pour les dons (bloc des dons > « Exclure les dons des objectifs », jeton `don` dans `vs_excl`) : seul le VS est alors évalué. Le vocabulaire haut/bas ne sert qu'à la « limite haute ».
 - **Réglages de la semaine** (R4+ > Résultats > roue dentée) : type de ligue et tier (texte libre, valeurs déjà utilisées suggérées), adversaire du VS et son serveur, mode des objectifs. Ligue, tier, adversaire et serveur affichés aussi aux membres sur la page Objectifs.
 - **Photos (R4+)** : l'écran s'ouvre sur un tableau de bord de suivi ; « Prendre une nouvelle photo » et icône Archives (photos précédentes).
 - **Connexion** : persistante 30 jours sans visite (`session_days`), prolongée à chaque visite.

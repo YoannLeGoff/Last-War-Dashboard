@@ -322,3 +322,5 @@ Object.assign(I18N.pt,{"excl_do": "Excluir este dia dos objetivos", "excl_undo":
 Object.assign(I18N.pt,{"wk_league": "Tipo de liga", "wk_league_ph": "ex. Ouro", "wk_opp": "Adversário", "wk_opp_ph": "ex. #123 [ABC]"});
 Object.assign(I18N.pt,{"wk_mode_title": "Configurações da semana · {w}", "wk_mode_set": "Configurações da semana"});
 Object.assign(I18N.pt,{"wk_tier": "Tier", "wk_tier_ph": "ex. 2", "wk_server": "Servidor do adversário", "wk_server_ph": "ex. 1234", "wk_server_short": "servidor"});
+/* Objectifs : exclure les dons de la semaine */
+Object.assign(I18N.pt,{"excl_don_do": "Excluir doações dos objetivos", "excl_don_undo": "Reintegrar doações", "excl_don_help": "As doações continuam visíveis mas não contam nos objetivos da semana (nem pontuação, nem mínimo de doações).", "excl_don_on_help": "As doações não contam nos objetivos desta semana: só o VS é avaliado."});

@@ -446,7 +446,8 @@ final class Api
                 return null;
             case 'week.vsExcl':
                 // exclure un jour VS du calcul des objectifs de la semaine (ex. jour de test avant de passer en économie)
-                $S->setWeekVsExcl(self::week($p), self::oneOf(self::str($p, 'day', 2), ['d1', 'd2', 'd3', 'd4', 'd5']), !empty($p['value']));
+                // … ou le classement des dons (day = « don »)
+                $S->setWeekVsExcl(self::week($p), self::oneOf(self::str($p, 'day', 3), ['d1', 'd2', 'd3', 'd4', 'd5', 'don']), !empty($p['value']));
                 return null;
             case 'settings.vsModes': {
                 // modes VS de l'alliance (Règles) : nom + limite haute par jour ; 10 au plus

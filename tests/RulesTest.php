@@ -356,3 +356,17 @@ function test_day_excluded(): void
     T::eq([1, 2, 3, 4], $a['days'], 'jours évalués : mardi à vendredi');
     T::eq(false, $a['info']['x']['below']);
 }
+
+function test_donations_excluded(): void
+{
+    // VS 100 % mais dons à 20 % (sous le plancher 50 %) : SOUS ; dons exclus → seul le VS compte → OK
+    $data = one([M, M, M, M, M], 10000);
+    $a = Rules::assess($data, '2026-W47', false);
+    T::eq(['don'], $a['info']['x']['floor'], 'dons comptés : plancher dons manqué');
+    T::eq(true, $a['info']['x']['below']);
+    $data['weeks']['2026-W47']['vsExcl'] = ['don'];
+    $a = Rules::assess($data, '2026-W47', false);
+    T::eq(false, $a['donOn'], 'dons exclus : critère ignoré');
+    T::eq(90, $a['req'], 'requis = VS seul');
+    T::eq(false, $a['info']['x']['below'], 'VS 100 % → objectifs atteints');
+}

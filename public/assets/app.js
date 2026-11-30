@@ -200,6 +200,8 @@ function donTotals(wk){ const d=(S.weeks[wk]&&S.weeks[wk].don)||{}; const o={}; 
 // Un critère n'est actif que si des données sont saisies pour la semaine (et si son objectif est défini).
 // jour VS i exclu du calcul des objectifs de la semaine wk (ex. jour de test avant de passer en économie)
 const dayExcl = (wk,i) => ((S.weeks[wk]||{}).vsExcl||[]).includes(DK[i]);
+// classement des dons exclu des objectifs de la semaine wk
+const donExcl = wk => ((S.weeks[wk]||{}).vsExcl||[]).includes("don");
 // Modes VS de l'alliance (Règles) : [{id, name, max}] ; sans liste, l'ancienne limite unique (vsMax) donne le mode « eco »
 function vsModesList(){ const st=S.settings; if(Array.isArray(st.vsModes)) return st.vsModes.filter(m=>m&&m.id);
   return Number(st.vsMax)>0 ? [{id:"eco",name:"",max:Number(st.vsMax)}] : []; }
@@ -223,7 +225,7 @@ function assess(wk, partial){
   const entered=[]; for(let i=0;i<VS_DAYS;i++) if(act.some(m=>vsHas(wk,m.id,i))) entered.push(i);
   // jours exclus des objectifs de la semaine (Résultats) : ignorés, comme Rules::assess
   const days = (partial ? entered : (entered.length? Array.from({length:VS_DAYS},(_,i)=>i) : [])).filter(i=>!dayExcl(wk,i));
-  const vsOn=!!(days.length && R.min), donOn=!!(R.dT && Object.values(don).some(v=>Number(v)>0));
+  const vsOn=!!(days.length && R.min), donOn=!!(R.dT && Object.values(don).some(v=>Number(v)>0)) && !donExcl(wk);
   const req=(vsOn?R.vsReq:0)+(donOn?R.donReq:0);
   const out={R,days,vsOn,donOn,req,active:vsOn||donOn,rows:[],set:new Set(),banned:null,info:{}};
   if(out.active) for(const m of act){
@@ -912,6 +914,7 @@ function vVS(){
     h+=`<section class="card"><h2>${t("don_week_title")}<span class="spacer"></span>${chip}</h2>
       <div class="figure-row"><span class="figure">${v?Math.min(p,999)+" %":"—"}</span><span class="of">${t("vs_of",{min:fmt(dT)})}${v?" · "+fmt(v):""}</span></div>
       <div class="progress ${v>=dT?"ok":""}"><span style="width:${Math.min(100,p)}%"></span></div>
+      ${donExcl(wk)?`<p class="banner info" style="margin:8px 0 0">⊘ ${t("excl_don_on_help")}</p>`:""}
       <div class="hint">${v&&at?t("don_measured",{d:esc(ddmmIso(at))})+" · ":""}${t("don_pending",{d:esc(donDayLbl(wk))})}</div></section>`;
   }
   else if(me && di>=0){
@@ -1080,7 +1083,7 @@ function vResults(){
       ${rfHelp()}
       <select id="rQuick" data-act="rQuick">${QF.map(([k,l])=>`<option value="${k}" ${qf===k?"selected":""}>${t(l)}</option>`).join("")}</select>
       <span class="chip">${view.length} / ${fullList.length}</span>${(q||qf!=="all"||so.k!=="rank")?`<button class="btn sm" data-act="rReset">${t("rq_reset")}</button>`:""}</div>`;
-    h+=`<div class="tbl-wrap"><table><tr>${th("rank","#")}${th("name",t("member"),false)}${th("obj",t("my_ph_obj"))}${Array.from({length:VS_DAYS},(_,i)=>th("d"+i,dayName(dayDate(wk,i),LANG,"short")+(dayExcl(wk,i)?` <span class="exclh" title="${esc(t("excl_chip"))}" aria-label="${esc(t("excl_chip"))}">⊘</span>`:""),true,DK[i])).join("")}${th("tot",t("th_total_vs"))}${th("pct",t("th_pct_vs"))}${th("don",t("th_don")+` <span class="thsub">${esc(donDayLbl(wk))}</span>`,true,"don")}${th("dpct",t("th_pct_don"))}</tr>`;
+    h+=`<div class="tbl-wrap"><table><tr>${th("rank","#")}${th("name",t("member"),false)}${th("obj",t("my_ph_obj"))}${Array.from({length:VS_DAYS},(_,i)=>th("d"+i,dayName(dayDate(wk,i),LANG,"short")+(dayExcl(wk,i)?` <span class="exclh" title="${esc(t("excl_chip"))}" aria-label="${esc(t("excl_chip"))}">⊘</span>`:""),true,DK[i])).join("")}${th("tot",t("th_total_vs"))}${th("pct",t("th_pct_vs"))}${th("don",t("th_don")+(donExcl(wk)?` <span class="exclh" title="${esc(t("excl_chip"))}" aria-label="${esc(t("excl_chip"))}">⊘</span>`:"")+` <span class="thsub">${esc(donDayLbl(wk))}</span>`,true,"don")}${th("dpct",t("th_pct_don"))}</tr>`;
     if(!view.length) h+=`<tr><td colspan="${VS_DAYS+7}" class="empty">${t(fullList.length?"mem_no_match":"syn_empty")}</td></tr>`;
     for(const m of view){
       const r=rmap[m.id];
@@ -1100,11 +1103,11 @@ function vResults(){
       h+=`<td class="n"><b>${fmt(tot[m.id])}</b></td><td class="n">${pc!=null?`<span class="chip ${ok?"ok":"bad"}">${pc} %</span>`:"—"}</td>`;
       const dat=((S.weeks[wk]||{}).donAt||{})[m.id]||"";
       h+= false?`<td class="n"><input class="cell ${dv&&dt?(dok?"good":"low"):""}" id="don_${esc(m.id)}" data-act="don" data-m="${esc(m.id)}" value="${dv?fmt(dv):""}" inputmode="decimal" ${donRange(wk).ok?"":"disabled"}>${dv&&dat?`<div class="mini muted">${esc(ddmmIso(dat))}</div>`:""}</td>`
-        :`<td class="n">${fmt(dv)}${dv&&dat?`<div class="mini muted">${esc(ddmmIso(dat))}</div>`:""}</td>`;
-      h+=`<td class="n">${dt&&dv?`<span class="chip ${dok?"ok":"bad"}">${dpc} %</span>`:"—"}</td></tr>`;
+        :`<td class="n ${donExcl(wk)?"excl":""}">${fmt(dv)}${dv&&dat?`<div class="mini muted">${esc(ddmmIso(dat))}</div>`:""}</td>`;
+      h+=`<td class="n">${dt&&dv?(donExcl(wk)?`<span class="muted" title="${esc(t("excl_chip"))}">⊘</span>`:`<span class="chip ${dok?"ok":"bad"}">${dpc} %</span>`):"—"}</td></tr>`;
     }
     h+=`</table></div>`;
-    if(Array.from({length:VS_DAYS},(_,i)=>i).some(i=>dayExcl(wk,i))) h+=`<p class="hint" style="margin:6px 0 0">⊘ ${t("excl_legend")}</p>`;
+    if(donExcl(wk)||Array.from({length:VS_DAYS},(_,i)=>i).some(i=>dayExcl(wk,i))) h+=`<p class="hint" style="margin:6px 0 0">⊘ ${t("excl_legend")}</p>`;
     return h; };
   // page « Objectifs » des membres : tableau détaillé + livre en lecture seule (la collecte reste dans l'espace R4/R5)
   if(S.space!=="r45"){
@@ -1177,11 +1180,11 @@ function vsDayBody(wk,i,list,min){
 }
 function donSum(wk,list){
   const don=(S.weeks[wk]||{}).don||{}; let n=0,sum=0; for(const m of list){ const v=Number(don[m.id])||0; if(don[m.id]!=null&&don[m.id]!==""){ n++; sum+=v; } }
-  return n?`${t("sum_filled",{n,N:list.length})} · ${fmt(sum)}`:`<span class="muted">${t("sum_empty")}</span>`;
+  return (donExcl(wk)?`<span class="chip warn">⊘ ${t("excl_chip")}</span> `:"")+(n?`${t("sum_filled",{n,N:list.length})} · ${fmt(sum)}`:`<span class="muted">${t("sum_empty")}</span>`);
 }
 function donBody(wk,list){
-  const W=S.weeks[wk]||{}, don=W.don||{}, at=W.donAt||{}, dt=rules().dT, RR=rules(), ed=S.edit&&!lockOf(wk,"don");
-  let h=lockNote(wk,"don");
+  const W=S.weeks[wk]||{}, don=W.don||{}, at=W.donAt||{}, dt=rules().dT, RR=rules(), ed=S.edit&&!lockOf(wk,"don"), ex=donExcl(wk);
+  let h=(S.edit?`<div class="exclrow ${ex?"on":""}"><button type="button" class="btn sm ${ex?"pri":""}" data-act="vsExcl" data-d="don" aria-pressed="${ex}">${ex?t("excl_don_undo"):t("excl_don_do")}</button><span class="small ${ex?"":"muted"}">${t(ex?"excl_don_on_help":"excl_don_help")}</span></div>`:"")+lockNote(wk,"don");
   if(ed){ const r=donRange(wk);
     h+=`<div class="row donrow"><label for="donDate"><b>${t("don_date_lbl")}</b></label><input type="date" id="donDate" data-act="donDate" value="${r.ok?donDateFor(wk):todayIso()}" max="${todayIso()}">
       <span class="hint">${t("don_date_help2",{w:esc(rangeLbl(wk)),d:esc(donDayLbl(wk))})}</span></div>`; }
