@@ -67,11 +67,12 @@ final class Api
             'tz' => date_default_timezone_get(),
             'prefs' => $this->prefs((int)$user['id']),
             'version' => app_version(),
-            // ma dernière photo (et la précédente, pour l'évolution)
-            'myPhotos' => ($user['member_id'] ?? '') !== '' ? $this->store->memberPhotos((string)$user['member_id']) : [],
+            // mes photos (la plus récente d'abord) : dernière photo, évolution et historique ; jamais celles des autres
+            'myPhotos' => ($user['member_id'] ?? '') !== '' ? $this->store->memberPhotos((string)$user['member_id'], 52) : [],
         ];
         if ($officer) {
             $out['photos'] = $this->store->photos();
+            $out['photoCmp'] = $this->store->photoCompare();
             $out['accounts'] = $this->store->users();
             $out['groups'] = $this->store->groups() ?: new stdClass();
             $out['notes'] = $this->store->memberNotes() ?: new stdClass();
@@ -559,7 +560,7 @@ final class Api
             case 'settings.set': {
                 // identité de l'alliance (nom, tag, sous-titre, couleur) : propriétaire uniquement
                 if (in_array((string)($p['key'] ?? ''), ['name', 'tag', 'subtitle', 'color'], true) && $user['role'] !== 'owner') throw new ApiError('w_denied', 403);
-                $k = self::oneOf(self::str($p, 'key', 20), ['name', 'tag', 'subtitle', 'color', 'startWeek', 'dsCloseDay', 'dsCloseTime', 'rampageAnchor', 'serverUtcOffset', 'vsMin', 'donMin', 'vsReq', 'donReq', 'vsFloor', 'donFloor', 'vipMode', 'avoidRepeat', 'dsMain', 'dsSubs']);
+                $k = self::oneOf(self::str($p, 'key', 20), ['name', 'tag', 'subtitle', 'color', 'startWeek', 'dsCloseDay', 'dsCloseTime', 'rampageAnchor', 'serverUtcOffset', 'vsMin', 'vsMax', 'vsMode', 'donMin', 'vsReq', 'donReq', 'vsFloor', 'donFloor', 'vipMode', 'avoidRepeat', 'dsMain', 'dsSubs']);
                 $raw = $p['value'] ?? '';
                 $v = match ($k) {
                     'name' => self::str($p, 'value', 60) ?: 'Mon alliance',
@@ -567,6 +568,8 @@ final class Api
                     'subtitle' => self::str($p, 'value', 80),
                     'color' => self::color(self::str($p, 'value', 20)),
                     'vsMin' => Rules::parseBig((string)$raw),
+                    'vsMax' => Rules::parseBig((string)$raw),
+                    'vsMode' => self::oneOf((string)$raw, ['normal', 'eco']),
                     'donMin' => Rules::parseNum((string)$raw),
                     'vsReq', 'donReq', 'vsFloor', 'donFloor' => max(0, min(100, Rules::parseNum((string)$raw))),
                     'dsMain', 'dsSubs' => max(0, min(100, Rules::parseNum((string)$raw))),

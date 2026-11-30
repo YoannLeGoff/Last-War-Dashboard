@@ -114,7 +114,7 @@ function errText(e){ const k=(e&&e.key)||"w_err"; if(k==="err_don_week"&&e.data&
 async function load(){
   const j=await http("state");
   S.settings={...DEFAULT_SETTINGS,...j.settings}; S.members=j.members||{}; S.weeks=j.weeks||{}; S.ds=j.ds||{};
-  S.me=j.me; S.photos=j.photos||[]; S.myPhotos=j.myPhotos||[]; S.accounts=j.accounts||{users:[],invites:{}}; S.groups=j.groups||{}; S.notes=j.notes||{};
+  S.me=j.me; S.photos=j.photos||[]; S.photoCmp=j.photoCmp||{cur:[],prev:[]}; S.myPhotos=j.myPhotos||[]; S.accounts=j.accounts||{users:[],invites:{}}; S.groups=j.groups||{}; S.notes=j.notes||{};
   S.imp=j.impersonating||null; S.tz=j.tz||""; S.prefs=j.prefs||{tz:"",mode:"st"};      // « voir comme » (propriétaire, lecture seule)
   S.excluded=!!j.excluded;          // ancien membre (EX) : message seulement
   S.version=j.version||"";
@@ -184,8 +184,8 @@ function vsTotals(wk){
 }
 // % VS : moyenne des 5 jours, chaque jour plafonné à 100 % de l'objectif journalier
 function vsPct(wk,mid){
-  const min=Number(S.settings.vsMin)||0; if(!min) return 0;
-  let s=0; for(let i=0;i<VS_DAYS;i++) s+=Math.min(vsDay(wk,mid,i),min)/min;
+  const R=rules(); if(!R.min) return 0;
+  let s=0; for(let i=0;i<VS_DAYS;i++) s+=vsRatio(vsDay(wk,mid,i),R);
   return pctFloor(s/VS_DAYS*100);
 }
 function ranking(wk){
@@ -199,7 +199,16 @@ function donTotals(wk){ const d=(S.weeks[wk]&&S.weeks[wk].don)||{}; const o={}; 
 // Sous l'objectif si score < requis OU si un critère passe sous son plancher.
 // Un critère n'est actif que si des données sont saisies pour la semaine (et si son objectif est défini).
 function rules(){ const st=S.settings; const n=(v,d)=>{ const x=Number(v); return isFinite(x)&&v!==""&&v!=null?x:d; };
-  return {min:n(st.vsMin,0), dT:n(st.donMin,0), vsReq:n(st.vsReq,90), donReq:n(st.donReq,90), vsFloor:n(st.vsFloor,70), donFloor:n(st.donFloor,50)}; }
+  return {min:n(st.vsMin,0), dT:n(st.donMin,0), vsReq:n(st.vsReq,90), donReq:n(st.donReq,90), vsFloor:n(st.vsFloor,70), donFloor:n(st.donFloor,50), eco:st.vsMode==="eco", max:n(st.vsMax,0)}; }
+// Mode économie (même règle que Rules::vsDayRatio) : au-delà de la limite haute, le dépassement est retiré
+// de l'atteinte du jour, en part de la limite basse (basse 10M, haute 20M, 22M → 80 %).
+const ecoOn = R => !!(R.eco && R.min>0 && R.max>=R.min);
+function vsRatio(v,R){ if(!R.min) return 0; if(ecoOn(R)&&v>R.max) return Math.max(0,1-(v-R.max)/R.min); return Math.min(v,R.min)/R.min; }
+// % affiché d'un jour (au-dessus de 100 % en mode normal ; pénalisé au-delà de la limite haute en économie)
+function vsDayP(v,R=rules()){ return ecoOn(R)&&v>R.max ? pctFloor(vsRatio(v,R)*100) : pct0(v,R.min); }
+// état d'un jour : "ok", "low" (sous la limite basse) ou "over" (au-dessus de la limite haute)
+function vsState(v,R=rules()){ return R.min&&v<R.min ? "low" : ecoOn(R)&&v>R.max ? "over" : "ok"; }
+const vsChip = (st,txt) => st==="ok" ? `<span class="chip ok" aria-label="${esc(t("st_done"))}">${txt}</span>` : `<span class="chip bad" aria-label="${esc(t(st==="over"?"st_over":"st_below"))}">${txt}</span>`;
 function assess(wk, partial){
   const R=rules(), act=membersList(true), don=((S.weeks[wk]||{}).don)||{};
   const entered=[]; for(let i=0;i<VS_DAYS;i++) if(act.some(m=>vsHas(wk,m.id,i))) entered.push(i);
@@ -212,7 +221,7 @@ function assess(wk, partial){
     // % VS = moyenne des SEULES cases remplies (un 0 saisi compte, une case vide non) — même règle que Rules::assess
     if(vsOn){ const mine=days.filter(i=>vsHas(wk,m.id,i));
       if(!mine.length){ if(partial){ out.info[m.id]={vp:null,dp:null,score:0,below:false,floor:[],noData:true}; continue; } noVs=true; vp=0; floor.push("vs"); }
-      else { let sc=0; for(const i of mine) sc+=Math.min(vsDay(wk,m.id,i),R.min)/R.min; vp=pctFloor(sc/mine.length*100); score+=Math.min(vp,100); if(vp<R.vsFloor) floor.push("vs"); } }
+      else { let sc=0; for(const i of mine) sc+=vsRatio(vsDay(wk,m.id,i),R); vp=pctFloor(sc/mine.length*100); score+=Math.min(vp,100); if(vp<R.vsFloor) floor.push("vs"); } }
     if(donOn){ dp=pctFloor((Number(don[m.id])||0)/R.dT*100); score+=Math.min(dp,100); if(dp<R.donFloor) floor.push("don"); }
     const below = score<req || floor.length>0;
     out.info[m.id]={vp,dp,score,below,floor,noVs};
@@ -227,11 +236,12 @@ function assess(wk, partial){
 }
 function ruleText(L){ const R=rules(); const p=[];
   if(R.min) p.push(t("rule_vs",{req:R.vsReq,min:fmt(R.min)},L)); if(R.dT) p.push(t("rule_don",{req:R.donReq,dt:fmt(R.dT)},L));
-  return t("rule_line",{parts:p.join(" + "),total:(R.min?R.vsReq:0)+(R.dT?R.donReq:0),fv:R.vsFloor,fd:R.donFloor},L); }
+  return t("rule_line",{parts:p.join(" + "),total:(R.min?R.vsReq:0)+(R.dT?R.donReq:0),fv:R.vsFloor,fd:R.donFloor},L)+ruleEco(L); }
+const ruleEco = L => { const R=rules(); return ecoOn(R) ? " "+t("rule_eco",{max:fmt(R.max),min:fmt(R.min)},L) : ""; };
 // version courte (sous « Mes objectifs de la semaine ») : sans la compensation ni les planchers
 function ruleTextShort(L){ const R=rules(); const p=[];
   if(R.min) p.push(t("rule_vs",{req:R.vsReq,min:fmt(R.min)},L)); if(R.dT) p.push(t("rule_don",{req:R.donReq,dt:fmt(R.dT)},L));
-  return t("rule_line_short",{parts:p.join(" + "),total:(R.min?R.vsReq:0)+(R.dT?R.donReq:0)},L); }
+  return t("rule_line_short",{parts:p.join(" + "),total:(R.min?R.vsReq:0)+(R.dT?R.donReq:0)},L)+ruleEco(L); }
 // exclus de conducteur/VIP pour la semaine wk = évaluation complète de la semaine wk-1
 function eligibility(wk){ return assess(weekShift(wk,-1), false); }
 function underBox(r){ return `<div class="ubox ${r.id===meId()?"isme":""}"><div class="uname">${esc(mname(r.id))}</div><div class="uwhy">${esc(r.whyTxt)}</div></div>`; }
@@ -256,6 +266,7 @@ const LOGO_SVG = `<svg class="logo" viewBox="0 0 200 224" aria-hidden="true"><pa
 const EMBLEM_SVG = `<svg viewBox="0 0 200 224" role="img" aria-label="MRC3"><path d="M100 8 L186 38 V114 C186 164 150 198 100 216 C50 198 14 164 14 114 V38 Z" fill="#1B2129" stroke="#F2A33A" stroke-width="7" stroke-linejoin="round"/><path d="M100 24 L172 49 V112 C172 154 142 183 100 199 C58 183 28 154 28 112 V49 Z" fill="none" stroke="#2A323D" stroke-width="2"/><text x="100" y="92" text-anchor="middle" font-family="'Saira Condensed','Arial Narrow',sans-serif" font-weight="700" font-size="50" fill="#E8ECF1" letter-spacing="1">MRC<tspan fill="#F2A33A">3</tspan></text><path d="M62 128 L100 109 L138 128" fill="none" stroke="#F2A33A" stroke-width="11"/><path d="M62 152 L100 133 L138 152" fill="none" stroke="#F2A33A" stroke-width="11"/><path d="M62 176 L100 157 L138 176" fill="none" stroke="#F2A33A" stroke-width="11"/></svg>`;
 // Icônes trait 2 px, currentColor (charte : pas d'emoji)
 const ICO = {
+  archive:`<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>`,
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   vs:'<path d="M5 20V10M12 20V4M19 20v-7"/>',
   train:'<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4M16 21l-2-4"/>',
@@ -578,7 +589,7 @@ function vHome(){
       <div class="progress ${inf.below?"":"ok"}"><span style="width:${Math.min(100,sc)}%"></span></div>
       <div class="hint">${esc(ruleTextShort())}</div>`;
   }
-  if(!noRes) h+=`<div class="vsdays">${Array.from({length:VS_DAYS},(_,i)=>{ const has=vsHas(wk,me,i), v=vsDay(wk,me,i), ok=has&&(!min||v>=min);
+  if(!noRes) h+=`<div class="vsdays">${Array.from({length:VS_DAYS},(_,i)=>{ const has=vsHas(wk,me,i), v=vsDay(wk,me,i), ok=has&&vsState(v,R)==="ok";
     return `<div class="vsd ${has?(ok?"ok":"low"):""} ${i===vi?"today":""}"><div class="muted">${esc(dayName(dayDate(wk,i),LANG,"short"))}</div><b>${has?fmtS(v):"—"}</b></div>`; }).join("")}${R.dT?donBox(wk,me):""}</div>
     <div class="hint">${t("vs_rule_hint")}${R.dT?" · "+t("don_rule_hint",{d:fmt(R.dT)}):""}</div></section>`;
 
@@ -617,7 +628,7 @@ function vHome(){
     h+=`<section class="card"><h2>Desert Storm<span class="spacer"></span><span class="chip">${esc(dsDate(ev.date))}</span></h2>${body}${cta}</section>`;
   }
   // 7. Ma dernière photo de l'alliance (rang, puissance, évolution depuis la précédente)
-  h+=myPhotoCard();
+  h+=myPhotoCard()+myPhotoHist();
   // 8. Rampage Boss (un dimanche sur deux), en bas de l'accueil
   h+=rampageCard(wk);
   return h;
@@ -864,12 +875,12 @@ function vVS(){
       <div class="hint">${v&&at?t("don_measured",{d:esc(ddmmIso(at))})+" · ":""}${t("don_pending",{d:esc(donDayLbl(wk))})}</div></section>`;
   }
   else if(me && di>=0){
-    const has=vsHas(wk,me,di), v=vsDay(wk,me,di), p=pct0(v,min);
-    const chip = !has ? `<span class="chip info">${ico("clock")}${t("st_pending")}</span>` : v>=min ? `<span class="chip ok">${ico("check","",3)}${t("st_done")}</span>` : `<span class="chip bad">${ico("alert","",3)}${t("st_below")}</span>`;
+    const RR=rules(), has=vsHas(wk,me,di), v=vsDay(wk,me,di), p=vsDayP(v,RR), st=vsState(v,RR);
+    const chip = !has ? `<span class="chip info">${ico("clock")}${t("st_pending")}</span>` : st==="ok" ? `<span class="chip ok">${ico("check","",3)}${t("st_done")}</span>` : `<span class="chip bad">${ico("alert","",3)}${t(st==="over"?"st_over":"st_below")}</span>`;
     h+=`<section class="card"><h2>${esc(dayName(dayDate(wk,di)))}<span class="spacer"></span>${chip}</h2>
       <div class="figure-row"><span class="figure">${has?Math.min(p,999)+" %":"—"}</span><span class="of">${t("vs_of",{min:fmt(min)})}${has?" · "+fmt(v):""}</span></div>
-      <div class="progress ${has&&v>=min?"ok":""}"><span style="width:${Math.min(100,p)}%"></span></div>
-      <div class="hint">${t("vs_day_hint")}</div></section>`;
+      <div class="progress ${has&&st==="ok"?"ok":""}"><span style="width:${Math.min(100,p)}%"></span></div>
+      <div class="hint">${ecoOn(RR)?t("vs_max_line",{max:fmt(RR.max)})+" · ":""}${t("vs_day_hint")}</div></section>`;
   }
   // classement du jour choisi (score du jour + % de l'objectif), ou des dons (montant, %, date de dernière collecte)
   if(di>=0){ h+=dayRanking(wk,di); return h; }
@@ -904,9 +915,10 @@ function dayRanking(wk,di){
   rows.sort((a,b)=>b.v-a.v||(a.m.name||"").localeCompare(b.m.name||""));
   const title = isDon ? t("rank_don_title") : t("rank_day_title",{d:esc(dayName(dayDate(wk,di)))});
   let h=`<section class="card"><h2>${title}<span class="spacer"></span><span class="muted" style="text-transform:none;letter-spacing:0">${isDon?t("rank_don_sub",{t:fmt(target)}):t("rank_day_sub",{t:fmt(target)})}</span></h2>`;
-  h+=rows.map((r,i)=>{ const p=pct0(r.v,target), ok=r.v>=target;
+  h+=rows.map((r,i)=>{ const p=isDon?pct0(r.v,target):vsDayP(r.v,R), st=isDon?(r.v>=target?"ok":"low"):vsState(r.v,R), ok=st==="ok";
     return `<div class="rankrow ${r.m.id===me?"me":""}"><span class="rk">${i+1}</span><span class="nm">${esc(r.m.name)}${isDon&&r.at?`<span class="mini muted">${t("rank_don_at",{d:esc(ddmmIso(r.at))})}</span>`:""}</span>
-      <span class="sc">${fmtS(r.v)}</span><span class="chip ${ok?"ok":"bad"}" aria-label="${esc(ok?t("st_done"):t("st_below"))}">${p} %</span></div>`; }).join("");
+      <span class="sc">${fmtS(r.v)}</span>${vsChip(st,p+" %")}</div>`; }).join("");
+  if(!isDon&&ecoOn(R)) h+=`<div class="hint" style="margin-top:10px">${t("vs_max_line",{max:fmt(R.max)})}</div>`;
   if(none.length) h+=`<div class="hint" style="margin-top:10px">${t(isDon?"rank_none_don":"rank_none_day",{n:none.length})}</div>`;
   if(isDon){ const last=Object.values(donAt).sort().pop(); if(last) h+=`<div class="hint">${t("rank_don_last",{d:esc(ddmmIso(last))})}</div>`; }
   return h+`</section>`;
@@ -973,7 +985,7 @@ function vResults(){
   view.sort((a,b)=>{ const x=sortVal(a,so.k), y=sortVal(b,so.k); const c = typeof x==="string"? x.localeCompare(y) : x-y; return c*so.dir || (rmap[a.id]||9999)-(rmap[b.id]||9999); });
   const sum=Object.values(tot).reduce((a,b)=>a+b,0);
   let under=0;
-  for(const m of list){ for(let i=0;i<VS_DAYS;i++){ const v=vsDay(wk,m.id,i); if(vsHas(wk,m.id,i)&&min&&v<min) under++; } }
+  for(const m of list){ for(let i=0;i<VS_DAYS;i++){ const v=vsDay(wk,m.id,i); if(vsHas(wk,m.id,i)&&vsState(v,RR)!=="ok") under++; } }
   let h=noMembersHint();
   h+=`<div class="kpis"><div class="kpi"><div class="v">${fmt(sum)}</div><div class="l">${t("k_total_vs")}</div></div><div class="kpi"><div class="v">${fmt(Object.values(don).reduce((a,b)=>a+(Number(b)||0),0))}</div><div class="l">${t("k_don")}</div></div><div class="kpi"><div class="v">${rk.length}/${membersList(true).length}</div><div class="l">${t("k_filled")}</div></div>${S.edit?`<div class="kpi"><div class="v">${weekMvpOf(wk)?esc(mname(weekMvpOf(wk))):"—"}</div><div class="l">${t("k_mvp")}</div></div>`:""}<div class="kpi"><div class="v">${under}</div><div class="l">${t("k_under",{min:fmt(min)})}</div></div></div>`;
   // un dimanche, les dons collectés comptent pour la semaine qui vient de finir : on y envoie la saisie
@@ -995,7 +1007,7 @@ function vResults(){
       h+=`<tr class="${m.id===meId()?"merow":""}"><td class="n"><span class="rank ${r<=3?"r"+r:""}">${r||"—"}</span></td><td>${esc(m.name)} ${m.rank==="R4"||m.rank==="R5"||m.rank==="EX"?`<span class="chip ${m.rank}">${m.rank}</span>`:""}</td>`;
       for(let i=0;i<VS_DAYS;i++){
         const v=vsDay(wk,m.id,i), has=vsHas(wk,m.id,i);
-        const cls=has?(min&&v<min?"low":"good"):"";
+        const cls=has?(vsState(v,RR)==="ok"?"good":"low"):"";
         const shown=has?(v?fmt(v):"0"):"";
         h+= false
           ? `<td class="n"><input class="cell ${cls}" id="vs_${esc(m.id)}_${i}" data-act="vs" data-m="${esc(m.id)}" data-d="${DK[i]}" value="${shown}" inputmode="decimal"></td>`
@@ -1062,19 +1074,20 @@ function impBox(wk,sl){
     ${mine?fixForm():""}</div>`;
 }
 function vsDaySum(wk,i,list,min){
-  let n=0,sum=0,low=0; for(const m of list){ if(!vsHas(wk,m.id,i)) continue; n++; const v=vsDay(wk,m.id,i); sum+=v; if(min&&v<min) low++; }
-  return n?`${t("sum_filled",{n,N:list.length})} · ${fmt(sum)}${low?` · <span class="bad">${t("sum_low",{n:low})}</span>`:""}`:`<span class="muted">${t("sum_empty")}</span>`;
+  const R=rules(); let n=0,sum=0,low=0,over=0; for(const m of list){ if(!vsHas(wk,m.id,i)) continue; n++; const v=vsDay(wk,m.id,i); sum+=v; const st=vsState(v,R); if(st==="low") low++; else if(st==="over") over++; }
+  return n?`${t("sum_filled",{n,N:list.length})} · ${fmt(sum)}${low?` · <span class="bad">${t("sum_low",{n:low})}</span>`:""}${over?` · <span class="bad">${t("sum_over",{n:over})}</span>`:""}`:`<span class="muted">${t("sum_empty")}</span>`;
 }
 function vsDayBody(wk,i,list,min){
   const sl=DK[i], ed=S.edit&&!lockOf(wk,sl);
   const rows=rowOrder(wk+sl,list,m=>vsHas(wk,m.id,i)?vsDay(wk,m.id,i):-1);
   let h=lockNote(wk,sl)+(ed?impBox(wk,sl):"");
-  h+=`<p class="muted small">${ed?t("res_help_admin"):""}${t("res_min_day",{min:fmt(min)})}</p>`;
+  const R=rules();
+  h+=`<p class="muted small">${ed?t("res_help_admin"):""}${t("res_min_day",{min:fmt(min)})}${ecoOn(R)?" · "+t("vs_max_line",{max:fmt(R.max)}):""}</p>`;
   h+=`<div class="tbl-wrap"><table class="restbl"><tr><th>${t("member")}</th><th class="n">${t("th_score")}</th><th class="n">${t("th_pct_min")}</th></tr>`;
-  for(const m of rows){ const has=vsHas(wk,m.id,i), v=vsDay(wk,m.id,i), cls=has?(min&&v<min?"low":"good"):"", shown=has?(v?fmt(v):"0"):"";
+  for(const m of rows){ const has=vsHas(wk,m.id,i), v=vsDay(wk,m.id,i), st=vsState(v,R), cls=has?(st==="ok"?"good":"low"):"", shown=has?(v?fmt(v):"0"):"";
     h+=`<tr class="${m.id===meId()?"merow":""}"><td>${esc(m.name)}${rankChip(m)}</td>
       <td class="n">${ed?`<input class="cell ${cls}" id="vs_${esc(m.id)}_${i}" data-act="vs" data-m="${esc(m.id)}" data-d="${sl}" value="${shown}" inputmode="decimal" aria-label="${esc(m.name)}">`:`<span class="${cls==="low"?"over":""}">${shown||"—"}</span>`}</td>
-      <td class="n">${has&&min?`<span class="chip ${v>=min?"ok":"bad"}">${pctFloor(v/min*100)} %</span>`:"—"}</td></tr>`; }
+      <td class="n">${has&&min?vsChip(st,vsDayP(v,R)+" %"):"—"}</td></tr>`; }
   return h+`</table></div>`;
 }
 function donSum(wk,list){
@@ -1430,7 +1443,120 @@ async function phRewrite(n,name){
 async function phPreview(){ const p=await api("photo.preview",{at:S.ui.phAt||phNow(),text:S.ui.phText||""}); if(p){ S.ui.phPrev=p.rows; render(); } }
 // ligne de création de membre (format « member.bulkAdd » : pseudo;rang;puissance;QG)
 const phLine = r => [r.name,r.rank,r.power,r.hq||""].join(";");
+// Photos : tableau de bord de suivi (par défaut), nouvelle photo, ou historique
 function vPhotos(){
+  const v=S.ui.phTab||"dash";
+  if(v==="dash") return vPhotoDash();
+  return `<div class="row" style="margin-bottom:10px"><button class="btn sm" data-act="phTab" data-t="dash">${ico("back")} ${t("ph_back")}</button></div>`+(v==="new"?vPhotoNew():vPhotoHist());
+}
+// courbe de la puissance totale, photo après photo (ordre chronologique)
+function phChart(L){
+  const P=L.slice().reverse(), W=600, H=170, l=8, r=8, top=22, bot=26;
+  const vs=P.map(p=>p.total), mn=Math.min(...vs), mx=Math.max(...vs), span=(mx-mn)||Math.max(1,mx*.05);
+  const x=i=>l+(P.length>1?i*(W-l-r)/(P.length-1):(W-l-r)/2), y=v=>top+(H-top-bot)*(1-(v-mn)/span);
+  const pts=P.map((p,i)=>`${x(i).toFixed(1)},${y(p.total).toFixed(1)}`).join(" ");
+  const d=s=>esc(phAtLbl(s).slice(0,10));
+  return `<svg class="phchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("ph_chart")+" : "+P.map(p=>phAtLbl(p.at).slice(0,10)+" "+fmtDmg(p.total)).join(", "))}">
+    <line x1="${l}" x2="${W-r}" y1="${H-bot}" y2="${H-bot}" class="ax"/>
+    <polyline points="${l},${H-bot} ${pts} ${W-r},${H-bot}" class="area"/>
+    <polyline points="${pts}" class="ln"/>
+    ${P.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.total).toFixed(1)}" r="4"><title>${d(p.at)} · ${fmtDmg(p.total)}</title></circle>`).join("")}
+    <text x="${l}" y="14" class="lb">${fmtDmg(mx)}</text>
+    <text x="${l}" y="${H-8}" class="lb">${d(P[0].at)}</text>
+    <text x="${W-r}" y="${H-8}" class="lb" text-anchor="end">${d(P[P.length-1].at)}</text></svg>`;
+}
+// Répartition des niveaux de QG, photo après photo (barres empilées : nombre de commandants par niveau)
+// Couleur fixe par niveau (dégradé du jaune = QG le plus bas au vert = QG le plus haut), calculée sur TOUTES les photos
+// pour qu'un changement de période ne repeigne pas les niveaux.
+const PH_RAMP = ["#f5d742","#e6d23e","#d3cc3a","#bec537","#a8be35","#91b634","#7aad35","#64a337","#509939","#3e8f3b","#2e853c"];   // jaune (QG le plus bas) → vert (QG le plus haut)
+const PH_UNK = "#4a525c";
+function phHqColor(lv,lo,hi){
+  const x=hi>lo?(lv-lo)/(hi-lo)*(PH_RAMP.length-1):PH_RAMP.length-1, i=Math.floor(x), f=x-i;
+  if(i>=PH_RAMP.length-1) return PH_RAMP[PH_RAMP.length-1];
+  const a=PH_RAMP[i], b=PH_RAMP[i+1], c=k=>Math.round(parseInt(a.substr(k,2),16)*(1-f)+parseInt(b.substr(k,2),16)*f).toString(16).padStart(2,"0");
+  return "#"+c(1)+c(3)+c(5);
+}
+const PH_RANGES = [["3m",3],["6m",6],["1y",12],["all",0]];
+function phHqBlock(L){
+  const all=L.filter(p=>Object.keys(p.hq||{}).some(k=>Number(k)>0)); if(!all.length) return "";
+  const lvAll=[...new Set(all.flatMap(p=>Object.keys(p.hq).map(Number).filter(k=>k>0)))], lo=Math.min(...lvAll), hi=Math.max(...lvAll);
+  const rg=S.ui.phRange||"1y", mo=(PH_RANGES.find(r=>r[0]===rg)||[0,12])[1];
+  let from=""; if(mo){ const d=new Date(phNow().slice(0,10)+"T00:00:00Z"); d.setUTCMonth(d.getUTCMonth()-mo); from=d.toISOString().slice(0,10); }
+  const P=all.filter(p=>!from||p.at.slice(0,10)>=from).reverse();
+  const lv=[...new Set(P.flatMap(p=>Object.keys(p.hq).map(Number).filter(k=>k>0)))].sort((a,b)=>b-a), unk=P.some(p=>(p.hq[0]||0)>0);
+  const col=l=>phHqColor(l,lo,hi), d=p=>phAtLbl(p.at).slice(0,10);
+  let h=`<div class="phhq"><h3>${t("ph_hq_title")}</h3>
+    <div class="row phrange" role="group" aria-label="${esc(t("ph_hq_period"))}">${PH_RANGES.map(([k])=>`<button type="button" class="btn sm" data-act="phRange" data-r="${k}" aria-pressed="${k===rg}">${t("ph_rg_"+k)}</button>`).join("")}</div>`;
+  if(!P.length) return h+`<div class="empty">${t("ph_hq_none")}</div></div>`;
+  h+=`<div class="phlegend">${lv.map(l=>`<span><i style="background:${col(l)}"></i>${t("my_photo_hq",{n:l})}</span>`).join("")}${unk?`<span><i style="background:${PH_UNK}"></i>${t("ph_hq_unk")}</span>`:""}</div>`;
+  const W=600, H=230, l=44, r=6, top=8, bot=40, pw=W-l-r, ph=H-top-bot, slot=pw/P.length, bw=Math.max(2,Math.min(24,slot*.72)), GAP=P.length>40?1:2;
+  // axe en nombre de commandants : graduations « rondes » (1, 2, 2,5, 5 × 10ⁿ), environ 4 intervalles
+  const tot=p=>Object.values(p.hq).reduce((a,b)=>a+b,0), mxN=Math.max(1,...P.map(tot));
+  const raw=mxN/4, mag=Math.pow(10,Math.floor(Math.log10(raw))), tk=[1,2,2.5,5,10].map(m=>m*mag).find(v=>v>=raw&&Number.isInteger(v))||10*mag, ymax=Math.ceil(mxN/tk)*tk;
+  const y=v=>top+ph*(1-v/ymax);
+  let g="";
+  for(let v=0;v<=ymax;v+=tk) g+=`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" class="${v?"gr":"ax"}"/><text x="${l-6}" y="${y(v)+4}" class="lb" text-anchor="end">${fmt(v)}</text>`;
+  const step=Math.max(1,Math.ceil(P.length/6));
+  P.forEach((p,i)=>{
+    const n=tot(p)||1, x=l+i*slot+(slot-bw)/2;
+    const parts=[...lv.slice().reverse().map(k=>[k,p.hq[k]||0]), ...(unk?[[0,p.hq[0]||0]]:[])].filter(z=>z[1]>0);
+    let acc=0, segs="";
+    for(const [k,c] of parts){ const y1=y(acc+c), y0=y(acc); acc+=c;
+      const hgt=Math.max(0,y0-y1-GAP); if(hgt<=0) continue;
+      segs+=`<rect x="${x.toFixed(1)}" y="${(y1+GAP/2).toFixed(1)}" width="${bw.toFixed(1)}" height="${hgt.toFixed(1)}" fill="${k?col(k):PH_UNK}"/>`; }
+    const tip=`${d(p)} · ${t("ph_hq_n",{n:tot(p)})}\n`+parts.slice().reverse().map(([k,c])=>`${k?t("my_photo_hq",{n:k}):t("ph_hq_unk")} : ${c}`).join("\n");
+    g+=`<g class="phbar">${segs}<rect x="${(l+i*slot).toFixed(1)}" y="${top}" width="${slot.toFixed(1)}" height="${ph}" class="hit"><title>${esc(tip)}</title></rect></g>`;
+    if(i%step===0||i===P.length-1) g+=`<text x="${(x+bw/2).toFixed(1)}" y="${H-bot+16}" class="lb" text-anchor="middle">${esc(d(p).slice(0,5))}</text>`;
+  });
+  g+=`<text x="${W-r}" y="${H-6}" class="lb" text-anchor="end">${esc(d(P[0]).slice(6))}${d(P[0]).slice(6)!==d(P[P.length-1]).slice(6)?" – "+esc(d(P[P.length-1]).slice(6)):""}</text>`;
+  const last=P[P.length-1];
+  h+=`<svg class="phchart phhqchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("ph_hq_title")+" — "+d(last)+" : "+lv.filter(k=>last.hq[k]).map(k=>t("my_photo_hq",{n:k})+" : "+last.hq[k]).join(", "))}">${g}</svg>`;
+  // vue tableau : nombre de commandants par niveau de QG et par photo
+  h+=`<details class="phhqtbl"><summary class="small">${t("ph_hq_table")}</summary><div class="tbl-wrap"><table class="restbl"><tr><th>${t("ph_hq_date")}</th>${lv.map(k=>`<th class="n">${k}</th>`).join("")}${unk?`<th class="n">?</th>`:""}</tr>
+    ${P.slice().reverse().map(p=>`<tr><td>${esc(d(p))}</td>${lv.map(k=>`<td class="n">${p.hq[k]||""}</td>`).join("")}${unk?`<td class="n">${p.hq[0]||""}</td>`:""}</tr>`).join("")}</table></div></details>`;
+  return h+`</div>`;
+}
+const phDelta = (d,pct) => `<span class="${d<0?"phdn":"phup"}">${d>=0?"+":"−"}${fmtDmg(Math.abs(d))}${pct!=null&&isFinite(pct)?` (${d>=0?"+":"−"}${Math.abs(pct).toFixed(1)} %)`:""}</span>`;
+function vPhotoDash(){
+  const L=S.photos||[], C=S.photoCmp||{cur:[],prev:[]}, a=L[0], b=L[1];
+  const arch=L.length?`<button class="iconbtn phArch" data-act="phTab" data-t="hist" title="${esc(t("ph_archives",{n:L.length}))}" aria-label="${esc(t("ph_archives",{n:L.length}))}">${ico("archive")}<span class="phbadge">${L.length}</span></button>`:"";
+  let h=`<div class="card"><h2>${t("ph_dash")}${a?`<span class="spacer"></span><span class="chip">${esc(phAtLbl(a.at))}</span>`:""}</h2>
+    <div class="row phacts"><button class="btn pri" data-act="phTab" data-t="new">${t("ph_new")}</button>${arch}</div>`;
+  if(!a) return h+`<div class="empty">${t("ph_dash_empty")}</div></div>`;
+  const inCur=new Set(C.cur.filter(r=>r.mid).map(r=>r.mid)), missing=membersList(true).filter(m=>!inCur.has(m.id));
+  const dt=b?a.total-b.total:0;
+  h+=`<div class="kpis" style="margin-top:12px"><div class="kpi"><div class="v">${fmtDmg(a.total)}</div><div class="l kpi-pw">${pwIco()}${t("ph_k_total")}</div>${b?`<div class="small">${phDelta(dt,b.total?dt*100/b.total:null)}</div>`:""}</div>
+    <div class="kpi"><div class="v">${a.n}</div><div class="l">${t("ph_k_cmd")}</div>${b?`<div class="small muted">${b.n} ${t("ph_k_before")}</div>`:""}</div>
+    <div class="kpi"><div class="v">${fmtDmg(a.n?a.total/a.n:0)}</div><div class="l">${t("ph_k_avg")}</div></div>
+    <div class="kpi"><div class="v ${missing.length?"over":""}">${missing.length}</div><div class="l">${t("ph_k_missing")}</div></div></div>`;
+  if(L.length>1) h+=`<h3>${t("ph_chart")}</h3>${phChart(L.slice(0,30))}`;
+  h+=phHqBlock(L);
+  h+=`</div>`;
+  // progressions entre les deux dernières photos (membres reconnus seulement)
+  if(!b) h+=`<div class="card"><div class="empty">${t("ph_cmp_none")}</div></div>`;
+  else{
+    const P=new Map(C.prev.filter(r=>r.mid).map(r=>[r.mid,r])), D=[], newIn=[], rk=[];
+    for(const r of C.cur){ if(!r.mid) continue; const o=P.get(r.mid); if(!o){ newIn.push(r); continue; }
+      D.push({r,d:r.power-o.power,pct:o.power?(r.power-o.power)*100/o.power:null}); if(o.rank!==r.rank) rk.push({r,from:o.rank}); }
+    const gone=C.prev.filter(r=>r.mid&&!inCur.has(r.mid));
+    const nm=r=>esc(r.mid&&S.members[r.mid]?mname(r.mid):r.name);
+    const list=(arr,empty)=>arr.length?arr.map(o=>`<div class="kv"><span class="k">${nm(o.r)}</span><span class="v">${phDelta(o.d,o.pct)}</span></div>`).join(""):`<div class="muted small">${empty}</div>`;
+    const up=D.filter(o=>o.d>0).sort((x,y)=>y.d-x.d).slice(0,5), dn=D.filter(o=>o.d<0).sort((x,y)=>x.d-y.d).slice(0,5);
+    const since=t("ph_since",{at:esc(phAtLbl(b.at).slice(0,10))});
+    h+=`<div class="grid2"><div class="card"><h2>${t("ph_gain")}</h2><p class="muted small" style="margin-top:0">${since}</p>${list(up,t("ph_none_up"))}</div>
+      <div class="card"><h2>${t("ph_loss")}</h2><p class="muted small" style="margin-top:0">${since}</p>${list(dn,t("ph_none_dn"))}</div></div>`;
+    if(rk.length||newIn.length||gone.length){
+      h+=`<div class="card"><h2>${t("ph_moves")}</h2><p class="muted small" style="margin-top:0">${since}</p>`;
+      if(rk.length) h+=`<h3>${t("ph_rankchg")}</h3>`+rk.map(o=>`<div class="kv"><span class="k">${nm(o.r)}</span><span class="v"><span class="chip ${o.from}">${esc(o.from)}</span> → <span class="chip ${o.r.rank}">${esc(o.r.rank)}</span></span></div>`).join("");
+      if(newIn.length) h+=`<h3>${t("ph_newin",{n:newIn.length})}</h3><div class="row">${newIn.map(r=>`<span class="chip">${nm(r)}</span>`).join("")}</div>`;
+      if(gone.length) h+=`<h3>${t("ph_gone",{n:gone.length})}</h3><div class="row">${gone.map(r=>`<span class="chip warn">${nm(r)}</span>`).join("")}</div>`;
+      h+=`</div>`;
+    }
+  }
+  if(missing.length) h+=`<div class="card"><h2>${t("ph_missing",{n:missing.length})}</h2><p class="muted small" style="margin-top:0">${t("ph_missing_help")}</p><div class="row">${missing.map(m=>`<span class="chip ${m.rank||""}">${esc(m.name)}</span>`).join("")}</div></div>`;
+  return h;
+}
+function vPhotoNew(){
   const at=S.ui.phAt||phNow(), prev=S.ui.phPrev;
   let h=`<div class="card"><h2>${t("ph_title")}</h2><p class="muted small" style="margin-top:0">${t("ph_help")}</p>
     <label for="phAt" class="small muted">${t("ph_at",{tz:esc(S.tz||"")})}</label>
@@ -1450,9 +1576,11 @@ function vPhotos(){
       <button class="btn pri" data-act="phSave" ${ok.length+unk.length?"":"disabled"}>${t("ph_save",{n:ok.length+unk.length})}</button>
       ${unk.length?`<span class="muted small">${t("ph_nf_keep")}</span>`:""}</div>`;
   }
-  h+=`</div>`;
-  // historique
+  return h+`</div>`;
+}
+function vPhotoHist(){
   const L=S.photos||[], V=S.ui.phView;
+  let h="";
   h+=`<div class="card"><h2>${t("ph_hist")}</h2>`;
   if(!L.length) h+=`<div class="empty">${t("ph_none")}</div>`;
   for(const p of L){
@@ -1470,8 +1598,29 @@ function myPhotoCard(){
   const b=P[1], d=b?a.power-b.power:0;
   return `<section class="card"><h2>${t("my_photo_title")}<span class="spacer"></span><span class="chip">${esc(phAtLbl(a.at))}</span></h2>
     <div class="figure-row"><span class="figure">${fmtDmg(a.power)}</span><span class="of">${t("ph_th_power")} · <span class="chip ${a.rank}">${esc(a.rank)}</span>${a.hq?` · <span class="chip">${t("my_photo_hq",{n:a.hq})}</span>`:""}</span></div>
-    ${b?`<div class="kv"><span class="k">${t("my_photo_since",{at:esc(phAtLbl(b.at).slice(0,10))})}</span><span class="v ${d<0?"bad":""}">${d>=0?"+":"−"}${fmtDmg(Math.abs(d))}</span></div>`:""}</section>`;
+    ${b?`<div class="kv"><span class="k">${t("my_photo_since",{at:esc(phAtLbl(b.at).slice(0,10))})}</span><span class="v ${d<0?"bad":""}">${d>=0?"+":"−"}${fmtDmg(Math.abs(d))}</span></div>`:""}
+    ${a.pos&&a.n?`<div class="kv"><span class="k">${t("my_photo_pos")}</span><span class="v">${t(a.pos===1?"my_photo_of1":"my_photo_of",{p:a.pos,n:a.n})}${phPosMove(a.pos,b&&b.pos)}</span></div>`:""}
+    ${a.hqPos&&a.hqN?`<div class="kv"><span class="k">${t("my_photo_hqpos",{n:a.hq})}</span><span class="v">${t(a.hqPos===1?"my_photo_of1":"my_photo_of",{p:a.hqPos,n:a.hqN})}</span></div>`:""}</section>`;
 }
+// Historique de mes photos : puissance, évolution, QG, classement, et % des objectifs VS de la semaine de la photo
+function myPhotoHist(){
+  const P=S.myPhotos||[], me=meId(); if(!P.length||!me) return "";
+  const R=rules(), A={};
+  const vsOf=at=>{ const wk=weekKey(new Date(at.slice(0,10)+"T12:00:00"));
+    if(!(wk in A)) A[wk]=assess(wk, wk>=THIS_WEEK);   // semaine en cours : jours saisis seulement
+    const inf=A[wk].vsOn?A[wk].info[me]:null; return inf&&inf.vp!=null?inf.vp:null; };
+  let h=`<details class="card" data-fold="myPhHist" ${foldOpen("myPhHist")}><summary><span class="sumtitle">${t("my_ph_hist")}</span><span class="spacer"></span><span class="muted small">${t("my_ph_hist_n",{n:P.length})}</span></summary>
+    <div class="tbl-wrap"><table class="restbl"><tr><th>${t("ph_hq_date")}</th><th class="n">${t("ph_th_power")}</th><th class="n">${t("my_ph_evo")}</th><th class="n">${t("ph_th_hq")}</th><th class="n">${t("my_ph_pos")}</th><th class="n">${t("my_ph_vs")}</th></tr>`;
+  P.forEach((p,i)=>{ const q=P[i+1], d=q?p.power-q.power:null, vp=vsOf(p.at);
+    h+=`<tr><td>${esc(phAtLbl(p.at).slice(0,10))}</td><td class="n">${fmtDmg(p.power)}</td>
+      <td class="n">${d==null?"—":`<span class="${d<0?"phdn":"phup"}">${d>=0?"+":"−"}${fmtDmg(Math.abs(d))}</span>`}</td>
+      <td class="n">${p.hq||"—"}</td>
+      <td class="n">${p.pos&&p.n?`${p.pos} / ${p.n}${phPosMove(p.pos,q&&q.pos)}`:"—"}</td>
+      <td class="n">${vp==null?"—":`<span class="chip ${vp>=R.vsReq?"ok":"bad"}">${vp} %</span>`}</td></tr>`; });
+  return h+`</table></div><p class="hint" style="margin-bottom:0">${t("my_ph_vs_hint",{req:R.vsReq})}</p></details>`;
+}
+// gain ou perte de places depuis la photo précédente (▲ 3 = trois places gagnées)
+const phPosMove = (p,q) => !q||q===p ? "" : ` <span class="small ${q>p?"phup":"phdn"}" title="${esc(t(q>p?"my_photo_up":"my_photo_down",{n:Math.abs(q-p)}))}">${q>p?"▲":"▼"} ${Math.abs(q-p)}</span>`;
 // pictogramme « puissance » (éclair), lu « Puissance » par les lecteurs d'écran
 const pwIco = () => `<span class="pwico" role="img" aria-label="${esc(t("ph_th_power"))}">${ico("bolt","ic",2.2)}</span>`;
 function vMembers(){
@@ -1801,6 +1950,10 @@ function vSettings(sec){
     <p class="small" style="margin-top:0">${t("obj_help")}</p>
     <div class="tbl-wrap"><table style="min-width:520px"><tr><th>${t("obj_crit")}</th><th>${t("obj_target")}</th><th class="n">${t("obj_req")}</th><th class="n">${t("obj_floor")}</th></tr>
       <tr><td><b>VS</b> <span class="muted small">${t("obj_vs_hint")}</span></td><td><input id="stMin" data-act="set" data-f="vsMin" data-num="1" value="${fmt(R.min)}" style="width:110px" ${dis()}> <span class="muted small">/ ${t("obj_day")}</span></td><td class="n">${num("stVsReq","vsReq",R.vsReq,60)} %</td><td class="n">${num("stVsFl","vsFloor",R.vsFloor,60)} %</td></tr>
+      <tr><td colspan="4"><div class="row" style="gap:8px;flex-wrap:wrap"><label for="stVsMode" class="small muted">${t("obj_mode")}</label>
+        <select id="stVsMode" data-act="set" data-f="vsMode" ${dis()}><option value="normal" ${R.eco?"":"selected"}>${t("obj_mode_normal")}</option><option value="eco" ${R.eco?"selected":""}>${t("obj_mode_eco")}</option></select>
+        ${R.eco?`<label for="stMax" class="small muted">${t("obj_max")}</label><input id="stMax" data-act="set" data-f="vsMax" data-num="1" value="${R.max?fmt(R.max):""}" placeholder="20M" style="width:110px" ${dis()}> <span class="muted small">/ ${t("obj_day")}</span>`:""}</div>
+        ${R.eco?`<p class="small ${ecoOn(R)?"muted":"bad"}" style="margin:6px 0 0">${ecoOn(R)?t("obj_eco_help"):t("obj_max_bad")}</p>`:""}</td></tr>
       <tr><td><b>${t("lbl_don")}</b> <span class="muted small">${t("obj_don_hint")}</span></td><td><input id="stDon" data-act="set" data-f="donMin" data-num="1" value="${R.dT?fmt(R.dT):""}" placeholder="50K" style="width:110px" ${dis()}> <span class="muted small">/ ${t("obj_week")}</span></td><td class="n">${num("stDonReq","donReq",R.donReq,60)} %</td><td class="n">${num("stDonFl","donFloor",R.donFloor,60)} %</td></tr>
     </table></div>
     <div class="banner info" style="margin-top:10px;margin-bottom:0">📐 ${esc(ruleText())}<br><span class="small">${t("obj_example",{vs:Math.min(100,R.vsReq+(100-R.donReq)),d:R.donReq-(100-R.vsReq)>0?Math.max(0,R.donReq-(100-R.vsReq)):0})}</span></div></div>`; }
@@ -1993,11 +2146,13 @@ document.addEventListener("click",async e=>{
   }
   else if(a==="put"){ await api("ds.put",{event:S.ui.dsId,member:b.dataset.m,team:b.dataset.t}); }
   else if(a==="role"){ await api("ds.role",{event:S.ui.dsId,member:b.dataset.m}); }
+  else if(a==="phRange"){ S.ui.phRange=b.dataset.r; render(); }
+  else if(a==="phTab"){ S.ui.phTab=b.dataset.t; S.ui.phView=null; render(); scrollTo(0,0); }
   else if(a==="phCheck"){ const text=(document.getElementById("phText")||{}).value||"", at=(document.getElementById("phAt")||{}).value||phNow();
     S.ui.phText=text; S.ui.phAt=at; if(!text.trim()){ toast(t("err_photo_empty")); return; }
     const r=await api("photo.preview",{at,text}); if(r){ S.ui.phPrev=r.rows; render(); } }
   else if(a==="phSave"){ const r=await api("photo.import",{at:S.ui.phAt||phNow(),text:S.ui.phText||""});
-    if(r){ toast(r.latest?t("ph_saved",{n:r.n,u:r.updated}):t("ph_saved_old",{n:r.n}),"ok"); S.ui.phText=""; S.ui.phPrev=null; S.ui.phAt=null; render(); } }
+    if(r){ toast(r.latest?t("ph_saved",{n:r.n,u:r.updated}):t("ph_saved_old",{n:r.n}),"ok"); S.ui.phText=""; S.ui.phPrev=null; S.ui.phAt=null; S.ui.phTab="dash"; render(); } }
   else if(a==="phCreate"){ const unk=(S.ui.phPrev||[]).filter(r=>r.why==="unknown");
     const r=await api("member.bulkAdd",{text:unk.map(phLine).join("\n")});
     if(r){ toast(t("ph_created",{n:r.n}),"ok"); await phPreview(); } }

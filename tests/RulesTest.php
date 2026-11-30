@@ -303,3 +303,23 @@ function test_seed_w47_matches_csv(): void
     foreach (array_merge($p['cond'], $p['vip']) as $id) T::ok(!isset($a['banned'][$id]), "$id non exclu");
     T::eq([], array_intersect($p['cond'], array_column($data['weeks']['2026-W47']['train'], 'conductor')), 'avoidRepeat');
 }
+
+/* ---------- mode économie : limite haute par jour ---------- */
+
+function test_eco_mode(): void
+{
+    $R = Rules::rules(['vsMin' => 10000000, 'vsMax' => 20000000, 'vsMode' => 'eco']);
+    T::eq(0.8, round(Rules::vsDayRatio(22000000, $R), 6), 'basse 10M, haute 20M, 22M → 80 %');
+    T::eq(1.0, Rules::vsDayRatio(20000000, $R), 'pile la limite haute → 100 %');
+    T::eq(1.0, Rules::vsDayRatio(15000000, $R), 'entre les deux → 100 %');
+    T::eq(0.5, Rules::vsDayRatio(5000000, $R), 'sous la limite basse : inchangé');
+    T::eq(0.0, Rules::vsDayRatio(35000000, $R), 'dépassement ≥ limite basse → 0, jamais négatif');
+    T::eq(1.0, Rules::vsDayRatio(22000000, Rules::rules(['vsMin' => 10000000, 'vsMax' => 20000000])), 'mode normal : pas de pénalité');
+    T::eq(1.0, Rules::vsDayRatio(22000000, Rules::rules(['vsMin' => 10000000, 'vsMax' => 5000000, 'vsMode' => 'eco'])), 'limite haute < basse → économie inactive');
+    // bilan de la semaine : 22M chaque jour → VS 80 %, sous le plancher 90 requis
+    $data = one(array_fill(0, 5, 22000000), null);
+    $data['settings'] = settings(['vsMin' => 10000000, 'vsMax' => 20000000, 'vsMode' => 'eco']);
+    $a = Rules::assess($data, '2026-W47', false);
+    T::eq(80, $a['info']['x']['vp']);
+    T::eq(true, $a['info']['x']['below']);
+}

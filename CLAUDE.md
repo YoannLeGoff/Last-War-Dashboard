@@ -33,6 +33,8 @@ Application PHP (API JSON + PWA en JavaScript sans framework) pour gérer l'alli
 
 ## Règles métier décidées
 
+- **Objectifs VS, deux modes** (réglage de l'alliance) : Normal = limite basse seule ; Économie = en plus une limite haute par jour, au-delà de laquelle le dépassement est retiré de l'atteinte du jour en part de la limite basse (basse 10M, haute 20M, 22M → 80 %, jamais sous 0). Inactif tant que haute < basse.
+- **Photos (R4+)** : l'écran s'ouvre sur un tableau de bord de suivi ; « Prendre une nouvelle photo » et icône Archives (photos précédentes).
 - **Connexion** : persistante 30 jours sans visite (`session_days`), prolongée à chaque visite.
 - **Mot de passe** : bouton « œil » pour l'afficher, remasqué après 10 s.
 - **Résultats R4+** : chaque jour VS et les dons classés par score décroissant (figé seulement pendant la saisie d'une case).

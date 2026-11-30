@@ -446,13 +446,24 @@ final class Store
     /* ======================= photos de l'alliance ======================= */
 
     /** Liste des photos (plus récente d'abord) : date, auteur, lignes, membres reconnus, puissance totale. */
-    public function photos(int $limit = 60): array
+    public function photos(int $limit = 400): array
     {
+        // répartition des niveaux de QG par photo : [photo_id => [niveau => nombre]] (0 = QG non indiqué)
+        $hq = [];
+        foreach ($this->db->all('SELECT photo_id, hq, COUNT(*) AS c FROM photo_rows GROUP BY photo_id, hq') as $r)
+            $hq[(int)$r['photo_id']][(int)$r['hq']] = (int)$r['c'];
         return array_map(fn($r) => ['id' => (int)$r['id'], 'at' => $r['taken_at'], 'by' => (string)($r['login'] ?? ''), 'n' => (int)$r['n'],
-            'matched' => (int)$r['matched'], 'total' => (int)$r['total']],
+            'matched' => (int)$r['matched'], 'total' => (int)$r['total'], 'hq' => ($hq[(int)$r['id']] ?? []) ?: new stdClass()],
             $this->db->all('SELECT p.id, p.taken_at, u.login, COUNT(r.line) AS n, SUM(CASE WHEN r.member_id IS NULL THEN 0 ELSE 1 END) AS matched, COALESCE(SUM(r.power),0) AS total
                 FROM photos p LEFT JOIN photo_rows r ON r.photo_id = p.id LEFT JOIN users u ON u.id = p.created_by
                 GROUP BY p.id, p.taken_at, u.login ORDER BY p.taken_at DESC, p.id DESC LIMIT ' . max(1, $limit)));
+    }
+
+    /** Tableau de bord : lignes de la dernière photo et de la précédente (pour les progressions). */
+    public function photoCompare(): array
+    {
+        $ids = array_map(fn($r) => (int)$r['id'], $this->db->all('SELECT id FROM photos ORDER BY taken_at DESC, id DESC LIMIT 2'));
+        return ['cur' => isset($ids[0]) ? $this->photoRows($ids[0]) : [], 'prev' => isset($ids[1]) ? $this->photoRows($ids[1]) : []];
     }
 
     /** Lignes d'une photo. */
@@ -493,8 +504,16 @@ final class Store
     /** Dernière photo où figure un membre (et la précédente, pour l'évolution) : [{at, rank, power}, …]. */
     public function memberPhotos(string $mid, int $n = 2): array
     {
-        return array_map(fn($r) => ['at' => $r['taken_at'], 'rank' => $r['rank_code'], 'power' => (int)$r['power'], 'hq' => (int)$r['hq']],
-            $this->db->all('SELECT p.taken_at, r.rank_code, r.power, r.hq FROM photo_rows r JOIN photos p ON p.id = r.photo_id WHERE r.member_id = ? ORDER BY p.taken_at DESC, p.id DESC LIMIT ' . max(1, $n), [$mid]));
+        // + sa place dans la photo (par puissance) : dans toute l'alliance (pos / n) et parmi le même niveau de QG (hqPos / hqN).
+        // Seuls ces nombres sont envoyés : jamais les données des autres membres.
+        return array_map(fn($r) => ['at' => $r['taken_at'], 'rank' => $r['rank_code'], 'power' => (int)$r['power'], 'hq' => (int)$r['hq'],
+                'pos' => (int)$r['pos'], 'n' => (int)$r['n'], 'hqPos' => (int)$r['hq'] > 0 ? (int)$r['hq_pos'] : 0, 'hqN' => (int)$r['hq'] > 0 ? (int)$r['hq_n'] : 0],
+            $this->db->all('SELECT p.taken_at, r.rank_code, r.power, r.hq,
+                    (SELECT COUNT(*) FROM photo_rows o WHERE o.photo_id = r.photo_id AND o.power > r.power) + 1 AS pos,
+                    (SELECT COUNT(*) FROM photo_rows o WHERE o.photo_id = r.photo_id) AS n,
+                    (SELECT COUNT(*) FROM photo_rows o WHERE o.photo_id = r.photo_id AND o.hq = r.hq AND o.power > r.power) + 1 AS hq_pos,
+                    (SELECT COUNT(*) FROM photo_rows o WHERE o.photo_id = r.photo_id AND o.hq = r.hq) AS hq_n
+                FROM photo_rows r JOIN photos p ON p.id = r.photo_id WHERE r.member_id = ? ORDER BY p.taken_at DESC, p.id DESC LIMIT ' . max(1, $n), [$mid]));
     }
 
     /* ======================= seed / export ======================= */

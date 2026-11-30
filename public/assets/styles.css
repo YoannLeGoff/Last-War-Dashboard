@@ -520,3 +520,28 @@ input.bad,input[aria-invalid=true]{border-color:var(--mrc-alert)!important;box-s
 .kpi-pw{display:flex;align-items:center;gap:6px}
 .pwico{display:inline-flex;color:var(--mrc-accent)}
 .pwico svg{width:16px;height:16px;fill:currentColor}
+/* Photos : tableau de bord de suivi */
+.phacts{gap:8px;flex-wrap:wrap}
+.phchart{width:100%;height:auto;display:block;margin-top:6px}
+.phchart .ax{stroke:var(--mrc-border)}
+.phchart .area{fill:var(--mrc-accent);opacity:.12;stroke:none}
+.phchart .ln{fill:none;stroke:var(--mrc-accent);stroke-width:2.5;stroke-linejoin:round}
+.phchart circle{fill:var(--mrc-accent)}
+.phchart .lb{fill:var(--mrc-text-2);font:600 12px var(--mrc-font-body)}
+.phup{color:var(--mrc-ok)}.phdn{color:var(--mrc-alert)}
+.phacts{align-items:center}
+.phArch{position:relative}
+.phbadge{position:absolute;top:-6px;inset-inline-end:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:var(--mrc-radius-pill);background:var(--mrc-accent);color:var(--mrc-on-accent);font:700 11px/18px var(--mrc-font-body);text-align:center}
+/* Photos : répartition des niveaux de QG */
+.phhq{margin-top:16px}
+.phrange{gap:6px;margin:4px 0 8px}
+.phrange .btn[aria-pressed="true"]{border-color:var(--mrc-accent);color:var(--mrc-accent)}
+.phlegend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mrc-text-2);margin-bottom:4px}
+.phlegend span{display:inline-flex;align-items:center;gap:5px}
+.phlegend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.phchart .gr{stroke:var(--mrc-border);stroke-dasharray:2 4;opacity:.6}
+.phhqchart .hit{fill:transparent}
+.phhqchart .phbar:hover rect:not(.hit){opacity:.85}
+.phhqchart .phbar:hover .hit{fill:rgba(255,255,255,.05)}
+.phhqtbl{margin-top:6px}
+.phhqtbl summary{cursor:pointer;color:var(--mrc-text-2)}

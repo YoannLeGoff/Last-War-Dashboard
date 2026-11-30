@@ -202,7 +202,26 @@ final class Rules
             'min' => $n($settings['vsMin'] ?? null, 0), 'dT' => $n($settings['donMin'] ?? null, 0),
             'vsReq' => $n($settings['vsReq'] ?? null, 90), 'donReq' => $n($settings['donReq'] ?? null, 90),
             'vsFloor' => $n($settings['vsFloor'] ?? null, 70), 'donFloor' => $n($settings['donFloor'] ?? null, 50),
+            'eco' => ($settings['vsMode'] ?? 'normal') === 'eco', 'max' => $n($settings['vsMax'] ?? null, 0),
         ];
+    }
+
+    /** Mode économie actif : choisi, avec une limite haute ≥ limite basse > 0. */
+    public static function ecoOn(array $R): bool
+    {
+        return !empty($R['eco']) && $R['min'] > 0 && $R['max'] >= $R['min'];
+    }
+
+    /**
+     * Atteinte d'un jour VS (0 à 1). Normal : plafonnée à la limite basse.
+     * Économie : au-delà de la limite haute, le dépassement est retiré, en part de la limite basse
+     * (basse 10M, haute 20M, 22M → 2M de trop = 20 % → 0,8).
+     */
+    public static function vsDayRatio(int $v, array $R): float
+    {
+        if ($R['min'] <= 0) return 0.0;
+        if (self::ecoOn($R) && $v > $R['max']) return max(0.0, 1 - ($v - $R['max']) / $R['min']);
+        return min($v, $R['min']) / $R['min'];
     }
 
     /* ---------------- « Sous les objectifs » (§5.3) ---------------- */
@@ -242,7 +261,7 @@ final class Rules
                     $noVs = true; $vp = 0; $floor[] = 'vs';
                 } else {
                     $sc = 0.0;
-                    foreach ($mine as $i) $sc += min(self::vsDay($data, $wk, $id, $i), $R['min']) / $R['min'];
+                    foreach ($mine as $i) $sc += self::vsDayRatio(self::vsDay($data, $wk, $id, $i), $R);
                     $vp = (int)floor($sc / count($mine) * 100 + 1e-9);
                     $score += min($vp, 100);
                     if ($vp < $R['vsFloor']) $floor[] = 'vs';

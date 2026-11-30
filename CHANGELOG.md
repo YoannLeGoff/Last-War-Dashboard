@@ -4,6 +4,13 @@ Numérotation **X.Y.Z** : Z = correctif, Y = nouvelle fonctionnalité, X = chang
 Le numéro courant est dans [APP_VERSION](APP_VERSION) ; chaque version publiée a un tag git `vX.Y.Z`.
 Il s'affiche dans l'application, menu du compte, sous « Déconnexion ».
 
+## 1.5.0 — 30/11/2026
+- Objectifs VS : deux modes. Normal = limite basse seule. Économie = en plus une limite haute par jour ; au-delà, le dépassement est retiré de l'atteinte du jour en part de la limite basse (basse 10M, haute 20M, 22M réalisés → 80 %, jamais sous 0). Règle appliquée par le serveur (bilan, exclusions des trains) et affichée partout (VS, classements du jour, Résultats). Inactif tant que la limite haute est inférieure à la limite basse.
+- Photos (R4+) : l'écran s'ouvre sur un tableau de bord de suivi — puissance totale et écart avec la photo précédente, commandants, puissance moyenne, membres actifs absents de la photo, courbe de la puissance totale, meilleures progressions et plus fortes baisses, changements de rang, arrivées et départs.
+- Photos : répartition des niveaux de QG dans le temps (nombre de commandants par niveau, dégradé du jaune au vert, période 3 mois / 6 mois / 1 an / tout, détail au survol et tableau des chiffres).
+- Photos : bouton « Prendre une nouvelle photo » et icône Archives pour les photos précédentes.
+- Accueil du membre : « Ma dernière photo » affiche le classement dans l'alliance (avec places gagnées ou perdues) et parmi les commandants du même niveau de QG ; nouvelle section « Historique de mes photos » avec puissance, évolution, QG, classement et % des objectifs VS de la semaine de chaque photo. Le membre ne reçoit que ses propres données.
+
 ## 1.4.0 — 25/11/2026
 - Photos (espace R4+) : relevé daté de l'alliance, une ligne par commandant « pseudo, rang, niveau de QG, puissance » (collage depuis un tableur ou texte). Aperçu avant enregistrement, explication de chaque ligne ignorée (format, rang, QG, puissance, doublon), historique consultable et supprimable. Jusqu'à 2 000 lignes, sans coupure silencieuse.
 - Photos : un pseudo sans fiche membre est signalé avec trois choix — rattacher à un membre existant (pseudos proches suggérés), corriger le pseudo, ou créer le membre avec les données téléversées.
